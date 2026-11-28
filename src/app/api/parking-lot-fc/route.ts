@@ -4,12 +4,16 @@
 //   v        document version, bumped on every write
 //   e:<n>    recent live events (shot / nitro / honk), about the last 24 kept
 //   p:<pid>  each player's presence and heartbeat time
-// Play-by-text games keep a mailbox at plfc:m:<game>: the latest move link code, so a phone that already
-// has the game can notice the other player's move without waiting for the text.
+// Play-by-text games keep a mailbox: the latest move link code, so a phone that already has the game can
+// notice the other player's move without waiting for the text. It lives in Redis (plfc:m:<game>) when there
+// is one, otherwise in Vercel Blob (private file plfc/<game>.json). Blob's free tier is 2k writes and 10k reads
+// a month, so the game polls it sparingly.
 // Needs a Redis database connected to the Vercel project. Either kind from Vercel's Storage tab works:
 //   Upstash (REST: KV_REST_API_URL + KV_REST_API_TOKEN, preferred)  or  any Redis via REDIS_URL (TCP).
 // Without one, POST answers 503 and the game shows that online play isn't switched on.
 import { createClient } from "redis";
+import { get as blobGet, put as blobPut, del as blobDel } from "@vercel/blob";
+import { promises as fs } from "fs";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 type Obj = { [k: string]: Json };
@@ -72,6 +76,75 @@ async function pipe(R: Store, cmds: (string | number)[][]): Promise<Json[]> {
     if (o && o.error) throw new Error("redis: " + o.error);
     return o ? (o.result ?? null) : null;
   });
+}
+
+// ---- Vercel Blob (mailbox only) ----
+type BlobCfg = { token?: string; storeId?: string; dir?: string };
+function blobCfg(): BlobCfg | null {
+  const env = process.env;
+  if (env.PLFC_FAKE_BLOB_DIR) return { dir: env.PLFC_FAKE_BLOB_DIR };          // local testing only
+  for (const k of ["BLOB_READ_WRITE_TOKEN", ...Object.keys(env).filter((k) => /_READ_WRITE_TOKEN$/.test(k))]) {
+    if (env[k] && env[k]!.startsWith("vercel_blob_rw_")) return { token: env[k] };
+  }
+  for (const k of ["BLOB_STORE_ID", ...Object.keys(env).filter((k) => /BLOB_STORE_ID$/.test(k))]) {
+    if (env[k]) return { storeId: env[k] };                                      // OIDC auth, handled by the SDK
+  }
+  return null;
+}
+const blobPath = (gid: string) => "plfc/" + gid + ".json";
+async function blobRead(B: BlobCfg, gid: string): Promise<Obj | null> {
+  if (B.dir) { try { const v = parse(await fs.readFile(B.dir + "/" + gid + ".json", "utf8")); return isObj(v) ? v : null; } catch { return null; } }
+  const r = await blobGet(blobPath(gid), { access: "private", useCache: false, token: B.token, storeId: B.storeId });
+  if (!r || r.statusCode !== 200 || !r.stream) return null;
+  const v = parse(await new Response(r.stream).text());
+  return isObj(v) ? v : null;
+}
+async function blobWrite(B: BlobCfg, gid: string, v: Obj): Promise<void> {
+  const body = JSON.stringify(v);
+  if (B.dir) { await fs.mkdir(B.dir, { recursive: true }); await fs.writeFile(B.dir + "/" + gid + ".json", body); return; }
+  await blobPut(blobPath(gid), body, { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", cacheControlMaxAge: 60, token: B.token, storeId: B.storeId });
+}
+async function blobDelete(B: BlobCfg, gid: string): Promise<void> {
+  if (B.dir) { await fs.rm(B.dir + "/" + gid + ".json", { force: true }); return; }
+  await blobDel(blobPath(gid), { token: B.token, storeId: B.storeId });
+}
+// Short per-instance memory so overlapping checks of the same game don't each cost a Blob read.
+const seen = new Map<string, { at: number; v: Obj | null }>();
+async function mailRead(B: BlobCfg, gid: string, fresh = false): Promise<Obj | null> {
+  const c = seen.get(gid);
+  if (!fresh && c && Date.now() - c.at < 8000) return c.v;
+  const v = await blobRead(B, gid);
+  seen.set(gid, { at: Date.now(), v });
+  if (seen.size > 500) seen.clear();
+  return v;
+}
+async function mailBlob(B: BlobCfg, b: Obj): Promise<Result> {
+  const id = String(b.id), now = Date.now();
+  switch (b.op) {
+    case "mail_put": {
+      const code = b.code, mn = Number(b.mn), seq = Number(b.seq), by = b.by;
+      if (typeof code !== "string" || !/^[zj][A-Za-z0-9_-]{8,8000}$/.test(code) || !Number.isInteger(mn) || !Number.isInteger(seq) || (by !== "blue" && by !== "red")) return [400, { error: "bad move" }];
+      const cur = await mailRead(B, id, true);
+      const cmn = Number(cur?.mn ?? 0), cseq = Number(cur?.seq ?? -1);
+      if (cmn > mn || (cmn === mn && cseq >= seq)) return [200, { stored: false }];   // never replace a newer move
+      const v: Obj = { code, mn, seq, by, at: now };
+      await blobWrite(B, id, v);
+      seen.set(id, { at: now, v });
+      return [200, { stored: true }];
+    }
+    case "mail_check": {
+      const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === "string" && ID_RE.test(x)).slice(0, 6) : [];
+      const games: Obj = {};
+      for (const g of ids) { const v = await mailRead(B, g); if (v) games[g] = { mn: Number(v.mn), seq: Number(v.seq), by: String(v.by), at: Number(v.at) }; }
+      return [200, { games }];
+    }
+    case "mail_get": {
+      const v = await mailRead(B, id, true);
+      if (!v || typeof v.code !== "string") return [404, { error: "no move" }];
+      return [200, { code: v.code, mn: Number(v.mn), seq: Number(v.seq), by: String(v.by) }];
+    }
+  }
+  return [400, { error: "bad op" }];
 }
 
 const isObj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
@@ -215,17 +288,30 @@ async function selftest(R: Store): Promise<Obj> {
 
 // GET: health check (?selftest=1 runs a write/read round trip against the store).
 export async function GET(request: Request) {
-  const R = store();
+  const R = store(), B = blobCfg();
+  const mail = R ? "redis" : B ? "blob" : null;
   const q = new URL(request.url).searchParams;
-  if (q.get("selftest") && R) {
-    try { return reply(200, await selftest(R)); } catch (e) { return reply(502, { ok: false, error: String((e as Error).message || e) }); }
+  if (q.get("selftest") && (R || B)) {
+    const out: Obj = { ok: true, mail };
+    if (R) { try { const t = await selftest(R); out.redis = t; out.ok = out.ok && t.ok === true; } catch (e) { out.ok = false; out.redis = { ok: false, error: String((e as Error).message || e) }; } }
+    if (B) {
+      const gid = "selftest" + Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, "0");
+      try {
+        await blobWrite(B, gid, { code: "jselftest01", mn: 1, seq: 1, by: "blue", at: Date.now() });
+        const v = await blobRead(B, gid);
+        await blobDelete(B, gid);
+        const ok = !!v && v.code === "jselftest01";
+        out.blob = { ok, steps: ["write", "read:" + (v ? "found" : "missing"), "delete"] }; out.ok = out.ok && ok;
+      } catch (e) { out.ok = false; out.blob = { ok: false, error: String((e as Error).message || e).slice(0, 300) }; }
+    }
+    return reply(out.ok ? 200 : 502, out);
   }
-  return reply(200, { ok: true, store: !!R });
+  return reply(200, { ok: true, store: !!R, mail });
 }
 
 export async function POST(request: Request) {
-  const R = store();
-  if (!R) return reply(503, { error: "no-store" });
+  const R = store(), B = blobCfg();
+  if (!R && !B) return reply(503, { error: "no-store" });
   let b: unknown;
   try {
     const text = await request.text();
@@ -233,6 +319,11 @@ export async function POST(request: Request) {
     b = JSON.parse(text);
   } catch { return reply(400, { error: "bad json" }); }
   if (!isObj(b) || !ID_RE.test(String(b.id ?? "")) || !PID_RE.test(String(b.pid ?? ""))) return reply(400, { error: "bad id" });
-  try { const [code, body] = await run(R, b); return reply(code, body); }
+  try {
+    const isMail = typeof b.op === "string" && b.op.startsWith("mail_");
+    if (!R && !isMail) return reply(503, { error: "no-store" });             // live rivalries need Redis
+    const [code, body] = R ? await run(R, b) : await mailBlob(B!, b);
+    return reply(code, body);
+  }
   catch { return reply(502, { error: "store unavailable" }); }
 }

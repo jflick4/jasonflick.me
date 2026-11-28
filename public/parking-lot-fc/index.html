@@ -1143,7 +1143,7 @@ function onTurnStart() {
   } else {
     G.phase = 'wait';
     waitStatus();
-    if (G.mode === 'text') { setStatus(nm + "'S MOVE", MAIL.on ? 'Their move pops up here when they make it.' : 'Waiting for their link. Menu › Send the link to resend yours.'); later(showTextSend, 500); if (MAIL.on) { clearTimeout(MAIL.timer); MAIL.timer = setTimeout(mailPoll, 4000); } }
+    if (G.mode === 'text') { setStatus(nm + "'S MOVE", MAIL.on ? 'Their move pops up here when they make it.' : 'Waiting for their link. Menu › Send the link to resend yours.'); later(showTextSend, 500); if (MAIL.on) { MAIL.since = Date.now(); clearTimeout(MAIL.timer); MAIL.timer = setTimeout(mailPoll, 4000); } }
   }
 }
 function waitStatus() {
@@ -1481,28 +1481,36 @@ async function textReceive(code, autoplay) {
   });
 }
 /* ---- move mailbox: lets a phone that already has the game notice the other player's move (needs the site's database) ---- */
-const MAIL = { on: false, timer: 0, fresh: {}, prompted: '' };
+const MAIL = { on: false, kind: 'redis', since: 0, timer: 0, fresh: {}, prompted: '' };
 async function mailCall(body) {
   const r = await fetch(window.PLFC_API || '/api/game', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', body: JSON.stringify(Object.assign({ pid: hostedPid() }, body)) });
   if (r.status === 503) { MAIL.on = false; throw new Error('no store'); }
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 }
-function mailPost(g, code) { if (MAIL.on) mailCall({ op: 'mail_put', id: g.gid, mn: g.mn, seq: g.match.seq, by: g.me, code }).catch(() => {}); }
+function mailPost(g, code) { MAIL.since = Date.now(); if (MAIL.on) mailCall({ op: 'mail_put', id: g.gid, mn: g.mn, seq: g.match.seq, by: g.me, code }).catch(() => {}); }
 function mailNewer(rem, g) { return !!rem && rem.by !== g.me && (rem.mn > g.mn || (rem.mn === g.mn && rem.seq > g.match.seq)); }
+function mailWaitingHere() { return G.mode === 'text' && !!TXT.g && (G.phase === 'wait' || G.phase === 'over'); }
+function mailDelay() {
+  const here = mailWaitingHere(), quiet = Date.now() - MAIL.since > 10 * 60e3;
+  if (MAIL.kind === 'blob') return here ? (quiet ? 120000 : 20000) : (quiet ? 300000 : 60000);   // Blob free tier: 10k reads a month
+  return here ? 10000 : 25000;
+}
 async function mailPoll() {
   clearTimeout(MAIL.timer); MAIL.timer = 0;
   if (!MAIL.on || document.hidden) return;
-  const watch = textGames().filter(g => g.match.turn !== g.me || g.match.status === 'over').slice(0, 12);
+  const week = Date.now() - 7 * 864e5;
+  const watch = mailWaitingHere() ? [TXT.g] : textGames().filter(g => (g.match.turn !== g.me || g.match.status === 'over') && g.at > week).slice(0, MAIL.kind === 'blob' ? 6 : 12);
   if (watch.length) {
     try {
       const j = await mailCall({ op: 'mail_check', id: watch[0].gid, ids: watch.map(g => g.gid) });
       const fresh = {};
       for (const g of watch) if (mailNewer(j.games && j.games[g.gid], g)) fresh[g.gid] = j.games[g.gid];
+      if (Object.keys(fresh).length) MAIL.since = Date.now();
       MAIL.fresh = fresh; mailRender();
     } catch (e) {}
   } else if (Object.keys(MAIL.fresh).length) { MAIL.fresh = {}; mailRender(); }
-  if (MAIL.on) MAIL.timer = setTimeout(mailPoll, G.mode === 'text' && (G.phase === 'wait' || G.phase === 'over') ? 10000 : 25000);
+  if (MAIL.on) MAIL.timer = setTimeout(mailPoll, mailDelay());
 }
 function mailRender() {
   const n = Object.keys(MAIL.fresh).length, bd = $('txBadge');
@@ -1522,7 +1530,7 @@ async function mailOpen(gid) {
   try { const j = await mailCall({ op: 'mail_get', id: gid }); delete MAIL.fresh[gid]; mailRender(); textReceive(j.code, true); }
   catch (e) { toast("COULDN'T FETCH THEIR MOVE. ASK THEM TO TEXT IT."); }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && MAIL.on) mailPoll(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && MAIL.on) { MAIL.since = Date.now(); mailPoll(); } });
 
 function textPlayIncoming(g, inc) {
   // Start from where their first shot began, with the score before their goals, then replay each shot.
@@ -2057,7 +2065,7 @@ function boot(data) {
     if (mh) textReceive(mh[1]);
     else if (HOST.gid) { store.lastGame = HOST.gid; save(); showScreen('scrOnline'); netStart(); }
     // live rivalries need a database; hide that mode until the server says it has one
-    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { if (!j || !j.store) $('goOnline').hidden = !HOST.gid; else { MAIL.on = true; mailPoll(); } }).catch(() => { $('goOnline').hidden = !HOST.gid; });
+    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { $('goOnline').hidden = !(j && j.store) && !HOST.gid; if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('goOnline').hidden = !HOST.gid; });
   }
   const h = data || {};
   if ((h.mode === 'couch' || h.mode === 'cpu') && validMatch(h.match) && h.match.status === 'play') {
