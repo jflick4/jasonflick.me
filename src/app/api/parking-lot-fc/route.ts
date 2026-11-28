@@ -4,12 +4,14 @@
 //   v        document version, bumped on every write
 //   e:<n>    recent live events (shot / nitro / honk), about the last 24 kept
 //   p:<pid>  each player's presence and heartbeat time
-// Needs an Upstash for Redis database connected to the Vercel project (KV_REST_API_URL / KV_REST_API_TOKEN).
+// Needs a Redis database connected to the Vercel project. Either kind from Vercel's Storage tab works:
+//   Upstash (REST: KV_REST_API_URL + KV_REST_API_TOKEN, preferred)  or  any Redis via REDIS_URL (TCP).
 // Without one, POST answers 503 and the game shows that online play isn't switched on.
+import { createClient } from "redis";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 type Obj = { [k: string]: Json };
-type Store = { url: string; token: string };
+type Store = { kind: "rest"; url: string; token: string } | { kind: "tcp"; url: string };
 type Result = [number, Obj];
 
 const DOC_KEYS = ["v", "seats", "names", "paint", "record", "match", "taunt"];
@@ -21,18 +23,41 @@ const PID_RE = /^[a-z0-9]{8,32}$/;
 function store(): Store | null {
   const env = process.env;
   for (const [u, t] of [["KV_REST_API_URL", "KV_REST_API_TOKEN"], ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"]]) {
-    if (env[u] && env[t]) return { url: env[u]!, token: env[t]! };
+    if (env[u] && env[t]) return { kind: "rest", url: env[u]!, token: env[t]! };
   }
-  for (const k of Object.keys(env)) {
+  const keys = Object.keys(env);
+  for (const k of keys) {
     if (/(KV_REST_API|REDIS_REST)_URL$/.test(k)) {
       const t = k.replace(/URL$/, "TOKEN");
-      if (env[k] && env[t]) return { url: env[k]!, token: env[t]! };
+      if (env[k] && env[t]) return { kind: "rest", url: env[k]!, token: env[t]! };
     }
+  }
+  for (const k of ["REDIS_URL", "KV_URL", ...keys.filter((k) => /REDIS_URL$/.test(k))]) {
+    if (env[k] && /^rediss?:\/\//.test(env[k]!)) return { kind: "tcp", url: env[k]! };
   }
   return null;
 }
 
+// One connection per warm function instance; dropped and rebuilt on any connection error.
+type Tcp = { sendCommand(args: string[]): Promise<unknown> };
+let tcp: Promise<Tcp> | null = null;
+function tcpClient(url: string): Promise<Tcp> {
+  if (!tcp) {
+    // RESP2 so HGETALL comes back as a flat [field, value, ...] list, same as Upstash REST.
+    const c = createClient({ url, RESP: 2, socket: { connectTimeout: 5000, reconnectStrategy: false } });
+    c.on("error", () => { tcp = null; c.destroy(); });
+    const p: Promise<Tcp> = c.connect().then(() => c as unknown as Tcp).catch((e) => { tcp = null; throw e; });
+    tcp = p;
+    return p;
+  }
+  return tcp;
+}
+
 async function pipe(R: Store, cmds: (string | number)[][]): Promise<Json[]> {
+  if (R.kind === "tcp") {
+    const c = await tcpClient(R.url);
+    return (await Promise.all(cmds.map((cmd) => c.sendCommand(cmd.map(String))))) as unknown as Json[];
+  }
   const r = await fetch(R.url.replace(/\/$/, "") + "/pipeline", {
     method: "POST",
     headers: { Authorization: "Bearer " + R.token, "Content-Type": "application/json" },
