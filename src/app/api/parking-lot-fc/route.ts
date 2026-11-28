@@ -38,7 +38,14 @@ function store(): Store | null {
       if (env[k] && env[t]) return { kind: "rest", url: env[k]!, token: env[t]! };
     }
   }
-  for (const k of ["REDIS_URL", "KV_URL", ...keys.filter((k) => /REDIS_URL$/.test(k))]) {
+  // Connected with a custom prefix? Recognise the values instead of the names.
+  for (const k of keys) {
+    if (/_URL$/.test(k) && /^https:\/\/[a-z0-9.-]+\.upstash\.io\/?$/i.test(env[k] || "")) {
+      const t = k.replace(/URL$/, "TOKEN");
+      if (env[t]) return { kind: "rest", url: env[k]!, token: env[t]! };
+    }
+  }
+  for (const k of ["REDIS_URL", "KV_URL", ...keys.filter((k) => /REDIS_URL$/.test(k)), ...keys]) {
     if (env[k] && /^rediss?:\/\//.test(env[k]!)) return { kind: "tcp", url: env[k]! };
   }
   return null;
@@ -305,6 +312,12 @@ export async function GET(request: Request) {
       } catch (e) { out.ok = false; out.blob = { ok: false, error: String((e as Error).message || e).slice(0, 300) }; }
     }
     return reply(out.ok ? 200 : 502, out);
+  }
+  if (q.get("diag")) {
+    // Names only, never values: which settings look like a Redis/Upstash connection?
+    const env = process.env;
+    const names = Object.keys(env).filter((k) => /REDIS|UPSTASH|KV_|_REST_API_/i.test(k) || /^rediss?:\/\/|\.upstash\.io/i.test(env[k] || "")).sort();
+    return reply(200, { ok: true, store: !!R, mail, redisLike: names });
   }
   return reply(200, { ok: true, store: !!R, mail });
 }
