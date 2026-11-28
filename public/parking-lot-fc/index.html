@@ -144,6 +144,9 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 .seat .ss.me{color:#8dff7a}
 .note{border-left:4px solid var(--sodium);padding:4px 0 4px 12px;display:flex;flex-direction:column;gap:8px}
 .note p{color:var(--ink)}
+#onCard.lobby4>h2{order:-3}
+#onCard.lobby4>#onStatus{order:-2}
+#onCard.lobby4>#onShare{order:-1}
 #scrOnline .other{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:2px}
 .ovtable{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
 .ovtable .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 10px;border-left:4px solid var(--c);background:rgba(255,255,255,.04)}
@@ -258,7 +261,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 
 <!-- ONLINE -->
 <section class="screen" id="scrOnline" hidden>
-  <div class="card">
+  <div class="card" id="onCard">
     <h2 id="onTitle">ONLINE RIVALRY</h2>
     <p id="onStatus">CONNECTING…</p>
     <div class="note" id="onNeed" hidden>
@@ -2114,7 +2117,7 @@ async function liveMoveIn(g, rem) {
 /* ================= online (db + room) ================= */
 const NET = {
   st: 'off', db: null, room: null, user: null, me: null, ref: null, doc: null, side: null, unsub: null,
-  oppHere: false, here: {}, peersKnown: false, ghost: null, autoEnter: false, pendingNitro: {}, lastPres: 0, unsaved: null,
+  oppHere: false, here: {}, looking: 0, peersKnown: false, ghost: null, autoEnter: false, pendingNitro: {}, lastPres: 0, unsaved: null,
   leaveGame() { if (this.room) this.room.presence({ side: null, aim: null }).catch(() => {}); },
 };
 if (/[?&]debug\b/.test(location.search)) { window.__LIVE = LIVE; window.__NET = NET; window.__VID = VID; }
@@ -2150,7 +2153,7 @@ async function netStart() {
     room.on('nitro', onNetNitro, () => {});
     room.on('honk', onNetHonk, () => {});
     room.onPeers(onNetPeers, () => {});
-    if (NET.side && G.mode === 'online') room.presence({ side: NET.side, aim: null }).catch(() => {});
+    if (G.mode === 'online') { if (NET.side) room.presence({ side: NET.side, aim: null }).catch(() => {}); } else lobbyPresence();
   }).catch(() => {});
 }
 function onNetDoc(snap) {
@@ -2161,6 +2164,9 @@ function onNetDoc(snap) {
   const prevSide = NET.side;
   NET.side = netSides().find(sd => seats[sd] === NET.me) || null;
   if (G.mode !== 'online') {
+    if (store.autoClaim && store.autoClaim === HOST.gid && !NET.side && !seats.blue) { store.autoClaim = ''; save(); claimSeat('blue'); }   // you started it: you're Blue
+    else if (store.autoClaim && store.autoClaim === HOST.gid && (NET.side || seats.blue)) { store.autoClaim = ''; save(); }
+    if (prevSide !== NET.side) lobbyPresence();
     renderOnline();
     const ready = NET.side && d && fromWire(d.match);
     if (ready && netQuad()) { if (quadFull() && !$('scrOnline').hidden) { NET.autoEnter = false; enterOnline(); } }   // four seats filled: kick off
@@ -2251,12 +2257,16 @@ function maybeTaunt(t) {
   store.tauntSeen = t.n; save();
   if (Date.now() - (Number(t.at) || 0) < 3 * 864e5) showBubble(t.side, EMOTES[t.t]);
 }
+function lobbyPresence() {                      // "I have the link open" (and which seat, if any): lets the lobby show who's looking
+  if (NET.room) NET.room.presence({ lobby: 1, side: NET.side || null, aim: null }).catch(() => {});
+}
 function onNetPeers(ch) {
   const sides = netSides(), here = {};
-  let ghost = null;
+  let ghost = null, looking = 0;
   for (const p of ch.peers) {
     if (p.isMe || p.kind !== 'viewer' || !p.presence) continue;
     const pr = p.presence, sd = pr.side;
+    if (pr.lobby && !sides.includes(sd)) looking++;
     if (!sides.includes(sd) || sd === NET.side) continue;             // another phone of mine doesn't count as "them"
     here[sd] = true;
     const a = pr.aim;
@@ -2264,9 +2274,10 @@ function onNetPeers(ch) {
       const l = Math.hypot(a[1], a[2]) || 1; ghost = { car: a[0], dx: a[1] / l, dy: a[2] / l, p: clamp(a[3], 0, 1) };
     }
   }
-  const any = Object.keys(here).length > 0, changed = JSON.stringify(here) !== JSON.stringify(NET.here);
-  NET.here = here; NET.oppHere = any; NET.ghost = ghost; NET.peersKnown = true;
+  const any = Object.keys(here).length > 0, changed = JSON.stringify(here) !== JSON.stringify(NET.here), lookChanged = looking !== NET.looking;
+  NET.here = here; NET.oppHere = any; NET.ghost = ghost; NET.peersKnown = true; NET.looking = looking;
   if (changed && G.mode === 'online') { updateHUD(); waitStatus(); }
+  if (lookChanged && G.mode !== 'online' && !$('scrOnline').hidden) renderOnline();
 }
 function presenceAim(a) {
   if (G.mode !== 'online' || !NET.room) return;
@@ -2338,7 +2349,7 @@ function renderOnline() {
   const st = NET.st, d = NET.doc, seats = (d && d.seats) || {}, quad = netQuad(), sides = netSides();
   const taken = sides.filter(sd => seats[sd]).length, open = sides.length - taken, full = open === 0;
   const lobby = !quad ? '' : !d ? 'CONNECTED. TAKE A SEAT TO START THE GAME.'
-    : NET.side ? (full ? 'ALL FOUR SEATS ARE FILLED.' : 'YOU\'RE ' + NET.side.toUpperCase() + '. WAITING FOR ' + open + ' MORE PLAYER' + (open === 1 ? '' : 'S') + '…')
+    : NET.side ? (full ? 'ALL FOUR SEATS ARE FILLED.' : 'YOU\'RE ' + NET.side.toUpperCase() + '. WAITING FOR ' + open + ' MORE PLAYER' + (open === 1 ? '' : 'S') + '…' + (NET.looking ? ' ' + NET.looking + (NET.looking === 1 ? ' PERSON HAS THE LINK OPEN BUT HASN\'T' : ' PEOPLE HAVE THE LINK OPEN BUT HAVEN\'T') + ' TAKEN A SEAT YET.' : ''))
     : full ? 'THIS GAME IS FULL.' : 'PICK AN OPEN SEAT. ' + taken + ' OF 4 TAKEN.';
   const msg = { off: '', nogame: 'NO RIVALRY ON THIS PHONE YET.', connecting: 'CONNECTING…', slow: 'STILL CONNECTING. CHECK YOUR SIGNAL.', none: 'ONLINE ISN\'T AVAILABLE IN THIS VIEW.', noid: 'SIGN IN TO CLAUDE TO PLAY ONLINE.', nostore: 'ONLINE PLAY ISN\'T SWITCHED ON FOR THIS SITE YET.', error: 'COULDN\'T REACH THE GAME. TRY AGAIN IN A MOMENT.',
     ready: quad ? lobby : !d ? 'CONNECTED. TAKE A SEAT TO START THE RIVALRY.' : NET.side ? 'YOU\'RE ' + NET.side.toUpperCase() + '. TAP PLAY.' : (seats.blue && seats.red) ? 'BOTH SEATS ARE TAKEN.' : 'PICK YOUR SEAT.' };
@@ -2350,7 +2361,8 @@ function renderOnline() {
   $('onWeb').hidden = HOSTED;
   const seatUI = !['nogame', 'none', 'noid', 'nostore'].includes(st);
   for (const sd of SIDES4) $('seat' + CAP[sd]).hidden = !seatUI || !sides.includes(sd);
-  $('onShare').hidden = !(HOSTED && HOST.gid && seatUI && NET.side);
+  $('onShare').hidden = !(HOSTED && HOST.gid && seatUI && (NET.side || quad));    // a four-player game has a link from the moment it exists
+  $('onCard').classList.toggle('lobby4', quad && !full);
   $('onShareLab').textContent = quad ? 'SEND THIS LINK TO THE OTHER THREE' : 'YOUR RIVALRY LINK';
   $('onHow').textContent = quad
     ? 'Everyone takes a seat from the same link; the game starts the moment all four are filled. You shoot in turn. Knock the ball into anyone else\'s goal and, if your car touched it last, you score. Put it in your own and you lose a point. First to 3.'
@@ -2390,10 +2402,10 @@ function renderOnline() {
 function openGame(gid, q4) { location.href = location.pathname + '?g=' + gid + (q4 ? '&p=4' : ''); }
 function newQuadGame() {
   const gid = (rid() + rid()).replace(/[^a-z0-9]/g, '').slice(0, 14).padEnd(10, '0');
-  store.lastGameQ = gid; save(); openGame(gid, true);
+  store.lastGameQ = gid; store.autoClaim = gid; save(); openGame(gid, true);
 }
 async function shareLink(btn) {
-  const url = rivalryLink(), text = 'Your move. Parking Lot FC:';
+  const url = rivalryLink(), text = netQuad() ? 'Join my 4-player Parking Lot FC game. Tap a seat to get in:' : 'Your move. Parking Lot FC:';
   try { if (navigator.share) { await navigator.share({ title: 'Parking Lot FC', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); toast('LINK COPIED. PASTE IT IN A TEXT.'); }
   catch (e) { const i = $('onLink'); i.focus(); i.select(); toast('COPY THE LINK ABOVE AND TEXT IT.'); }
