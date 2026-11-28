@@ -132,6 +132,13 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 .tiny{font-size:11px;color:var(--dim);text-align:center}
 .linkbtn{align-self:flex-start;background:none;border:0;padding:2px 0;font-family:var(--f-body);font-size:12px;color:var(--dim);text-decoration:underline;text-underline-offset:3px}
 .linkbtn[data-arm="1"]{color:var(--sodium)}
+.txlist{display:flex;flex-direction:column;gap:8px}
+.txrow{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:11px 12px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d}
+.txrow:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
+.txrow .who{font-family:var(--f-display);font-size:10px;color:var(--c);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.txrow .st{font-size:12px;color:var(--dim);white-space:nowrap}
+.txrow .st.go{color:#8dff7a}
+#txLink,#onLink{text-transform:none;font-family:"Courier New",monospace;font-size:13px;color:var(--ink)}
 #onLink{text-transform:none;font-family:var(--f-body);font-size:13px;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){
   .logo .l1,#stT.hot,#rtag i{animation:none}
@@ -175,6 +182,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     </div>
     <div class="modes">
       <button class="mode" id="goCouch" type="button" style="--c:var(--sodium)"><span class="k">COUCH</span><span class="d">One phone. Take your shot, pass it over.</span></button>
+      <button class="mode" id="goText" type="button" style="--c:#5fd4ff" hidden><span class="k">PLAY BY TEXT</span><span class="d">Take your shot, text the link. They watch it play out, then shoot back. No accounts.</span></button>
       <button class="mode" id="goOnline" type="button" style="--c:#8dff7a"><span class="k">ONLINE RIVALRY</span><span class="d">One link, kept forever. Play a move whenever. Live when you're both on.</span></button>
       <button class="mode" id="goCpu" type="button" style="--c:var(--neon)"><span class="k">VS CPU</span><span class="d">Warm up. The CPU reads bank shots.</span></button>
     </div>
@@ -197,7 +205,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <div class="sw" id="swBlue"></div>
     </div>
     <div class="pl" id="suRed">
-      <div class="field"><label for="nmRed">PLAYER 2 · TOP GOAL</label><input type="text" id="nmRed" maxlength="8" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="nmRed" id="suRedLab">PLAYER 2 · TOP GOAL</label><input type="text" id="nmRed" maxlength="8" autocomplete="off" spellcheck="false"></div>
       <div class="sw" id="swRed"></div>
     </div>
     <div class="field" id="suLevel"><span class="lab">CPU</span><div class="seg" id="segLevel"><button type="button" data-v="rookie">ROOKIE</button><button type="button" data-v="pro">PRO</button></div></div>
@@ -214,6 +222,10 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="note" id="onNeed" hidden>
       <p id="onNeed1">Online play saves every shot to this page, so both of you need to open it inside Claude, signed in.</p>
       <p id="onNeed2">Share this page with your opponent as an <b>Editor</b> from the Share menu. Couch and CPU work for anyone.</p>
+    </div>
+    <div class="note" id="onWeb" hidden>
+      <p>Easiest way to play across town: <b>www.jasonflick.me/parking-lot-fc</b>. No Claude login needed, and it gives you a link to text.</p>
+      <p>To play here instead, this page's own address is the rivalry link. Share it from the Share button with your opponent as an <b>Editor</b>.</p>
     </div>
     <div class="btns" id="onNew" hidden><button class="btn" id="onCreate" type="button">START A RIVALRY</button></div>
     <div class="seat" id="seatBlue" style="--c:var(--pb)">
@@ -254,13 +266,28 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
   </div>
 </section>
 
+<!-- PLAY BY TEXT -->
+<section class="screen" id="scrText" hidden>
+  <div class="card">
+    <h2 id="txTitle">PLAY BY TEXT</h2>
+    <p id="txBody"></p>
+    <div class="txlist" id="txList" hidden></div>
+    <div class="field" id="txLinkBox" hidden><label for="txLink">YOUR MOVE LINK</label><input type="text" id="txLink" readonly></div>
+    <div class="btns">
+      <button class="btn" id="txMain" type="button">NEW GAME</button>
+      <button class="btn alt" id="txAlt" type="button" hidden>MY GAMES</button>
+      <button class="btn alt" id="txBack" type="button">MAIN MENU</button>
+    </div>
+  </div>
+</section>
+
 <!-- FULL TIME -->
 <section class="screen" id="scrOver" hidden>
   <div class="card">
     <h2 id="ovTitle" style="text-align:center">DAD WINS</h2>
     <div class="big-score" id="ovScore">3 – 1</div>
     <div class="rec" id="ovRec"></div>
-    <div class="btns"><button class="btn" id="ovAgain" type="button">REMATCH</button><button class="btn alt" id="ovMenu" type="button">MAIN MENU</button></div>
+    <div class="btns"><button class="btn" id="ovSend" type="button" hidden>SEND THE FINAL SCORE</button><button class="btn" id="ovAgain" type="button">REMATCH</button><button class="btn alt" id="ovMenu" type="button">MAIN MENU</button></div>
   </div>
 </section>
 
@@ -532,6 +559,7 @@ if (/[?&]debug\b/.test(location.search)) window.__G = G;
 function later(fn, ms) { const ep = G.epoch; return setTimeout(() => { if (ep === G.epoch) fn(); }, ms); }
 
 function nameOf(side) {
+  if (G.mode === 'text' && TXT.g) return cleanName(TXT.g.names[side]) || (side === 'blue' ? 'BLUE' : 'RED');
   if (G.mode === 'online') { const n = NET.doc && NET.doc.names && cleanName(NET.doc.names[side]); return n || (side === 'blue' ? 'BLUE' : 'RED'); }
   if (G.mode === 'cpu') return side === 'red' ? 'CPU' : (cleanName(store.names.blue) || 'YOU');
   if (G.mode === 'demo') return side === 'blue' ? 'BLUE' : 'RED';
@@ -539,7 +567,8 @@ function nameOf(side) {
 }
 function paintIdx(side) {
   let i;
-  if (G.mode === 'online') i = NET.doc && NET.doc.paint ? NET.doc.paint[side] : undefined;
+  if (G.mode === 'text' && TXT.g) i = TXT.g.paint[side];
+  else if (G.mode === 'online') i = NET.doc && NET.doc.paint ? NET.doc.paint[side] : undefined;
   else if (G.mode === 'demo') i = side === 'blue' ? 0 : 1;
   else if (G.mode === 'cpu' && side === 'red') i = store.paint.blue === 1 ? 3 : 1;
   else i = store.paint[side];
@@ -1050,6 +1079,7 @@ function updateHUD() {
     if (G.mode === 'online') { if (side === NET.side) tag = 'YOU'; else if (NET.side) { live = NET.oppHere; tag = live ? '● ONLINE' : 'AWAY'; } else tag = side.toUpperCase(); }
     else if (G.mode === 'cpu') tag = side === 'red' ? (store.level === 'pro' ? 'PRO' : 'ROOKIE') : 'YOU';
     else if (G.mode === 'couch') tag = side === 'blue' ? 'BOTTOM' : 'TOP';
+    else if (G.mode === 'text') tag = TXT.g && side === TXT.g.me ? 'YOU' : 'BY TEXT';
     tg.textContent = tag; tg.classList.toggle('live', live);
   }
   $('midT').textContent = 'FIRST TO ' + m.target;
@@ -1072,6 +1102,7 @@ function controller(side) {
   if (G.mode === 'demo') return 'ai';
   if (G.mode === 'couch') return 'human';
   if (G.mode === 'cpu') return side === 'blue' ? 'human' : 'ai';
+  if (G.mode === 'text') return TXT.g && side === TXT.g.me ? 'human' : 'remote';
   return side === NET.side ? 'human' : 'remote';
 }
 function loadMatch(m) {
@@ -1083,6 +1114,7 @@ function loadMatch(m) {
   hideFlash(); $('rtag').hidden = true;
   if (G.mode === 'couch' || G.mode === 'cpu') { store.saves[G.mode] = G.match; save(); }
   if (G.mode === 'online') { store.seen = m.id + ':' + m.seq; save(); }
+  if (G.mode === 'text' && TXT.g) { TXT.g.match = G.match; textSave(TXT.g); }
   onTurnStart();
   if (G.queued) { const q = G.queued; G.queued = null; netApplyMatch(q); }
 }
@@ -1108,6 +1140,7 @@ function onTurnStart() {
   } else {
     G.phase = 'wait';
     waitStatus();
+    if (G.mode === 'text') { setStatus(nm + "'S MOVE", 'Waiting for their link. Menu › Send the link to resend yours.'); later(showTextSend, 500); }
   }
 }
 function waitStatus() {
@@ -1149,6 +1182,11 @@ function finishShot() {
   }
   const next = resolveShot(G.match, S, c.input);
   if (next.status === 'over' && (G.mode === 'couch' || G.mode === 'cpu')) { store.rec[G.mode][next.winner]++; save(); }
+  if (G.mode === 'text' && TXT.g) {
+    TXT.g.shots.push({ from: G.match.bodies, input: { car: c.input.car, vx: c.input.vx, vy: c.input.vy, nitro: c.input.nitro == null ? -1 : c.input.nitro }, goal: S.goal || null, touch: S.touch || null });
+    TXT.g.sent = false; TXT.g.link = '';
+    if (next.status === 'over') TXT.g.rec[next.winner] = (TXT.g.rec[next.winner] || 0) + 1;
+  }
   if (G.mode === 'online') netWriteShot(next);
   conclude(next, S.goal, c, S.touch);
 }
@@ -1191,7 +1229,9 @@ function showOver() {
   sfx('whistle', 3); later(() => sfx('win'), 900);
   $('ovTitle').textContent = nameOf(w) + ' WINS'; $('ovTitle').style.color = col;
   $('ovScore').textContent = m.score[G.view] + ' – ' + m.score[other(G.view)];
-  const rec = G.mode === 'online' ? (NET.doc && NET.doc.record) || { blue: 0, red: 0 } : store.rec[G.mode] || { blue: 0, red: 0 };
+  const rec = G.mode === 'online' ? (NET.doc && NET.doc.record) || { blue: 0, red: 0 } : G.mode === 'text' && TXT.g ? TXT.g.rec : store.rec[G.mode] || { blue: 0, red: 0 };
+  $('ovSend').hidden = !(G.mode === 'text' && TXT.g && TXT.g.shots.length);
+  $('ovAgain').className = $('ovSend').hidden ? 'btn' : 'btn alt';
   const box = $('ovRec'); box.textContent = '';
   const lab = document.createElement('span'); lab.textContent = 'ALL-TIME'; box.appendChild(lab);
   for (const s of ['blue', 'red']) { const sp = document.createElement('span'); sp.style.setProperty('--c', paintOf(s)); const b = document.createElement('b'); b.textContent = nameOf(s); sp.append(b, ' ' + (Number(rec[s]) || 0)); box.appendChild(sp); }
@@ -1200,7 +1240,7 @@ function showOver() {
 }
 
 /* ================= screens ================= */
-const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver'];
+const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText'];
 function showScreen(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
 function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
 
@@ -1212,11 +1252,12 @@ function startDemo() {
 let setupMode = 'couch';
 function openSetup(mode) {
   setupMode = mode;
-  $('suTitle').textContent = mode === 'cpu' ? 'VS CPU' : 'COUCH MATCH';
+  $('suTitle').textContent = mode === 'cpu' ? 'VS CPU' : mode === 'text' ? 'NEW GAME BY TEXT' : 'COUCH MATCH';
   $('suRed').hidden = mode === 'cpu'; $('suLevel').hidden = mode !== 'cpu';
-  $('suBlueLab').textContent = mode === 'cpu' ? 'YOUR NAME · BOTTOM GOAL' : 'PLAYER 1 · BOTTOM GOAL';
+  $('suBlueLab').textContent = mode === 'cpu' ? 'YOUR NAME · BOTTOM GOAL' : mode === 'text' ? 'YOUR NAME · YOU SHOOT FIRST' : 'PLAYER 1 · BOTTOM GOAL';
+  $('suRedLab').textContent = mode === 'text' ? 'THEIR NAME' : 'PLAYER 2 · TOP GOAL';
   $('nmBlue').value = cleanName(store.names.blue); $('nmRed').value = cleanName(store.names.red);
-  const sv = store.saves[mode];
+  const sv = mode === 'text' ? null : store.saves[mode];
   const can = validMatch(sv) && sv.status === 'play' && sv.seq > 0;
   $('suResume').hidden = !can;
   if (can) $('suResume').textContent = 'CONTINUE ' + sv.score.blue + ' – ' + sv.score.red;
@@ -1252,13 +1293,215 @@ function beginLocal(mode, resume) {
 }
 function restartMatch() {
   if (G.mode === 'online') { netNewMatch('blue'); return; }
+  if (G.mode === 'text') { textNewMatch(TXT.g.me); return; }
   G.epoch++; G.match = null; loadMatch(newMatch(store.target, 'blue'));
 }
 function rematch() {
   const loser = G.match ? other(G.match.winner || 'red') : 'blue';
   hideScreens();
   if (G.mode === 'online') { netNewMatch(loser); return; }
+  if (G.mode === 'text') { textNewMatch(loser); return; }
   G.epoch++; G.match = null; loadMatch(newMatch(store.target, loser));
+}
+
+/* ================= play by text: the game state travels in the link (#m=...), no server ================= */
+const TXT = { g: null, incoming: null };
+const SIDE1 = { b: 'blue', r: 'red' };
+function b64enc(bytes) { let s = ''; for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function b64dec(str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; const s = atob(str), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+async function packMove(obj) {
+  const raw = new TextEncoder().encode(JSON.stringify(obj));
+  if (window.CompressionStream) {
+    try { const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); return 'z' + b64enc(z); } catch (e) {}
+  }
+  return 'j' + b64enc(raw);
+}
+async function unpackMove(code) {
+  const kind = code[0], bytes = b64dec(code.slice(1));
+  let raw = bytes;
+  if (kind === 'z') {
+    if (!window.DecompressionStream) throw new Error('This browser is too old to open the link. Update it and try again.');
+    raw = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  } else if (kind !== 'j') throw new Error('bad link');
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+const q3 = v => Math.round(v * 1000);
+const flat3 = bodies => bodies.reduce((o, p) => (o.push(q3(p[0]), q3(p[1]), q3(p[2] || 0)), o), []);
+const unflat3 = a => { const o = []; for (let i = 0; i + 2 < a.length; i += 3) o.push([a[i] / 1000, a[i + 1] / 1000, a[i + 2] / 1000]); return o; };
+function movePayload(g) {
+  const m = g.match;
+  return {
+    v: 1, g: g.gid, k: g.mn, by: g.me[0], n: [g.names.blue, g.names.red], p: [g.paint.blue, g.paint.red], r: [g.rec.blue || 0, g.rec.red || 0], e: Number.isInteger(g.taunt) ? g.taunt : -1,
+    m: { i: m.id, t: m.target, s: [m.score.blue, m.score.red], u: m.turn[0], q: m.seq, o: m.status === 'over' ? 1 : 0, w: m.winner ? m.winner[0] : '', b: flat3(m.bodies) },
+    L: g.shots.map(x => ({ f: flat3(x.from), c: x.input.car, x: q3(x.input.vx), y: q3(x.input.vy), n: x.input.nitro, g: x.goal ? x.goal[0] : '', h: x.touch ? x.touch[0] : '' })),
+  };
+}
+function readPayload(P) {                   // validate everything: the link is typed-in data from someone else
+  const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  if (!P || P.v !== 1 || typeof P.g !== 'string' || !/^[a-z0-9]{6,24}$/.test(P.g) || !SIDE1[P.by] || !int(P.k, 1, 1e6)) throw new Error('bad');
+  const M = P.m; if (!M || !Array.isArray(M.b) || M.b.length !== 21 || !M.b.every(Number.isInteger) || !SIDE1[M.u] || !Array.isArray(M.s)) throw new Error('bad');
+  const match = { id: String(M.i).slice(0, 24), target: M.t === 5 ? 5 : 3, score: { blue: int(M.s[0], 0, 9) ? M.s[0] : 0, red: int(M.s[1], 0, 9) ? M.s[1] : 0 }, turn: SIDE1[M.u], seq: int(M.q, 0, 1e6) ? M.q : 0, bodies: unflat3(M.b), status: M.o ? 'over' : 'play', winner: SIDE1[M.w] || null, last: null };
+  if (!validMatch(match) || (match.status === 'over' && !match.winner)) throw new Error('bad');
+  const by = SIDE1[P.by], shots = [];
+  for (const L of Array.isArray(P.L) ? P.L.slice(0, 6) : []) {
+    if (!L || !Array.isArray(L.f) || L.f.length !== 21 || !L.f.every(Number.isInteger)) throw new Error('bad');
+    const sh = { from: unflat3(L.f), input: { car: L.c, vx: L.x / 1000, vy: L.y / 1000, nitro: int(L.n, -1, 2000) ? L.n : -1 }, goal: SIDE1[L.g] || null, touch: SIDE1[L.h] || null };
+    if (!validLast({ car: sh.input.car, vx: sh.input.vx, vy: sh.input.vy, from: sh.from }, by)) throw new Error('bad');
+    shots.push(sh);
+  }
+  const paint = { blue: int(P.p && P.p[0], 0, PAINTS.length - 1) ? P.p[0] : 0, red: int(P.p && P.p[1], 0, PAINTS.length - 1) ? P.p[1] : 1 };
+  return {
+    gid: P.g, mn: P.k, by, match, shots, taunt: int(P.e, 0, EMOTES.length - 1) ? P.e : -1,
+    names: { blue: cleanName(P.n && P.n[0]) || 'BLUE', red: cleanName(P.n && P.n[1]) || 'RED' }, paint,
+    rec: { blue: int(P.r && P.r[0], 0, 1e5) ? P.r[0] : 0, red: int(P.r && P.r[1], 0, 1e5) ? P.r[1] : 0 },
+  };
+}
+function textGames() { const t = store.texts && typeof store.texts === 'object' ? store.texts : {}; return Object.values(t).filter(g => g && validMatch(g.match)).sort((a, b) => b.at - a.at); }
+function textSave(g) {
+  g.at = Date.now();
+  store.texts = store.texts && typeof store.texts === 'object' ? store.texts : {};
+  store.texts[g.gid] = g;
+  const keep = textGames().slice(0, 10).map(x => x.gid);
+  for (const k of Object.keys(store.texts)) if (!keep.includes(k)) delete store.texts[k];
+  save();
+}
+function textMoveUrl(code) { return location.origin + location.pathname + '#m=' + code; }
+async function textPrepareLink(g) {
+  if (g.link) return g.link;
+  g.link = textMoveUrl(await packMove(movePayload(g)));
+  textSave(g);
+  return g.link;
+}
+function textScreen(o) {
+  $('txTitle').textContent = o.title; $('txBody').textContent = o.body || '';
+  $('txList').hidden = !o.list; $('txLinkBox').hidden = !o.link;
+  $('txMain').textContent = o.main; $('txMain').onclick = o.onMain;
+  $('txAlt').hidden = !o.alt; if (o.alt) { $('txAlt').textContent = o.alt; $('txAlt').onclick = o.onAlt; }
+  $('txBack').hidden = !!o.noBack;
+  showScreen('scrText');
+}
+function textStatusOf(g) {
+  const m = g.match, opp = other(g.me);
+  if (m.status === 'over') return { t: (m.winner === g.me ? 'YOU WON ' : 'LOST ') + m.score[g.me] + '–' + m.score[opp], go: false };
+  if (m.turn === g.me) return { t: 'YOUR SHOT · ' + m.score[g.me] + '–' + m.score[opp], go: true };
+  return { t: (g.sent ? 'WAITING' : 'SEND IT') + ' · ' + m.score[g.me] + '–' + m.score[opp], go: !g.sent };
+}
+function showTextHome() {
+  const games = textGames(), list = $('txList'); list.textContent = '';
+  for (const g of games) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'txrow';
+    b.style.setProperty('--c', PAINTS[g.paint[other(g.me)]] ? PAINTS[g.paint[other(g.me)]][1] : '#fff');
+    const who = document.createElement('span'); who.className = 'who'; who.textContent = 'VS ' + (cleanName(g.names[other(g.me)]) || 'RIVAL');
+    const st = textStatusOf(g), sp = document.createElement('span'); sp.className = 'st' + (st.go ? ' go' : ''); sp.textContent = st.t;
+    b.append(who, sp); b.addEventListener('click', () => { auInit(); sfx('blip'); textResume(g); });
+    list.appendChild(b);
+  }
+  textScreen({ title: 'PLAY BY TEXT', body: games.length ? 'Your games. Tap one to pick it back up.' : 'Take your shot, then text the link. They watch it play out, take theirs, and text one back. Nothing to sign up for.', list: games.length > 0, main: 'NEW GAME', onMain: () => { auInit(); sfx('blip'); openSetup('text'); } });
+  $('txBack').onclick = () => startDemo();
+}
+function textEnter(g, m) {
+  G.epoch++; TXT.g = g; G.mode = 'text'; G.view = g.me; G.match = null; G.parts = [];
+  hideScreens(); loadMatch(m);
+}
+function textResume(g) { textEnter(g, g.match); }
+function beginText() {
+  const me = cleanName($('nmBlue').value) || 'DAD', them = cleanName($('nmRed').value) || 'SON';
+  store.names.blue = me; store.names.red = them; save();
+  const g = { gid: (rid() + rid()).replace(/[^a-z0-9]/g, '').slice(0, 14).padEnd(10, '0'), mn: 1, me: 'blue', names: { blue: me, red: them }, paint: { blue: store.paint.blue, red: store.paint.red }, rec: { blue: 0, red: 0 }, shots: [], sent: false, link: '', taunt: -1, match: null, at: Date.now() };
+  textEnter(g, newMatch(store.target, 'blue'));
+  sfx('whistle', 1);
+}
+function textNewMatch(first) {
+  const g = TXT.g; if (!g) return;
+  g.mn++; g.shots = []; g.sent = false; g.link = ''; g.taunt = -1;
+  hideScreens(); G.epoch++; G.match = null; loadMatch(newMatch(g.match ? g.match.target : store.target, first));
+  sfx('whistle', 1);
+}
+function showTextSend() {
+  const g = TXT.g; if (G.mode !== 'text' || !g) return;
+  const opp = cleanName(g.names[other(g.me)]) || 'THEM', m = g.match;
+  const what = m.status === 'over' ? 'THE FINAL SCORE' : g.shots.length ? 'YOUR MOVE' : 'THE NEW MATCH';
+  const draw = () => textScreen({
+    title: g.sent ? 'SENT. WAITING ON ' + opp : 'SEND ' + what,
+    body: g.sent ? 'You\'ll get a link back when it\'s your shot. Lost the text? Send it again.' : 'Text it to ' + opp + '. They\'ll watch your shot play out, then send theirs back.',
+    link: true, main: g.sent ? 'SEND AGAIN' : 'SEND TO ' + opp, onMain: () => textShare(g, draw),
+    alt: 'MY GAMES', onAlt: () => showTextHome(),
+  });
+  $('txLink').value = g.link || 'Making your link…';
+  draw();
+  $('txBack').onclick = () => startDemo();
+  textPrepareLink(g).then(url => { if (TXT.g === g) $('txLink').value = url; }).catch(() => toast("COULDN'T MAKE THE LINK."));
+}
+function textShare(g, redraw) {
+  const url = g.link;                                       // made ahead of time: share must run inside the tap
+  if (!url) { toast('ONE SECOND, STILL MAKING THE LINK.'); return; }
+  const opp = cleanName(g.names[other(g.me)]) || 'you';
+  const done = () => { g.sent = true; textSave(g); redraw(); };
+  if (navigator.share) {
+    navigator.share({ title: 'Parking Lot FC', text: 'Your move, ' + opp + '. Parking Lot FC:', url }).then(done).catch(e => { if (!e || e.name !== 'AbortError') copyFallback(url, done); });
+    return;
+  }
+  copyFallback(url, done);
+}
+function copyFallback(url, done) {
+  const sel = () => { const i = $('txLink'); i.focus(); i.select(); };
+  try { navigator.clipboard.writeText(url).then(() => { toast('LINK COPIED. PASTE IT INTO A TEXT.'); done(); }, () => { sel(); toast('COPY THE LINK ABOVE AND TEXT IT.'); }); }
+  catch (e) { sel(); toast('COPY THE LINK ABOVE AND TEXT IT.'); }
+}
+async function textReceive(code) {
+  let inc;
+  try { inc = readPayload(await unpackMove(code)); }
+  catch (e) {
+    textScreen({ title: 'THAT LINK DIDN\'T WORK', body: (e && e.message && e.message.length > 12 ? e.message : 'It may have been cut off when it was copied. Ask them to send it again.'), main: 'MAIN MENU', onMain: () => startDemo(), noBack: true });
+    return;
+  }
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  const me = other(inc.by), local = store.texts && store.texts[inc.gid];
+  const localAhead = local && validMatch(local.match) && (local.mn > inc.mn || (local.mn === inc.mn && local.match.seq >= inc.match.seq));
+  if (localAhead) { textResume(local); toast("THAT'S AN OLDER MOVE. HERE'S WHERE YOUR GAME IS."); return; }
+  const g = { gid: inc.gid, mn: inc.mn, me, names: inc.names, paint: inc.paint, rec: inc.rec, shots: [], sent: false, link: '', taunt: -1, match: inc.match, at: Date.now() };
+  textSave(g);                                               // safe even if they close the tab mid-replay
+  const sender = cleanName(inc.names[inc.by]) || 'THEY';
+  const goals = inc.shots.filter(x => x.goal).length;
+  textScreen({
+    title: sender + ' SENT A MOVE',
+    body: inc.shots.length ? (goals ? 'You\'ll want to see this one. Then it\'s your shot.' : 'Watch what they did, then it\'s your shot.') : inc.match.status === 'over' ? 'The match is over. Have a look.' : 'A new match. Your shot.',
+    main: inc.shots.length ? 'WATCH IT' : 'PLAY', onMain: () => { auInit(); sfx('blip'); textPlayIncoming(g, inc); }, noBack: true,
+  });
+}
+function textPlayIncoming(g, inc) {
+  // Start from where their first shot began, with the score before their goals, then replay each shot.
+  const start = JSON.parse(JSON.stringify(inc.match));
+  if (inc.shots.length) {
+    start.bodies = inc.shots[0].from; start.turn = inc.by; start.status = 'play'; start.winner = null;
+    start.seq = Math.max(0, inc.match.seq - inc.shots.length);
+    for (const x of inc.shots) if (x.goal) start.score[x.goal] = Math.max(0, start.score[x.goal] - 1);
+  }
+  G.epoch++; TXT.g = g; G.mode = 'text'; G.view = g.me; G.parts = []; hideScreens();
+  G.match = start; G.disp = makeSim(start.bodies).b; G.sim = null; clearDecal(); updateHUD();
+  const sender = cleanName(inc.names[inc.by]) || 'THEY';
+  let k = 0;
+  const finish = () => {
+    loadMatch(inc.match);
+    if (inc.taunt >= 0) later(() => { showBubble(inc.by, EMOTES[inc.taunt]); sfx('honk', inc.by); }, 300);
+  };
+  const next = () => {
+    if (k >= inc.shots.length) { finish(); return; }
+    const sh = inc.shots[k++];
+    G.match.bodies = sh.from; G.disp = makeSim(sh.from).b;
+    G.shotCtx = { input: sh.input, from: sh.from, remote: true, human: false, seq: -1 };
+    G.phase = 'roll'; G.skid.fill(0); G.flame.fill(0);
+    setStatus(sender + "'S MOVE", inc.shots.length > 1 ? 'Shot ' + k + ' of ' + inc.shots.length + '.' : 'Here\'s what they did.');
+    const S = makeSim(sh.from, sh.input); G.sim = S;
+    later(() => {
+      sfx('rev', Math.hypot(sh.input.vx, sh.input.vy) / TYPES[sh.input.car % 3].vmax, sh.from[sh.input.car][0]);
+      runSim(S, 'shot', 1, () => {
+        if (sh.goal) { G.match.score[sh.goal]++; updateHUD(); celebrate(sh.goal, { from: sh.from, input: sh.input }, sh.touch, next); }
+        else later(next, 450);
+      });
+    }, k === 1 ? 500 : 300);
+  };
+  next();
 }
 
 /* ================= online (db + room) ================= */
@@ -1471,6 +1714,7 @@ function renderOnline() {
   $('onStatus').textContent = msg[st] || '';
   $('onNeed').hidden = !['none', 'noid', 'error', 'nostore'].includes(st);
   $('onNew').hidden = st !== 'nogame';
+  $('onWeb').hidden = HOSTED;
   const seatUI = !['nogame', 'none', 'noid', 'nostore'].includes(st);
   $('seatBlue').hidden = $('seatRed').hidden = !seatUI;
   $('onShare').hidden = !(HOSTED && HOST.gid && seatUI && NET.side);
@@ -1638,9 +1882,10 @@ document.querySelectorAll('[data-emo]').forEach(b => b.addEventListener('click',
   auInit();
   if (G.mode === 'demo' || !G.match) return;
   const t = Number(b.dataset.emo);
-  let side = G.mode === 'online' ? NET.side : G.mode === 'cpu' ? 'blue' : G.match.turn;
+  let side = G.mode === 'online' ? NET.side : G.mode === 'cpu' ? 'blue' : G.mode === 'text' && TXT.g ? TXT.g.me : G.match.turn;
   if (!side) return;
   showBubble(side, EMOTES[t]); sfx('honk', side);
+  if (G.mode === 'text' && TXT.g) { TXT.g.taunt = t; TXT.g.link = ''; textSave(TXT.g); }
   if (G.mode === 'cpu' && Math.random() < 0.5) later(() => showBubble('red', EMOTES[[3, 2, 0][Math.floor(Math.random() * 3)]]), 1100);
   if (G.mode === 'online' && NET.ref) {
     const n = rid();
@@ -1651,7 +1896,7 @@ document.querySelectorAll('[data-emo]').forEach(b => b.addEventListener('click',
 function openMenu() {
   $('mConfirm').hidden = true; $('mNew').hidden = false;
   $('mSeats').hidden = G.mode !== 'online';
-  $('mShare').hidden = !(HOSTED && G.mode === 'online');
+  $('mShare').hidden = !(HOSTED && (G.mode === 'online' || G.mode === 'text'));
   $('mSound').textContent = 'SOUND: ' + (store.sound ? 'ON' : 'OFF');
   showScreen('scrMenu');
 }
@@ -1664,14 +1909,18 @@ $('mSound').addEventListener('click', () => { setSound(!store.sound); $('mSound'
 $('mQuit').addEventListener('click', () => { startDemo(); });
 $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnline'); });
 $('goCouch').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('couch'); });
+$('goText').addEventListener('click', () => { auInit(); sfx('blip'); showTextHome(); });
+$('txBack').onclick = () => startDemo();
+window.addEventListener('hashchange', () => { const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash); if (HOSTED && mh) textReceive(mh[1]); });
+$('ovSend').addEventListener('click', () => { auInit(); showTextSend(); });
 $('goCpu').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('cpu'); });
 $('goOnline').addEventListener('click', () => {
   auInit(); sfx('blip');
   if (HOSTED && !HOST.gid && store.lastGame && /^[a-z0-9]{6,24}$/.test(store.lastGame)) { HOST.gid = store.lastGame; try { history.replaceState(null, '', '?g=' + HOST.gid); } catch (e) {} }
   showScreen('scrOnline'); netStart();
 });
-$('suBack').addEventListener('click', () => showScreen('scrTitle'));
-$('suGo').addEventListener('click', () => { auInit(); beginLocal(setupMode, false); });
+$('suBack').addEventListener('click', () => { if (setupMode === 'text') showTextHome(); else showScreen('scrTitle'); });
+$('suGo').addEventListener('click', () => { auInit(); if (setupMode === 'text') beginText(); else beginLocal(setupMode, false); });
 $('suResume').addEventListener('click', () => { auInit(); beginLocal(setupMode, true); });
 $('segTarget').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; store.target = Number(b.dataset.v); save(); renderSetup(); });
 $('segLevel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; store.level = b.dataset.v; save(); renderSetup(); });
@@ -1686,7 +1935,7 @@ for (const S of ['Blue', 'Red']) $('mine' + S).addEventListener('click', () => {
 });
 $('onCreate').addEventListener('click', () => { auInit(); sfx('blip'); newRivalry(); });
 $('onShareBtn').addEventListener('click', () => shareLink());
-$('mShare').addEventListener('click', () => shareLink());
+$('mShare').addEventListener('click', () => { if (G.mode === 'text') showTextSend(); else shareLink(); });
 for (const S of ['Blue', 'Red']) {
   const inp = $('onNm' + S), side = S.toLowerCase();
   inp.addEventListener('change', () => saveOnlineName(side));
@@ -1741,7 +1990,12 @@ function boot(data) {
   if (HOSTED) {
     $('onNeed1').textContent = 'The game server has no database connected yet, so shots can\'t be saved.';
     $('onNeed2').textContent = 'Couch and CPU modes work fine in the meantime.';
-    if (HOST.gid) { store.lastGame = HOST.gid; save(); showScreen('scrOnline'); netStart(); }
+    $('goText').hidden = false;
+    const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash);
+    if (mh) textReceive(mh[1]);
+    else if (HOST.gid) { store.lastGame = HOST.gid; save(); showScreen('scrOnline'); netStart(); }
+    // live rivalries need a database; hide that mode until the server says it has one
+    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { if (!j || !j.store) $('goOnline').hidden = !HOST.gid; }).catch(() => { $('goOnline').hidden = !HOST.gid; });
   }
   const h = data || {};
   if ((h.mode === 'couch' || h.mode === 'cpu') && validMatch(h.match) && h.match.status === 'play') {
