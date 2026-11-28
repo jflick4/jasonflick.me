@@ -223,10 +223,9 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <p>Street soccer after dark. Your car is the boot.</p>
     </div>
     <div class="modes">
-      <button class="mode" id="goCouch" type="button" style="--c:var(--sodium)"><span class="k">COUCH</span><span class="d">One phone. Take your shot, pass it over.</span></button>
+      <button class="mode" id="goLocal" type="button" style="--c:var(--sodium)"><span class="k">LOCAL PLAY</span><span class="d">One phone. Play a friend, or take on the computer.</span></button>
       <button class="mode" id="goText" type="button" style="--c:#5fd4ff" hidden><span class="k">PLAY BY TEXT</span><span class="d">Take your shot, text the link. They watch it play out, then shoot back. No accounts.</span><span class="badge" id="txBadge" hidden></span></button>
       <button class="mode" id="goOnline" type="button" style="--c:#8dff7a"><span class="k">ONLINE RIVALRY</span><span class="d">One link, kept forever. Play a move whenever. Live when you're both on.</span></button>
-      <button class="mode" id="goCpu" type="button" style="--c:var(--neon)"><span class="k">VS CPU</span><span class="d">Warm up. The CPU reads bank shots.</span></button>
     </div>
     <ol class="how">
       <li><b>Drag back</b> from one of your cars, aim, let go.</li>
@@ -237,10 +236,11 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
   </div>
 </section>
 
-<!-- SETUP (couch / cpu) -->
+<!-- SETUP (local play: another person or the computer / play by text) -->
 <section class="screen" id="scrSetup" hidden>
   <div class="card">
-    <h2 id="suTitle">COUCH MATCH</h2>
+    <h2 id="suTitle">LOCAL PLAY</h2>
+    <div class="field" id="suOpp"><span class="lab">PLAY AGAINST</span><div class="seg" id="segOpp"><button type="button" data-v="couch">ANOTHER PERSON</button><button type="button" data-v="cpu">THE COMPUTER</button></div></div>
     <button class="btn alt" id="suResume" type="button" hidden>CONTINUE</button>
     <div class="pl" id="suBlue">
       <div class="field"><label for="nmBlue" id="suBlueLab">PLAYER 1 · BOTTOM GOAL</label><input type="text" id="nmBlue" maxlength="8" autocomplete="off" spellcheck="false"></div>
@@ -250,7 +250,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <div class="field"><label for="nmRed" id="suRedLab">PLAYER 2 · TOP GOAL</label><input type="text" id="nmRed" maxlength="8" autocomplete="off" spellcheck="false"></div>
       <div class="sw" id="swRed"></div>
     </div>
-    <div class="field" id="suLevel"><span class="lab">CPU</span><div class="seg" id="segLevel"><button type="button" data-v="rookie">ROOKIE</button><button type="button" data-v="pro">PRO</button></div></div>
+    <div class="field" id="suLevel"><span class="lab">COMPUTER LEVEL</span><div class="seg" id="segLevel"><button type="button" data-v="rookie">ROOKIE</button><button type="button" data-v="pro">PRO</button></div></div>
     <div class="field"><span class="lab">MATCH LENGTH</span><div class="seg" id="segTarget"><button type="button" data-v="3">FIRST TO 3</button><button type="button" data-v="5">FIRST TO 5</button></div></div>
     <div class="btns"><button class="btn" id="suGo" type="button">KICK OFF</button><button class="btn alt" id="suBack" type="button">BACK</button></div>
   </div>
@@ -263,7 +263,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <p id="onStatus">CONNECTING…</p>
     <div class="note" id="onNeed" hidden>
       <p id="onNeed1">Online play saves every shot to this page, so both of you need to open it inside Claude, signed in.</p>
-      <p id="onNeed2">Share this page with your opponent as an <b>Editor</b> from the Share menu. Couch and CPU work for anyone.</p>
+      <p id="onNeed2">Share this page with your opponent as an <b>Editor</b> from the Share menu. Local play works for anyone.</p>
     </div>
     <div class="note" id="onWeb" hidden>
       <p>Easiest way to play across town: <b>www.jasonflick.me/parking-lot-fc</b>. No Claude login needed, and it gives you a link to text.</p>
@@ -1545,10 +1545,16 @@ function startDemo() {
   loadMatch(newMatch(3, 'blue'));
   showScreen('scrTitle');
 }
-let setupMode = 'couch';
-function openSetup(mode) {
-  setupMode = mode;
-  $('suTitle').textContent = mode === 'cpu' ? 'VS CPU' : mode === 'text' ? 'NEW GAME BY TEXT' : 'COUCH MATCH';
+let setupMode = 'couch', setupLocal = false;      // setupMode is what's being set up: 'couch' (two people, one phone), 'cpu', or 'text'
+function openSetup(kind) {                        // 'local' lets the player pick a person or the computer on this screen; 'text' is play by text
+  setupLocal = kind === 'local';
+  setupMode = setupLocal ? (store.opp === 'cpu' ? 'cpu' : 'couch') : kind;
+  showSetup();
+}
+function showSetup() {
+  const mode = setupMode;
+  $('suOpp').hidden = !setupLocal;
+  $('suTitle').textContent = mode === 'text' ? 'NEW GAME BY TEXT' : 'LOCAL PLAY';
   $('suRed').hidden = mode === 'cpu'; $('suLevel').hidden = mode !== 'cpu';
   $('suBlueLab').textContent = mode === 'cpu' ? 'YOUR NAME · BOTTOM GOAL' : mode === 'text' ? 'YOUR NAME · YOU SHOOT FIRST' : 'PLAYER 1 · BOTTOM GOAL';
   $('suRedLab').textContent = mode === 'text' ? 'THEIR NAME' : 'PLAYER 2 · TOP GOAL';
@@ -1576,6 +1582,7 @@ function renderSetup() {
   $('suRed').style.setProperty('--c', PAINTS[store.paint.red][1]); $('nmRed').style.setProperty('--c', PAINTS[store.paint.red][1]);
   for (const b of $('segTarget').children) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === store.target));
   for (const b of $('segLevel').children) b.setAttribute('aria-pressed', String(b.dataset.v === store.level));
+  for (const b of $('segOpp').children) b.setAttribute('aria-pressed', String(b.dataset.v === setupMode));
 }
 function beginLocal(mode, resume) {
   store.names.blue = cleanName($('nmBlue').value) || 'DAD';
@@ -2582,7 +2589,7 @@ $('mYes').addEventListener('click', () => { hideScreens(); restartMatch(); });
 $('mSound').addEventListener('click', () => { setSound(!store.sound); $('mSound').textContent = 'SOUND: ' + (store.sound ? 'ON' : 'OFF'); $('soundLine').textContent = store.sound ? 'SOUND ON · TAP ANYWHERE TO SKIP REPLAYS' : 'SOUND OFF'; });
 $('mQuit').addEventListener('click', () => { startDemo(); });
 $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnline'); });
-$('goCouch').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('couch'); });
+$('goLocal').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('local'); });
 $('goText').addEventListener('click', () => { auInit(); sfx('blip'); showTextHome(); });
 $('txBack').onclick = () => startDemo();
 $('txCopy').addEventListener('click', () => {
@@ -2594,7 +2601,6 @@ $('txCopy').addEventListener('click', () => {
 });
 window.addEventListener('hashchange', () => { const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash); if (HOSTED && mh) textReceive(mh[1]); });
 $('ovSend').addEventListener('click', () => { auInit(); showTextSend(); });
-$('goCpu').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('cpu'); });
 $('goOnline').addEventListener('click', () => {
   auInit(); sfx('blip');
   if (HOSTED && !HOST.gid && store.lastGame && /^[a-z0-9]{6,24}$/.test(store.lastGame)) { HOST.gid = store.lastGame; try { history.replaceState(null, '', '?g=' + HOST.gid); } catch (e) {} }
@@ -2604,6 +2610,7 @@ $('suBack').addEventListener('click', () => { if (setupMode === 'text') showText
 $('suGo').addEventListener('click', () => { auInit(); if (setupMode === 'text') beginText(); else beginLocal(setupMode, false); });
 $('suResume').addEventListener('click', () => { auInit(); beginLocal(setupMode, true); });
 $('segTarget').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; store.target = Number(b.dataset.v); save(); renderSetup(); });
+$('segOpp').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !setupLocal) return; sfx('blip'); store.opp = b.dataset.v === 'cpu' ? 'cpu' : 'couch'; setupMode = store.opp; save(); showSetup(); });
 $('segLevel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; store.level = b.dataset.v; save(); renderSetup(); });
 $('nmBlue').addEventListener('input', () => { store.names.blue = cleanName($('nmBlue').value); save(); });
 $('nmRed').addEventListener('input', () => { store.names.red = cleanName($('nmRed').value); save(); });
@@ -2678,7 +2685,7 @@ function boot(data) {
   startDemo();
   if (HOSTED) {
     $('onNeed1').textContent = 'The game server has no database connected yet, so shots can\'t be saved.';
-    $('onNeed2').textContent = 'Couch and CPU modes work fine in the meantime.';
+    $('onNeed2').textContent = 'Local play works fine in the meantime.';
     $('goText').hidden = false;
     const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash);
     if (mh) textReceive(mh[1]);
