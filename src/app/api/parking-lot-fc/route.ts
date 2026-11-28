@@ -10,10 +10,13 @@
 // a month, so the game polls it sparingly.
 // Text games also share a live view while both pages are open (Redis only): plfc:tp:<game> holds each side's
 // heartbeat (every ~10s, kept up to 6h) and current aim, so the waiting player can watch the other one aim.
+// Everything that happens in a game is also PUBLISHed to plfc:ch:<game>; stream/route.ts forwards that to the
+// phones as Server-Sent Events, so moves, aim and presence arrive in about a second without polling.
 // Needs a Redis database connected to the Vercel project. Either kind from Vercel's Storage tab works:
 //   Upstash (REST: KV_REST_API_URL + KV_REST_API_TOKEN, preferred)  or  any Redis via REDIS_URL (TCP).
 // Without one, POST answers 503 and the game shows that online play isn't switched on.
 import { createClient } from "redis";
+import { tcpUrl } from "./redis-url";
 import { get as blobGet, put as blobPut, del as blobDel } from "@vercel/blob";
 import { promises as fs } from "fs";
 
@@ -27,6 +30,8 @@ const TOPICS = ["shot", "nitro", "honk"];
 const TTL = 60 * 24 * 3600;
 const ID_RE = /^[a-z0-9]{6,24}$/;
 const PID_RE = /^[a-z0-9]{8,32}$/;
+const CH = (id: string) => "plfc:ch:" + id;
+const pubCmd = (id: string, msg: Obj): string[] => ["PUBLISH", CH(id), JSON.stringify(msg)];
 
 function store(): Store | null {
   const env = process.env;
@@ -192,6 +197,7 @@ async function run(R: Store, b: Obj): Promise<Result> {
         const pj = JSON.stringify({ p: isObj(b.pres) ? b.pres : {}, at: now });
         if (pj.length > 2048) return [400, { error: "presence too big" }];
         cmds.push(["HSET", K, "p:" + pid, pj]);
+        cmds.push(pubCmd(id, { t: "pres2", pid, pres: isObj(b.pres) ? b.pres : {}, at: now }));
       }
       cmds.push(["HGETALL", K]);
       const out = await pipe(R, cmds);
@@ -232,7 +238,7 @@ async function run(R: Store, b: Obj): Promise<Result> {
       } else for (const k of DOC_KEYS) next[k] = k in src ? src[k] : null;
       const fields: string[] = [];
       for (const k of Object.keys(next)) fields.push("d:" + k, JSON.stringify(next[k]));
-      const out = await pipe(R, [["HSET", K, ...fields], ["HINCRBY", K, "v", 1], ["EXPIRE", K, TTL], ["HGETALL", K]]);
+      const out = await pipe(R, [["HSET", K, ...fields], ["HINCRBY", K, "v", 1], ["EXPIRE", K, TTL], ["HGETALL", K], pubCmd(id, { t: "doc", pid })]);
       const h = toObj(out[3]);
       return [200, { v: Number(h.v || 0), doc: docOf(h) }];
     }
@@ -245,6 +251,7 @@ async function run(R: Store, b: Obj): Promise<Result> {
         ["HSET", K, "e:" + n, JSON.stringify({ n, t: now, topic: b.topic, data, from: pid })],
         ["HDEL", K, "e:" + (n - 24), "e:" + (n - 25), "e:" + (n - 26)],
         ["EXPIRE", K, TTL],
+        pubCmd(id, { t: "ev", n, at: now, topic: b.topic, data, from: pid }),
       ]);
       return [200, { n }];
     }
@@ -255,7 +262,7 @@ async function run(R: Store, b: Obj): Promise<Result> {
       const cur = toObj((await pipe(R, [["HGETALL", MK]]))[0]);
       const cmn = Number(cur.mn || 0), cseq = Number(cur.seq ?? -1);
       if (cmn > mn || (cmn === mn && cseq >= seq)) return [200, { stored: false }];   // never replace a newer move
-      await pipe(R, [["HSET", MK, "code", code, "mn", mn, "seq", seq, "by", by, "at", now], ["EXPIRE", MK, TTL]]);
+      await pipe(R, [["HSET", MK, "code", code, "mn", mn, "seq", seq, "by", by, "at", now], ["EXPIRE", MK, TTL], pubCmd(id, { t: "move", by, mn, seq })]);
       return [200, { stored: true }];
     }
     case "mail_check": {
@@ -283,6 +290,7 @@ async function run(R: Store, b: Obj): Promise<Result> {
         ["EXPIRE", PK, 6 * 3600],
         ["HGET", PK, opp],
         ["HMGET", "plfc:m:" + id, "mn", "seq", "by"],
+        pubCmd(id, { t: "pres", side, ph, aim }),
       ]);
       const o = parse(out[2] == null ? null : String(out[2])), m = out[3];
       return [200, {
@@ -290,6 +298,29 @@ async function run(R: Store, b: Obj): Promise<Result> {
         them: isObj(o) && typeof o.at === "number" ? { at: o.at, aim: Array.isArray(o.aim) ? o.aim : null, ph: typeof o.ph === "string" ? o.ph : "" } : null,
         mail: Array.isArray(m) && m[0] != null ? { mn: Number(m[0]), seq: Number(m[1]), by: String(m[2]) } : null,
       }];
+    }
+    case "tx_pub": {
+      // Publish-only (nothing stored): the other player's aim, a shot as it's taken, its nitro tap, or "I left".
+      const side = b.side;
+      if (side !== "blue" && side !== "red") return [400, { error: "bad side" }];
+      const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+      const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
+      let msg: Obj;
+      if (b.kind === "aim") {
+        const a = b.aim;
+        msg = { t: "aim", side, aim: Array.isArray(a) && a.length === 4 && a.every(num) ? a : null };
+      } else if (b.kind === "shot") {
+        if (!int(b.mn, 0, 1e6) || !int(b.seq, 0, 1e6) || !int(b.car, 0, 5) || !num(b.vx) || !num(b.vy) || Math.abs(b.vx) > 20 || Math.abs(b.vy) > 20) return [400, { error: "bad shot" }];
+        msg = { t: "shot", side, mn: b.mn, seq: b.seq, car: b.car, vx: b.vx, vy: b.vy };
+      } else if (b.kind === "nitro") {
+        if (!int(b.mn, 0, 1e6) || !int(b.seq, 0, 1e6) || !int(b.tick, 0, 3000)) return [400, { error: "bad nitro" }];
+        msg = { t: "nitro", side, mn: b.mn, seq: b.seq, tick: b.tick };
+      } else if (b.kind === "bye") {
+        await pipe(R, [["HDEL", "plfc:tp:" + id, side], pubCmd(id, { t: "pres", side, here: false })]);
+        return [200, { ok: true }];
+      } else return [400, { error: "bad kind" }];
+      await pipe(R, [pubCmd(id, msg)]);
+      return [200, { ok: true }];
     }
     case "acquire": {
       const ttl = Math.min(10000, Math.max(1000, Number(b.ttl) || 3000));
@@ -314,6 +345,58 @@ async function selftest(R: Store): Promise<Obj> {
   return { ok, steps };
 }
 
+// Publish through the normal path, receive through a TCP subscriber (exactly what the live stream does).
+async function pubsubTest(R: Store): Promise<Obj> {
+  const url = tcpUrl();
+  if (!url) return { ok: false, error: "no redis:// connection address found, so the live stream can't run" };
+  const ch = "plfc:ch:selftest" + Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, "0");
+  const sub = createClient({ url, RESP: 2, socket: { connectTimeout: 5000, reconnectStrategy: false } });
+  sub.on("error", () => {});
+  try {
+    await sub.connect();
+    let t0 = 0, resolve!: (ms: number) => void;
+    const got = new Promise<number>((r) => { resolve = r; });
+    await sub.subscribe(ch, () => resolve(Date.now() - t0));
+    t0 = Date.now();
+    await pipe(R, [["PUBLISH", ch, "ping"]]);
+    const ms = await Promise.race([got, new Promise<number>((r) => setTimeout(() => r(-1), 3000))]);
+    return ms >= 0 ? { ok: true, via: R.kind, latencyMs: ms } : { ok: false, error: "published, but nothing arrived in 3s" };
+  } catch (e) {
+    return { ok: false, error: String((e as Error).message || e).slice(0, 200) };
+  } finally {
+    try { sub.destroy(); } catch { /* ignore */ }
+  }
+}
+
+// Open the live stream the way a phone does (through the public address, so any buffering in between shows up),
+// publish a message once it is open, and check the message arrives while the connection is still open.
+async function streamHttpTest(request: Request, R: Store): Promise<Obj> {
+  const gid = "selftest" + Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, "0");
+  const url = new URL(request.url);
+  url.pathname = url.pathname.replace(/\/+$/, "") + "/stream";
+  url.search = "?g=" + gid;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
+    if (!res.ok || !res.body) return { ok: false, status: res.status, error: "the stream didn't open (" + res.status + ")" };
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let text = "", published = false, t0 = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return { ok: false, error: "the stream closed before the test message arrived (buffered or cut off)" };
+      text += dec.decode(value, { stream: true });
+      if (!published && text.includes('"hi"')) { published = true; t0 = Date.now(); await pipe(R, [["PUBLISH", CH(gid), JSON.stringify({ t: "selftest" })]]); }
+      if (published && text.includes('"selftest"')) { ctrl.abort(); return { ok: true, latencyMs: Date.now() - t0, contentType: res.headers.get("content-type") }; }
+    }
+  } catch (e) {
+    return { ok: false, error: ctrl.signal.aborted ? "nothing arrived within 8s: the stream is probably being buffered" : String((e as Error).message || e).slice(0, 200) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // GET: health check (?selftest=1 runs a write/read round trip against the store).
 export async function GET(request: Request) {
   const R = store(), B = blobCfg();
@@ -322,6 +405,10 @@ export async function GET(request: Request) {
   if (q.get("selftest") && (R || B)) {
     const out: Obj = { ok: true, mail };
     if (R) { try { const t = await selftest(R); out.redis = t; out.ok = out.ok && t.ok === true; } catch (e) { out.ok = false; out.redis = { ok: false, error: String((e as Error).message || e) }; } }
+    // Live streaming is an extra: if it can't run the game falls back to polling, so it doesn't fail the self-test, it's reported as `live`.
+    if (R) { out.stream = await pubsubTest(R); }
+    if (R && (out.stream as Obj).ok === true) { out.streamHttp = await streamHttpTest(request, R); }
+    out.live = !!R && (out.stream as Obj | undefined)?.ok === true && (out.streamHttp as Obj | undefined)?.ok === true;
     if (B) {
       const gid = "selftest" + Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, "0");
       try {
@@ -340,7 +427,7 @@ export async function GET(request: Request) {
     const names = Object.keys(env).filter((k) => /REDIS|UPSTASH|KV_|_REST_API_/i.test(k) || /^rediss?:\/\/|\.upstash\.io/i.test(env[k] || "")).sort();
     return reply(200, { ok: true, store: !!R, mail, redisLike: names });
   }
-  return reply(200, { ok: true, store: !!R, mail });
+  return reply(200, { ok: true, store: !!R, mail, stream: !!R && !!tcpUrl() });
 }
 
 export async function POST(request: Request) {

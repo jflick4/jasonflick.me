@@ -170,7 +170,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <div id="vhs" hidden>
         <div class="lines"></div>
         <div class="bar"><span class="rec"><i></i><b id="vhsTag">REPLAY</b></span><span id="vhsWho"></span></div>
-        <div class="bar"><span id="vhsInfo"></span><span>TAP TO SKIP</span></div>
+        <div class="bar"><span id="vhsInfo"></span><span id="vhsHint">TAP TO SKIP</span></div>
       </div>
     </div>
     <div id="flash" hidden><div class="big" id="flBig">GOAL!</div><div class="sub" id="flSub"></div></div>
@@ -335,7 +335,7 @@ const PAINTS = [
 const EMOTES = ['HONK HONK!', 'NICE SHOT', 'LUCKY...', 'TOO EASY'];
 const KICK = [[120, 300], [72, 262], [168, 262], [120, 60], [168, 98], [72, 98], [120, 180]];
 const HOSTED = !!window.PLFC_HOSTED;              // public web build (Vercel) vs Claude artifact
-const LIVE_DELAY = HOSTED ? 1500 : 250;            // polling needs a bigger buffer than a live socket
+const liveDelayMs = () => HOSTED ? (NET.sseOn && NET.sseOn() ? 450 : 1500) : 250;   // polling needs a bigger buffer than a live stream
 const HOST = { gid: null };
 if (HOSTED) { const g = new URLSearchParams(location.search).get('g'); if (g && /^[a-z0-9]{6,24}$/.test(g)) HOST.gid = g; }
 const other = s => (s === 'blue' ? 'red' : 'blue');
@@ -575,6 +575,7 @@ const G = {
   skid: new Array(6).fill(0), flame: new Array(6).fill(0), shake: 0, parts: [], frame: 0, over: null,
 };
 if (/[?&]debug\b/.test(location.search)) window.__G = G;
+if (/[?&]debug\b/.test(location.search)) window.__SIM = { makeSim, step };
 function later(fn, ms) { const ep = G.epoch; return setTimeout(() => { if (ep === G.epoch) fn(); }, ms); }
 
 function nameOf(side) {
@@ -1188,12 +1189,14 @@ function startShot(input, opt) {
   if (opt.human) setStatus('TAP FOR NITRO!', 'One boost per shot. Timing is everything.', true);
   else if (G.mode === 'cpu') setStatus('CPU SHOOTS', '');
   G.phase = 'roll';
+  if (G.mode === 'text' && TXT.g && opt.human) livePub('shot', { mn: TXT.g.mn, seq: m.seq + 1, car: input.car, vx: input.vx, vy: input.vy });
   if (G.mode === 'online' && NET.room) NET.room.emit('shot', { mid: m.id, seq: m.seq + 1, car: input.car, vx: input.vx, vy: input.vy }).catch(() => {});
   runSim(S, 'shot', 1, finishShot);
 }
 function triggerNitro() {
   const S = G.sim; if (!S || S.nitroUsed || S.nitroTick >= 0) return;
   const t = S.tick + 1; S.nitroTick = t; G.shotCtx.input.nitro = t;
+  if (G.mode === 'text' && TXT.g) livePub('nitro', { mn: TXT.g.mn, seq: G.shotCtx.seq, tick: t });
   if (G.mode === 'online' && NET.room) NET.room.emit('nitro', { mid: G.match.id, seq: G.shotCtx.seq, tick: t }).catch(() => {});
 }
 function finishShot() {
@@ -1209,6 +1212,8 @@ function finishShot() {
     TXT.g.shots.push({ from: G.match.bodies, input: { car: c.input.car, vx: c.input.vx, vy: c.input.vy, nitro: c.input.nitro == null ? -1 : c.input.nitro }, goal: S.goal || null, touch: S.touch || null });
     TXT.g.sent = false; TXT.g.link = ''; TXT.justShot = true;
     if (next.status === 'over') TXT.g.rec[next.winner] = (TXT.g.rec[next.winner] || 0) + 1;
+    TXT.g.match = JSON.parse(JSON.stringify(next));          // final now: post it at once so the other phone isn't waiting on the send screen
+    textPrepareLink(TXT.g).catch(() => {});
   }
   if (G.mode === 'online') netWriteShot(next);
   conclude(next, S.goal, c, S.touch);
@@ -1217,9 +1222,10 @@ function concludeRemote(m, touch) {
   const l = m.last;
   conclude(m, l && l.goal, { input: { car: l.car, vx: l.vx, vy: l.vy, nitro: l.nitro }, from: l.from }, l.touch || touch);
 }
-function conclude(next, goal, c, touch) {
-  if (goal) celebrate(goal, c, touch, () => { loadMatch(next); if (next.status === 'play') sfx('whistle', 1); });
-  else { G.phase = 'settle'; later(() => loadMatch(next), 380); }
+function conclude(next, goal, c, touch, after) {
+  const fin = () => { loadMatch(next); if (next.status === 'play') sfx('whistle', 1); if (after) after(); };
+  if (goal) celebrate(goal, c, touch, fin);
+  else { G.phase = 'settle'; later(fin, 380); }
 }
 function celebrate(side, c, touch, done) {
   G.phase = 'goal';
@@ -1268,7 +1274,7 @@ function showScreen(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
 function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
 
 function startDemo() {
-  G.epoch++; G.mode = 'demo'; G.view = 'blue'; G.match = null; NET.leaveGame();
+  G.epoch++; G.mode = 'demo'; G.view = 'blue'; G.match = null; NET.leaveGame(); liveStop();
   loadMatch(newMatch(3, 'blue'));
   showScreen('scrTitle');
 }
@@ -1389,13 +1395,14 @@ function textSave(g) {
   save();
 }
 function textMoveUrl(code) { return location.origin + location.pathname + '#m=' + code; }
-async function textPrepareLink(g) {
-  if (g.link) return g.link;
-  const code = await packMove(movePayload(g));
-  g.link = textMoveUrl(code);
-  textSave(g);
-  mailPost(g, code);
-  return g.link;
+function textPrepareLink(g) {                 // one pack-and-post per move, however many screens ask for the link
+  if (g.link) return Promise.resolve(g.link);
+  const key = g.gid + ':' + g.mn + ':' + g.match.seq + ':' + g.shots.length;
+  if (TXT.prep && TXT.prep.key === key) return TXT.prep.p;
+  const p = (async () => { const code = await packMove(movePayload(g)); g.link = textMoveUrl(code); textSave(g); mailPost(g, code); return g.link; })();
+  TXT.prep = { key, p };
+  p.catch(() => { if (TXT.prep && TXT.prep.p === p) TXT.prep = null; });
+  return p;
 }
 function textScreen(o) {
   TXT.screen = o.kind || '';
@@ -1550,10 +1557,15 @@ async function mailOpen(gid) {
   try { const j = await mailCall({ op: 'mail_get', id: gid }); delete MAIL.fresh[gid]; mailRender(); textReceive(j.code, true); }
   catch (e) { toast("COULDN'T FETCH THEIR MOVE. ASK THEM TO TEXT IT."); }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && MAIL.on) { MAIL.since = Date.now(); mailPoll(); } if (!document.hidden && LIVE.on && G.mode === 'text') liveKick(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { liveBye(); liveSseClose(); }
+  if (!document.hidden && MAIL.on) { MAIL.since = Date.now(); mailPoll(); }
+  if (!document.hidden && LIVE.on && G.mode === 'text') liveKick();
+});
+window.addEventListener('pagehide', () => liveBye());
 
 /* ---- video replay of a move, then the game menu ---- */
-const VID = { on: false, skip: null };
+const VID = { on: false, skip: null, count: 0 };
 function moveStart(end, by, shots) {          // the board just before a move: where its first shot began, goals taken back
   const st = JSON.parse(JSON.stringify(end));
   st.bodies = shots[0].from; st.turn = by; st.status = 'play'; st.winner = null;
@@ -1575,7 +1587,7 @@ function playVideo(g, by, shots, end, kind, done) {
     loadMatch(end); liveKick();
     if (done) done();
   };
-  VID.on = true; v.hidden = false; info();
+  VID.on = true; VID.count++; v.hidden = false; $('vhsHint').hidden = false; info();
   VID.skip = () => { if (over) return; G.epoch++; G.simRunning = false; G.onSimDone = null; G.sim = null; finish(); };
   setStatus((kind === 'live' ? 'JUST NOW · ' : 'REPLAY · ') + who, 'Tap the pitch to skip.');
   const next = () => {
@@ -1631,40 +1643,88 @@ function textMenu(g) {
   }
 }
 
-/* ---- live view: both pages open on the same text game share a heartbeat and the aim line (needs Redis) ---- */
-const LIVE = { on: false, timer: 0, busy: false, pend: false, start: 0, them: null, aimAt: 0, aimT: 0, got: '' };
+/* ---- live view: both pages open on the same text game stay connected (needs Redis) ----
+   An open Server-Sent Events stream pushes the other player's arrival, aim, shot (as it's taken) and finished
+   move the moment they happen. A 10-second heartbeat keeps "who's here" honest and re-syncs after a dropped
+   connection. If the stream can't open, the heartbeat speeds up to 2.5s and everything still works. */
+const LIVE = { lastMsg: 0, on: false, timer: 0, busy: false, pend: false, start: 0, them: null, aimAt: 0, aimT: 0, got: '', es: null, esGid: '', sse: false, noSseUntil: 0, pre: null, early: null };
 const LIVE_HOURS = 3;
+const liveApi = () => window.PLFC_API || '/api/game';
 function liveActive() { return LIVE.on && G.mode === 'text' && !!TXT.g && !document.hidden && Date.now() - LIVE.start < LIVE_HOURS * 3600e3; }
 function liveKick() { LIVE.start = Date.now(); liveTick(); }
 function liveAimNow() { const a = G.aim; return a && a.p > 0 ? [a.car, r3(a.dx), r3(a.dy), r3(a.p)] : null; }
+function liveStop() { liveSseClose(); clearTimeout(LIVE.timer); LIVE.timer = 0; LIVE.pre = null; if (LIVE.them) { LIVE.them = null; NET.ghost = null; } }
+function liveSseClose() { if (LIVE.es) { try { LIVE.es.close(); } catch (e) {} } LIVE.es = null; LIVE.esGid = ''; LIVE.sse = false; }
+function liveSse() {
+  const g = TXT.g;
+  if (!liveActive() || !g) { liveSseClose(); return; }
+  if (!window.EventSource || Date.now() < LIVE.noSseUntil) return;
+  if (LIVE.es && LIVE.esGid === g.gid) return;                     // open already: the browser reconnects by itself
+  liveSseClose();
+  const es = new EventSource(liveApi() + '/stream?g=' + encodeURIComponent(g.gid));
+  LIVE.es = es; LIVE.esGid = g.gid;
+  es.onopen = () => { LIVE.sse = true; LIVE.lastMsg = Date.now(); LIVE.opens = (LIVE.opens || 0) + 1; if (LIVE.es === es) liveTick(); };   // announce ourselves and re-sync on every (re)connect
+  es.onmessage = e => { LIVE.lastMsg = Date.now(); try { liveMsg(JSON.parse(e.data)); } catch (er) {} };
+  es.onerror = () => { LIVE.sse = false; if (es.readyState === 2 && LIVE.es === es) { LIVE.es = null; LIVE.esGid = ''; LIVE.noSseUntil = Date.now() + 60000; } };   // refused: poll for a minute
+}
+function livePub(kind, fields) {             // publish-only: aim, shot, nitro (nothing is stored)
+  const g = TXT.g; if (!LIVE.on || !g || G.mode !== 'text') return;
+  mailCall(Object.assign({ op: 'tx_pub', id: g.gid, side: g.me, kind }, fields)).catch(() => {});
+}
+function liveBye() {                         // leaving or hiding the page: tell the other player right away
+  const g = TXT.g; if (!LIVE.on || !g || G.mode !== 'text' || !navigator.sendBeacon) return;
+  try { navigator.sendBeacon(liveApi(), new Blob([JSON.stringify({ pid: hostedPid(), op: 'tx_pub', id: g.gid, side: g.me, kind: 'bye' })], { type: 'application/json' })); } catch (e) {}
+}
+function liveThem(p, fromPoll) {
+  if (!p) { LIVE.them = null; NET.ghost = null; liveRender(); return; }
+  const cur = LIVE.them;
+  if (fromPoll && cur && cur.seen >= p.seen) return;               // a stream message is newer than this snapshot
+  LIVE.them = { aim: Array.isArray(p.aim) ? p.aim : null, ph: p.ph || (cur && cur.ph) || '', seen: p.seen || Date.now() };
+  liveGhost(); liveRender();
+}
+function liveGhost() {
+  const g = TXT.g, t = LIVE.them, a = t && t.aim;
+  NET.ghost = g && Array.isArray(a) && G.phase === 'wait' && !VID.on && Number.isInteger(a[0]) && a[0] >= 0 && a[0] < 6 && sideOf(a[0]) === other(g.me) && a.every(Number.isFinite)
+    ? (() => { const l = Math.hypot(a[1], a[2]) || 1; return { car: a[0], dx: a[1] / l, dy: a[2] / l, p: clamp(a[3], 0, 1) }; })() : null;
+}
+function liveMsg(m) {
+  const g = TXT.g;
+  if (!g || G.mode !== 'text' || !m || typeof m !== 'object') return;
+  if ((m.side || m.by) === g.me) return;                           // our own message coming back
+  if (m.t === 'pres') { if (m.here === false) liveThem(null); else liveThem({ aim: m.aim, ph: m.ph, seen: Date.now() }); }
+  else if (m.t === 'aim') liveThem({ aim: m.aim, ph: 'aim', seen: Date.now() });
+  else if (m.t === 'shot') liveShotIn(g, m);
+  else if (m.t === 'nitro') liveNitroIn(g, m);
+  else if (m.t === 'move') liveMoveEvent(g, m);
+}
 async function liveTick() {
   clearTimeout(LIVE.timer); LIVE.timer = 0;
-  if (!liveActive()) { if (LIVE.them) { LIVE.them = null; NET.ghost = null; liveRender(); } return; }
+  if (!liveActive()) { liveSseClose(); if (LIVE.them) { LIVE.them = null; NET.ghost = null; liveRender(); } return; }
+  if (LIVE.es && LIVE.sse && Date.now() - LIVE.lastMsg > 40000) { liveSseClose(); LIVE.noSseUntil = Date.now() + 120000; }   // silent for 40s: something is buffering it, so poll instead
+  liveSse();
+  if (LIVE.them && Date.now() - LIVE.them.seen > 25000) liveThem(null);
   if (LIVE.busy) { LIVE.pend = true; return; }
   LIVE.busy = true;
   const g = TXT.g;
   try {
     const j = await mailCall({ op: 'tx_live', id: g.gid, side: g.me, aim: liveAimNow(), ph: VID.on ? 'replay' : G.phase });
-    if (j && j.live === false) LIVE.on = false;
+    if (j && j.live === false) { LIVE.on = false; liveSseClose(); }
     else if (j && TXT.g === g && G.mode === 'text') {
       const t = j.them && j.now - j.them.at < 25000 ? j.them : null;
-      LIVE.them = t;
-      const a = t && t.aim, them = other(g.me);
-      NET.ghost = Array.isArray(a) && G.phase === 'wait' && Number.isInteger(a[0]) && a[0] >= 0 && a[0] < 6 && sideOf(a[0]) === them && a.every(Number.isFinite)
-        ? (() => { const l = Math.hypot(a[1], a[2]) || 1; return { car: a[0], dx: a[1] / l, dy: a[2] / l, p: clamp(a[3], 0, 1) }; })() : null;
-      liveRender();
-      if (j.mail && mailNewer(j.mail, g)) liveMoveIn(g, j.mail);
+      if (t) liveThem({ aim: t.aim, ph: t.ph, seen: Date.now() - (j.now - t.at) }, true); else if (LIVE.them) liveThem(null);
+      if (j.mail && mailNewer(j.mail, g)) liveMoveEvent(g, j.mail);
     }
   } catch (e) {}
   LIVE.busy = false;
   if (LIVE.pend) { LIVE.pend = false; liveTick(); return; }
-  if (liveActive()) LIVE.timer = setTimeout(liveTick, LIVE.them && (G.phase === 'wait' || G.aim) ? 2500 : 10000);
+  if (liveActive()) LIVE.timer = setTimeout(liveTick, LIVE.sse ? 10000 : LIVE.them && (G.phase === 'wait' || G.aim) ? 2500 : 10000);
 }
-function liveAimChanged() {                  // while aiming, share it about once a second (only if they're watching)
+function liveAimChanged() {                  // while aiming, share it a few times a second (only if they're watching)
   if (!LIVE.on || !LIVE.them) return;
-  const now = performance.now();
+  const gap = LIVE.sse ? 300 : 900, now = performance.now();
   clearTimeout(LIVE.aimT);
-  if (now - LIVE.aimAt > 900) { LIVE.aimAt = now; liveTick(); } else LIVE.aimT = setTimeout(() => { LIVE.aimAt = performance.now(); liveTick(); }, 900);
+  const go = () => { LIVE.aimAt = performance.now(); if (LIVE.sse) livePub('aim', { aim: liveAimNow() }); else liveTick(); };
+  if (now - LIVE.aimAt > gap) go(); else LIVE.aimT = setTimeout(go, gap);
 }
 function liveRender() {
   updateHUD();
@@ -1681,11 +1741,95 @@ function liveRender() {
   else if (t) setStatus(opp + ' IS HERE', 'Live. They have the game open.');
   else setStatus(opp + "'S MOVE", MAIL.on ? 'Their move pops up here when they make it.' : 'Waiting for their link.');
 }
+function vhsLive(on, who) {
+  const v = $('vhs'); v.hidden = !on; $('vhsHint').hidden = on;
+  if (on) { v.classList.add('live'); $('vhsTag').textContent = 'LIVE'; $('vhsWho').textContent = who || ''; $('vhsInfo').textContent = 'WATCHING LIVE'; }
+}
+/* The other player's shot, as it's taken: both phones run the same deterministic physics, so playing their launch
+   (plus their nitro tap) here looks the same as there. The saved move then settles the result, so any drift
+   (a late nitro tap, a missed message) is corrected rather than carried forward. */
+function liveWaitingScreen() {               // "sent, waiting on them" and "their turn" screens are just a wait: a live shot may close them
+  const open = SCREENS.filter(id => !$(id).hidden);
+  return open.length === 1 && open[0] === 'scrText' && (TXT.screen === 'send' || TXT.screen === 'menu');
+}
+function liveShotIn(g, m) {
+  const cur = G.match, screenUp = SCREENS.some(id => !$(id).hidden);
+  if (!cur || G.phase !== 'wait' || VID.on || (screenUp && !liveWaitingScreen())) return;       // not watching the board: the finished move arrives instead
+  if (m.mn !== g.mn || m.seq !== cur.seq + 1 || m.side !== cur.turn || cur.turn === g.me || cur.status !== 'play') return;
+  const input = { car: m.car, vx: m.vx, vy: m.vy, nitro: -1 }, from = cur.bodies;
+  if (!validLast({ car: input.car, vx: input.vx, vy: input.vy, from }, m.side)) return;
+  if (screenUp) hideScreens();
+  const who = cleanName(g.names[m.side]) || 'THEY';
+  const P = { key: g.gid + ':' + m.mn + ':' + m.seq, mn: m.mn, seq: m.seq, side: m.side, input, from, S: null, done: false, auth: null, fetching: false, concluded: false, timer: 0, ep: G.epoch };
+  LIVE.pre = P; LIVE.got = P.key; NET.ghost = null; if (LIVE.them) LIVE.them.aim = null; delete MAIL.fresh[g.gid];
+  G.shotCtx = { input, from, remote: true, human: false, seq: m.seq, live: true };
+  G.phase = 'roll'; G.skid.fill(0); G.flame.fill(0);
+  vhsLive(true, who + "'S SHOT");
+  setStatus(who + ' SHOOTS', 'Live.');
+  const S = makeSim(from, input); P.S = S; G.sim = S;
+  if (LIVE.early && LIVE.early.key === P.key) { S.nitroTick = LIVE.early.tick; input.nitro = LIVE.early.tick; }
+  LIVE.early = null;
+  sfx('rev', Math.hypot(input.vx, input.vy) / TYPES[input.car % 3].vmax, from[input.car][0]);
+  runSim(S, 'shot', 1, () => liveShotDone(g, P));
+}
+function liveNitroIn(g, m) {
+  const key = g.gid + ':' + m.mn + ':' + m.seq, P = LIVE.pre;
+  if (!Number.isInteger(m.tick)) return;
+  if (!P || P.concluded || P.key !== key) { LIVE.early = { key, tick: m.tick }; return; }      // can beat its own shot message: keep it for a moment
+  if (G.sim === P.S && P.S.tick <= m.tick && P.S.nitroTick < 0) { P.S.nitroTick = m.tick; P.input.nitro = m.tick; }
+}
+function liveShotDone(g, P) {
+  if (LIVE.pre !== P || P.concluded) return;
+  if (P.ep !== G.epoch) { LIVE.pre = null; return; }
+  P.done = true;
+  if (P.auth) { liveConclude(g, P); return; }
+  G.phase = 'sync'; setStatus('SYNCING…', 'Waiting for the saved result.');
+  P.timer = setTimeout(() => liveConclude(g, P), 3500);
+}
+function liveConclude(g, P) {
+  if (LIVE.pre !== P || P.concluded || P.ep !== G.epoch) { if (LIVE.pre === P) { LIVE.pre = null; vhsLive(false); } return; }
+  P.concluded = true; clearTimeout(P.timer);
+  const S = P.S, A = P.auth;
+  let next, shots, c, goal, touch;
+  if (A) {                                   // the saved move wins: it is exactly what the other phone ended up with
+    next = A.match; shots = A.shots;
+    const last = shots[shots.length - 1];
+    c = { input: last.input, from: last.from }; goal = last.goal; touch = last.touch; g.rec = A.rec;
+  } else {                                   // it never arrived in time: trust our own run of the same physics
+    next = resolveShot(G.match, S, P.input);
+    shots = [{ from: P.from, input: { car: P.input.car, vx: P.input.vx, vy: P.input.vy, nitro: P.input.nitro }, goal: S.goal || null, touch: S.touch || null }];
+    c = { input: P.input, from: P.from }; goal = S.goal; touch = S.touch;
+    if (next.status === 'over') g.rec[next.winner] = (g.rec[next.winner] || 0) + 1;
+  }
+  LIVE.drift = A && !goal ? Math.max(...A.match.bodies.map((q, i) => Math.hypot(q[0] - S.b[i].x, q[1] - S.b[i].y))) : null;   // how far our own run strayed (debug only)
+  g.lastIn = { by: P.side, shots }; g.match = JSON.parse(JSON.stringify(next)); g.shots = []; g.sent = false; g.link = '';
+  textSave(g); vhsLive(false);
+  conclude(next, goal, c, touch, () => {
+    LIVE.pre = null;
+    if (A && A.taunt >= 0) later(() => { showBubble(A.by, EMOTES[A.taunt]); sfx('honk', A.by); }, 300);
+    textMenu(g);
+  });
+}
+async function liveMoveEvent(g, rem) {       // a finished move was posted (stream message, or the heartbeat's snapshot)
+  if (!mailNewer(rem, g)) return;
+  const key = g.gid + ':' + rem.mn + ':' + rem.seq, P = LIVE.pre;
+  if (P && P.key === key && !P.concluded) {  // we're already watching this shot live: fetch the saved result to settle on
+    if (P.fetching || P.auth) return;
+    P.fetching = true;
+    try {
+      const j = await mailCall({ op: 'mail_get', id: g.gid });
+      const inc = readPayload(await unpackMove(j.code));
+      if (inc.gid === g.gid && inc.mn === P.mn && inc.match.seq === P.seq) { P.auth = inc; if (P.done) liveConclude(g, P); }
+    } catch (e) { P.fetching = false; }
+    return;
+  }
+  liveMoveIn(g, rem);
+}
 async function liveMoveIn(g, rem) {
   const key = g.gid + ':' + rem.mn + ':' + rem.seq;
   if (LIVE.got === key) return;
   const open = SCREENS.filter(id => !$(id).hidden);
-  if (open.length || G.phase !== 'wait') { MAIL.fresh[g.gid] = rem; mailRender(); return; }   // busy: use the pop-up
+  if ((open.length && !liveWaitingScreen()) || G.phase !== 'wait') { MAIL.fresh[g.gid] = rem; mailRender(); return; }   // busy: use the pop-up
   LIVE.got = key;
   try { const j = await mailCall({ op: 'mail_get', id: g.gid }); if (TXT.g === g && G.mode === 'text') { sfx('turn'); textReceive(j.code, 'live'); } }
   catch (e) { MAIL.fresh[g.gid] = rem; mailRender(); }
@@ -1697,13 +1841,14 @@ const NET = {
   oppHere: false, ghost: null, autoEnter: false, pendingNitro: {}, lastPres: 0, unsaved: null,
   leaveGame() { if (this.room) this.room.presence({ side: null, aim: null }).catch(() => {}); },
 };
+if (/[?&]debug\b/.test(location.search)) { window.__LIVE = LIVE; window.__NET = NET; window.__VID = VID; }
 async function netStart() {
   renderOnline();
   if (NET.st !== 'off') return;
   if (HOSTED && !HOST.gid) { NET.st = 'nogame'; renderOnline(); return; }
   NET.st = 'connecting'; renderOnline();
   let db = null, user = null, roomP;
-  if (HOSTED) { const caps = hostedCaps(HOST.gid); db = caps.db; user = caps.user; roomP = Promise.resolve(caps.room); }
+  if (HOSTED) { const caps = hostedCaps(HOST.gid); db = caps.db; user = caps.user; NET.sseOn = caps.sse; roomP = Promise.resolve(caps.room); }
   else {
     const c = window.claude;
     if (!c || typeof c.use !== 'function') { NET.st = 'none'; renderOnline(); return; }
@@ -1803,7 +1948,7 @@ function onNetShot(msg) {
   setStatus(nameOf(m.turn) + ' SHOOTS', 'Live.');
   const S = makeSim(m.bodies, G.shotCtx.input);
   G.sim = S; G.skid.fill(0); G.flame.fill(0);
-  later(() => { if (G.sim === S) { sfx('rev', Math.hypot(d.vx, d.vy) / TYPES[d.car % 3].vmax, m.bodies[d.car][0]); runSim(S, 'shot', 1, finishShot); } }, LIVE_DELAY);
+  later(() => { if (G.sim === S) { sfx('rev', Math.hypot(d.vx, d.vy) / TYPES[d.car % 3].vmax, m.bodies[d.car][0]); runSim(S, 'shot', 1, finishShot); } }, liveDelayMs());
 }
 function onNetNitro(msg) {
   if (!msg || msg.isMe) return;
@@ -1955,13 +2100,42 @@ function hostedCaps(gid) {
     if (!r.ok) throw { code: r.status === 503 ? 'no_store' : r.status === 400 ? 'invalid_argument' : 'unavailable', message: (j && j.error) || String(r.status) };
     return j;
   };
-  const S = { v: -1, doc: null, docL: [], errL: [], evL: {}, peerL: [], pres: {}, presDirty: true, presAt: 0, seen: new Set(), t0: null, timer: 0, nextAt: 0, busy: false, opp: false, fails: 0, dead: false };
+  const S = { v: -1, doc: null, docL: [], errL: [], evL: {}, peerL: [], pres: {}, presDirty: true, presAt: 0, seen: new Set(), t0: null, timer: 0, nextAt: 0, busy: false, opp: false, fails: 0, dead: false, pm: {}, es: null, sse: false, noSse: 0, lastMsg: 0 };
   const snap = () => ({ id: 'main', exists: !!S.doc, data: () => (S.doc ? JSON.parse(JSON.stringify(S.doc)) : undefined), metadata: { fromCache: false, hasPendingWrites: false } });
   const take = j => { if (j && typeof j.v === 'number' && 'doc' in j && (S.v < 0 || j.v > S.v)) { S.v = j.v; S.doc = j.doc || null; const sn = snap(); S.docL.forEach(f => { try { f(sn); } catch (e) {} }); } };
   const schedule = ms => { if (S.dead) return; const at = performance.now() + ms; if (S.timer && S.nextAt <= at) return; clearTimeout(S.timer); S.nextAt = at; S.timer = setTimeout(() => { S.timer = 0; poll(); }, ms); };
-  const cadence = () => document.hidden ? 20000 : S.fails ? Math.min(10000, 1500 * S.fails) : S.opp ? 1200 : 3500;
+  const cadence = () => document.hidden ? 20000 : S.fails ? Math.min(10000, 1500 * S.fails) : S.sse ? 8000 : S.opp ? 1200 : 3500;
+  const deliverEv = e => {
+    if (!e || S.seen.has(e.n) || (S.t0 != null && e.t < S.t0) || e.from === pid) return;
+    S.seen.add(e.n);
+    (S.evL[e.topic] || []).forEach(f => { try { f({ topic: e.topic, data: e.data, peer: e.from, by: e.from, isMe: false, sameTab: false, kind: 'viewer', guest: false }); } catch (er) {} });
+  };
+  const emitPeers = () => {
+    const now = Date.now();
+    const peers = Object.keys(S.pm).filter(k => k === pid || now - S.pm[k].seen < 12000).map(k => ({ peer: k, by: k, isMe: k === pid, sameTab: k === pid, kind: 'viewer', guest: false, presence: S.pm[k].pres || {}, updatedAt: S.pm[k].seen }));
+    S.opp = peers.some(p => !p.isMe && p.presence && p.presence.side);
+    const ch = { peers, joined: [], left: [], updated: [] };
+    S.peerL.forEach(f => { try { f(ch); } catch (e) {} });
+  };
+  const closeSse = () => { if (S.es) { try { S.es.close(); } catch (e) {} } S.es = null; S.sse = false; };
+  const openSse = () => {                    // the live stream: events, the other player's presence/aim and "the game changed" arrive at once
+    if (S.dead || S.es || document.hidden || !window.EventSource || Date.now() < S.noSse) return;
+    const es = new EventSource((window.PLFC_API || '/api/game') + '/stream?g=' + encodeURIComponent(gid)); S.es = es;
+    es.onopen = () => { S.sse = true; S.lastMsg = Date.now(); schedule(0); };
+    es.onmessage = ev => {
+      S.lastMsg = Date.now();
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'ev') deliverEv({ n: m.n, t: m.at, topic: m.topic, data: m.data, from: m.from });
+      else if (m.t === 'pres2') { if (m.pid !== pid) { S.pm[m.pid] = { pres: m.pres, seen: Date.now() }; emitPeers(); } }
+      else if (m.t === 'doc') { if (m.pid !== pid) schedule(0); }
+    };
+    es.onerror = () => { S.sse = false; if (es.readyState === 2 && S.es === es) { S.es = null; S.noSse = Date.now() + 60000; } };
+  };
   async function poll() {
     if (S.busy || S.dead) return;
+    if (S.es && S.sse && Date.now() - S.lastMsg > 40000) { closeSse(); S.noSse = Date.now() + 120000; }   // silent for 40s: poll instead
+    openSse();
     S.busy = true;
     const sendPres = S.presDirty || performance.now() - S.presAt > 5000;
     try {
@@ -1970,23 +2144,17 @@ function hostedCaps(gid) {
       S.fails = 0;
       if (S.t0 == null) S.t0 = j.now - 1000;
       take(j);
-      for (const e of j.ev || []) {
-        if (!e || S.seen.has(e.n) || e.t < S.t0 || e.from === pid) continue;
-        S.seen.add(e.n);
-        (S.evL[e.topic] || []).forEach(f => { try { f({ topic: e.topic, data: e.data, peer: e.from, by: e.from, isMe: false, sameTab: false, kind: 'viewer', guest: false }); } catch (er) {} });
-      }
-      const peers = (j.peers || []).filter(p => j.now - p.at < 12000).map(p => ({ peer: p.pid, by: p.pid, isMe: p.pid === pid, sameTab: p.pid === pid, kind: 'viewer', guest: false, presence: p.pres || {}, updatedAt: p.at }));
-      S.opp = peers.some(p => !p.isMe && p.presence && p.presence.side);
-      const ch = { peers, joined: [], left: [], updated: [] };
-      S.peerL.forEach(f => { try { f(ch); } catch (e) {} });
+      for (const e of j.ev || []) deliverEv(e);
+      for (const p of j.peers || []) { const seen = Date.now() - (j.now - p.at), prev = S.pm[p.pid]; if (!prev || prev.seen < seen) S.pm[p.pid] = { pres: p.pres, seen }; }
+      emitPeers();
     } catch (e) {
       S.fails++;
-      if (e && e.code === 'no_store') { S.dead = true; S.errL.forEach(f => f({ code: 'no_store', message: 'storage not configured' })); }
+      if (e && e.code === 'no_store') { S.dead = true; closeSse(); S.errL.forEach(f => f({ code: 'no_store', message: 'storage not configured' })); }
     }
     S.busy = false;
     schedule(cadence());
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(S.timer); S.timer = 0; schedule(0); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closeSse(); else { clearTimeout(S.timer); S.timer = 0; schedule(0); } });
   const ref = {
     id: 'main', path: 'games/main',
     onSnapshot(next, err) { S.docL.push(next); if (err) S.errL.push(err); if (S.v >= 0) setTimeout(() => next(snap()), 0); schedule(0); return () => {}; },
@@ -2003,7 +2171,7 @@ function hostedCaps(gid) {
     connected: () => !S.dead,
   };
   const user = { id: async () => pid, isOwner: async () => false, canEdit: async () => true, can: async () => true };
-  return { db: { doc: () => ref }, room, user };
+  return { db: { doc: () => ref }, room, user, sse: () => S.sse };
 }
 function saveOnlineName(side) {
   const S = side === 'blue' ? 'Blue' : 'Red', v = cleanName($('onNm' + S).value);
