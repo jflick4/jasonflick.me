@@ -4,6 +4,8 @@
 //   v        document version, bumped on every write
 //   e:<n>    recent live events (shot / nitro / honk), about the last 24 kept
 //   p:<pid>  each player's presence and heartbeat time
+// Play-by-text games keep a mailbox at plfc:m:<game>: the latest move link code, so a phone that already
+// has the game can notice the other player's move without waiting for the text.
 // Needs a Redis database connected to the Vercel project. Either kind from Vercel's Storage tab works:
 //   Upstash (REST: KV_REST_API_URL + KV_REST_API_TOKEN, preferred)  or  any Redis via REDIS_URL (TCP).
 // Without one, POST answers 503 and the game shows that online play isn't switched on.
@@ -163,6 +165,30 @@ async function run(R: Store, b: Obj): Promise<Result> {
         ["EXPIRE", K, TTL],
       ]);
       return [200, { n }];
+    }
+    case "mail_put": {
+      const code = b.code, mn = Number(b.mn), seq = Number(b.seq), by = b.by;
+      if (typeof code !== "string" || !/^[zj][A-Za-z0-9_-]{8,8000}$/.test(code) || !Number.isInteger(mn) || !Number.isInteger(seq) || (by !== "blue" && by !== "red")) return [400, { error: "bad move" }];
+      const MK = "plfc:m:" + id;
+      const cur = toObj((await pipe(R, [["HGETALL", MK]]))[0]);
+      const cmn = Number(cur.mn || 0), cseq = Number(cur.seq ?? -1);
+      if (cmn > mn || (cmn === mn && cseq >= seq)) return [200, { stored: false }];   // never replace a newer move
+      await pipe(R, [["HSET", MK, "code", code, "mn", mn, "seq", seq, "by", by, "at", now], ["EXPIRE", MK, TTL]]);
+      return [200, { stored: true }];
+    }
+    case "mail_check": {
+      const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === "string" && ID_RE.test(x)).slice(0, 12) : [];
+      const games: Obj = {};
+      if (ids.length) {
+        const out = await pipe(R, ids.map((g) => ["HMGET", "plfc:m:" + g, "mn", "seq", "by", "at"]));
+        ids.forEach((g, i) => { const r = out[i]; if (Array.isArray(r) && r[0] != null) games[g] = { mn: Number(r[0]), seq: Number(r[1]), by: String(r[2]), at: Number(r[3]) }; });
+      }
+      return [200, { games }];
+    }
+    case "mail_get": {
+      const r = (await pipe(R, [["HMGET", "plfc:m:" + id, "code", "mn", "seq", "by"]]))[0];
+      if (!Array.isArray(r) || r[0] == null) return [404, { error: "no move" }];
+      return [200, { code: String(r[0]), mn: Number(r[1]), seq: Number(r[2]), by: String(r[3]) }];
     }
     case "acquire": {
       const ttl = Math.min(10000, Math.max(1000, Number(b.ttl) || 3000));
