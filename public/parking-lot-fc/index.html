@@ -57,6 +57,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mid{text-align:center;font-size:11px;color:var(--dim);line-height:1.4;white-space:nowrap}
 .mid b{display:block;font-family:var(--f-display);font-size:8px;font-weight:400;color:var(--sodium);letter-spacing:.06em}
 
+/* four-player scoreboard: you first, then the others in turn order */
+#hud4{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-height:46px;align-items:stretch}
+body.quad #hud{display:none}
+body.quad #hud4{display:grid}
+.p4{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;padding:5px 3px 5px 5px;border:2px solid transparent;background:rgba(255,255,255,.03)}
+.p4 .row{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
+.p4 .nm{font-family:var(--f-display);font-size:8px;line-height:1.2;color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p4 .sc{font-family:var(--f-display);font-size:15px;line-height:1;color:var(--c);text-shadow:2px 2px 0 #000;font-variant-numeric:tabular-nums;flex:none}
+.p4 .tag{font-size:9px;line-height:1;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.p4 .tag.live{color:#8dff7a}
+.p4.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
 /* pitch */
 #stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 #cv{display:block;image-rendering:crisp-edges;image-rendering:pixelated;touch-action:none;box-shadow:0 0 0 2px var(--edge),0 12px 40px rgba(0,0,0,.55)}
@@ -133,8 +144,14 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 .seat .ss.me{color:#8dff7a}
 .note{border-left:4px solid var(--sodium);padding:4px 0 4px 12px;display:flex;flex-direction:column;gap:8px}
 .note p{color:var(--ink)}
+#scrOnline .other{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:2px}
+.ovtable{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+.ovtable .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 10px;border-left:4px solid var(--c);background:rgba(255,255,255,.04)}
+.ovtable .r b{font-family:var(--f-display);font-size:10px;color:var(--c);font-weight:400}
+.ovtable .r i{font-family:var(--f-display);font-size:16px;font-style:normal;color:var(--c);text-shadow:2px 2px 0 #000}
 .big-score{font-family:var(--f-display);font-size:30px;text-align:center;letter-spacing:.08em;text-shadow:3px 3px 0 #000}
-.rec{display:flex;justify-content:center;gap:18px;font-family:var(--f-display);font-size:9px;color:var(--dim)}
+.rec{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 16px;font-family:var(--f-display);font-size:9px;color:var(--dim)}
+.rec>span:first-child{flex-basis:100%;text-align:center;white-space:nowrap}
 .rec span b{color:var(--c);font-weight:400}
 .confirm{display:flex;gap:8px}
 .confirm .btn{flex:1}
@@ -163,6 +180,12 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="team" id="tL"><span class="sc" id="scL">0</span><span class="who"><span class="nm" id="nmL">DAD</span><span class="tag" id="tgL"></span></span></div>
     <div class="mid"><b id="midT">FIRST TO 3</b><span id="midS">SHOT 1</span></div>
     <div class="team right" id="tR"><span class="sc" id="scR">0</span><span class="who"><span class="nm" id="nmR">SON</span><span class="tag" id="tgR"></span></span></div>
+  </header>
+  <header id="hud4" aria-label="Scoreboard">
+    <div class="p4" id="p40"><span class="nm"></span><div class="row"><span class="sc"></span><span class="tag"></span></div></div>
+    <div class="p4" id="p41"><span class="nm"></span><div class="row"><span class="sc"></span><span class="tag"></span></div></div>
+    <div class="p4" id="p42"><span class="nm"></span><div class="row"><span class="sc"></span><span class="tag"></span></div></div>
+    <div class="p4" id="p43"><span class="nm"></span><div class="row"><span class="sc"></span><span class="tag"></span></div></div>
   </header>
   <main id="stage">
     <div id="screen">
@@ -236,7 +259,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 <!-- ONLINE -->
 <section class="screen" id="scrOnline" hidden>
   <div class="card">
-    <h2>ONLINE RIVALRY</h2>
+    <h2 id="onTitle">ONLINE RIVALRY</h2>
     <p id="onStatus">CONNECTING…</p>
     <div class="note" id="onNeed" hidden>
       <p id="onNeed1">Online play saves every shot to this page, so both of you need to open it inside Claude, signed in.</p>
@@ -246,7 +269,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <p>Easiest way to play across town: <b>www.jasonflick.me/parking-lot-fc</b>. No Claude login needed, and it gives you a link to text.</p>
       <p>To play here instead, this page's own address is the rivalry link. Share it from the Share button with your opponent as an <b>Editor</b>.</p>
     </div>
-    <div class="btns" id="onNew" hidden><button class="btn" id="onCreate" type="button">START A RIVALRY</button></div>
+    <div class="btns" id="onNew" hidden><button class="btn" id="onCreate" type="button">START A RIVALRY</button><button class="btn alt" id="onCreate4" type="button">START A 4-PLAYER GAME</button></div>
     <div class="seat" id="seatBlue" style="--c:var(--pb)">
       <div class="top"><span class="sn" id="snBlue">DAD</span><span class="ss" id="ssBlue">OPEN</span></div>
       <button class="btn alt" id="takeBlue" type="button">TAKE THIS SEAT</button>
@@ -259,13 +282,30 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="linkbtn" id="mineRed" type="button" hidden>THAT'S ME ON A NEW PHONE</button>
       <div class="field" id="edRed" hidden><label for="onNmRed">YOUR NAME</label><input type="text" id="onNmRed" maxlength="8" autocomplete="off" spellcheck="false"><div class="sw" id="onSwRed"></div></div>
     </div>
+    <div class="seat" id="seatGreen" style="--c:#8fe33a" hidden>
+      <div class="top"><span class="sn" id="snGreen">GREEN</span><span class="ss" id="ssGreen">OPEN</span></div>
+      <button class="btn alt" id="takeGreen" type="button">TAKE THIS SEAT</button>
+      <button class="linkbtn" id="mineGreen" type="button" hidden>THAT'S ME ON A NEW PHONE</button>
+      <div class="field" id="edGreen" hidden><label for="onNmGreen">YOUR NAME</label><input type="text" id="onNmGreen" maxlength="8" autocomplete="off" spellcheck="false"><div class="sw" id="onSwGreen"></div></div>
+    </div>
+    <div class="seat" id="seatGold" style="--c:#ffd23a" hidden>
+      <div class="top"><span class="sn" id="snGold">GOLD</span><span class="ss" id="ssGold">OPEN</span></div>
+      <button class="btn alt" id="takeGold" type="button">TAKE THIS SEAT</button>
+      <button class="linkbtn" id="mineGold" type="button" hidden>THAT'S ME ON A NEW PHONE</button>
+      <div class="field" id="edGold" hidden><label for="onNmGold">YOUR NAME</label><input type="text" id="onNmGold" maxlength="8" autocomplete="off" spellcheck="false"><div class="sw" id="onSwGold"></div></div>
+    </div>
     <div class="field" id="onShare" hidden>
-      <label for="onLink">YOUR RIVALRY LINK</label>
+      <label for="onLink" id="onShareLab">YOUR RIVALRY LINK</label>
       <input type="text" id="onLink" readonly>
       <button class="btn alt" id="onShareBtn" type="button">SEND THE LINK</button>
     </div>
-    <p>Take a seat, then text this page's link to the other player. Shots save here, so you can each play a move whenever. When you both have it open, it goes live and you'll see each other aim.</p>
+    <p id="onHow">Take a seat, then text this page's link to the other player. Shots save here, so you can each play a move whenever. When you both have it open, it goes live and you'll see each other aim.</p>
     <div class="btns"><button class="btn" id="onPlay" type="button" disabled>PLAY</button><button class="btn alt" id="onWatch" type="button" hidden>WATCH</button><button class="btn alt" id="onBack" type="button">BACK</button></div>
+    <div class="other" id="onOther" hidden>
+      <button class="linkbtn" id="onDuelOpen" type="button" hidden>BACK TO MY 2-PLAYER RIVALRY</button>
+      <button class="linkbtn" id="onQOpen" type="button" hidden>OPEN MY 4-PLAYER GAME</button>
+      <button class="linkbtn" id="onQNew" type="button" hidden>START A NEW 4-PLAYER GAME</button>
+    </div>
   </div>
 </section>
 
@@ -276,6 +316,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="btns">
       <button class="btn" id="mResume" type="button">RESUME</button>
       <button class="btn alt" id="mSeats" type="button" hidden>SEATS &amp; NAMES</button>
+      <button class="btn alt" id="mSkip" type="button" hidden>SKIP THEIR TURN</button>
       <button class="btn alt" id="mShare" type="button" hidden>SEND THE LINK</button>
       <button class="btn alt" id="mNew" type="button">RESTART MATCH</button>
       <div class="confirm" id="mConfirm" hidden><button class="btn" id="mYes" type="button">YES, RESTART</button><button class="btn alt" id="mNo" type="button">KEEP PLAYING</button></div>
@@ -305,6 +346,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
   <div class="card">
     <h2 id="ovTitle" style="text-align:center">DAD WINS</h2>
     <div class="big-score" id="ovScore">3 – 1</div>
+    <div class="ovtable" id="ovTable" hidden></div>
     <div class="rec" id="ovRec"></div>
     <div class="btns"><button class="btn" id="ovSend" type="button" hidden>SEND THE FINAL SCORE</button><button class="btn" id="ovAgain" type="button">REMATCH</button><button class="btn alt" id="ovMenu" type="button">MAIN MENU</button></div>
   </div>
@@ -316,10 +358,10 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 const $ = id => document.getElementById(id);
 
 /* ================= world constants ================= */
-const W = 240, H = 360;
-const FL = 14, FR = 226, FT = 26, FB = 334;      // pitch interior
-const GL = 90, GR = 150, GD = 16;                 // goal mouth and depth
-const GT = FT - GD, GB = FB + GD;                 // back of the nets
+/* The pitch is data. `duel` is the 2-player portrait pitch; `quad` is a square pitch with a small goal on each of
+   its four sides. useArena() points the physics, drawing and input at one of them. */
+let W, H, FL, FR, FT, FB, GL, GR, GD, GT, GB;     // active pitch: size, interior, goal mouth [GL,GR] and depth, back of the nets
+let SIDES, NC, BI, SEGS;                          // active sides, number of cars, index of the ball, wall segments
 const SUB = 4;
 const TYPES = [
   { key: 'suv',   name: 'BRICK',  r: 8.5, m: 4.0, vmax: 5.6 },
@@ -334,33 +376,103 @@ const PAINTS = [
 ];
 const EMOTES = ['HONK HONK!', 'NICE SHOT', 'LUCKY...', 'TOO EASY'];
 const KICK = [[120, 300], [72, 262], [168, 262], [120, 60], [168, 98], [72, 98], [120, 180]];
+const SIDES2 = ['blue', 'red'], SIDES4 = ['blue', 'red', 'green', 'gold'];   // seat order = turn order = clockwise from the bottom
 const HOSTED = !!window.PLFC_HOSTED;              // public web build (Vercel) vs Claude artifact
 const liveDelayMs = () => HOSTED ? (NET.sseOn && NET.sseOn() ? 450 : 1500) : 250;   // polling needs a bigger buffer than a live stream
-const HOST = { gid: null };
-if (HOSTED) { const g = new URLSearchParams(location.search).get('g'); if (g && /^[a-z0-9]{6,24}$/.test(g)) HOST.gid = g; }
-const other = s => (s === 'blue' ? 'red' : 'blue');
-const sideOf = i => (i < 3 ? 'blue' : 'red');
+const HOST = { gid: null, q4: false };            // q4: this link is a four-player game (?p=4)
+if (HOSTED) { const q = new URLSearchParams(location.search), g = q.get('g'); if (g && /^[a-z0-9]{6,24}$/.test(g)) { HOST.gid = g; HOST.q4 = q.get('p') === '4'; } }
+const other = s => (s === 'blue' ? 'red' : 'blue');           // 2-player only
+const sideOf = i => SIDES[(i / 3) | 0];                       // which side owns car i
+const teamLo = side => 3 * SIDES.indexOf(side);               // first car index of a side
+const nextSide = s => SIDES[(SIDES.indexOf(s) + 1) % SIDES.length];
 const r3 = v => Math.round(v * 1000) / 1000;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rid = () => Math.random().toString(36).slice(2, 10);
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-const SEGS = (() => {
-  const s = [];
-  const add = (x1, y1, x2, y2) => s.push({ x1, y1, x2, y2, dx: x2 - x1, dy: y2 - y1, l2: (x2 - x1) ** 2 + (y2 - y1) ** 2 });
-  add(FL, FT, GL, FT); add(GR, FT, FR, FT); add(GL, FT, GL, GT); add(GL, GT, GR, GT); add(GR, GT, GR, FT);
-  add(FL, FB, GL, FB); add(GR, FB, FR, FB); add(GL, FB, GL, GB); add(GL, GB, GR, GB); add(GR, GB, GR, FB);
-  add(FL, FT, FL, FB); add(FR, FT, FR, FB);
-  return s;
-})();
+const segList = fn => { const s = []; fn((x1, y1, x2, y2) => s.push({ x1, y1, x2, y2, dx: x2 - x1, dy: y2 - y1, l2: (x2 - x1) ** 2 + (y2 - y1) ** 2 })); return s; };
+const ARENAS = {
+  duel: {
+    kind: 'duel', W: 240, H: 360, FL: 14, FR: 226, FT: 26, FB: 334, GL: 90, GR: 150, GD: 16, sides: SIDES2, nc: 6,
+    segs() {
+      return segList(add => {
+        add(FL, FT, GL, FT); add(GR, FT, FR, FT); add(GL, FT, GL, GT); add(GL, GT, GR, GT); add(GR, GT, GR, FT);
+        add(FL, FB, GL, FB); add(GR, FB, FR, FB); add(GL, FB, GL, GB); add(GL, GB, GR, GB); add(GR, GB, GR, FB);
+        add(FL, FT, FL, FB); add(FR, FT, FR, FB);
+      });
+    },
+    keep(o) {                          // safety net only: walls already keep bodies in
+      const r = o.r;
+      if (o.x < FL + r) o.x = FL + r; else if (o.x > FR - r) o.x = FR - r;
+      if (o.y < FT || o.y > FB) {        // centre past a goal line: it has to be inside that net
+        if (o.x < GL + r) o.x = GL + r; else if (o.x > GR - r) o.x = GR - r;
+        if (o.y < GT + r) o.y = GT + r; else if (o.y > GB - r) o.y = GB - r;
+      }
+    },
+    post: (cx, cy) => (cx === GL || cx === GR) && (cy === FT || cy === FB),
+    net(ball) { return ball.y < FT - ball.r ? 'blue' : ball.y > FB + ball.r ? 'red' : null; },   // duel: names the side that SCORED
+    kick: () => KICK.map((p, i) => [p[0], p[1], i < 3 ? r3(-Math.PI / 2) : i < 6 ? r3(Math.PI / 2) : 0]),
+  },
+  quad: {
+    kind: 'quad', W: 320, H: 320, FL: 34, FR: 286, FT: 34, FB: 286, GL: 138, GR: 182, GD: 16, sides: SIDES4, nc: 12,
+    // bottom=blue, left=red, top=green, right=gold. Each goal mouth is 44 wide (the duel goal is 60).
+    segs() {
+      return segList(add => {
+        add(FL, FT, GL, FT); add(GR, FT, FR, FT); add(GL, FT, GL, GT); add(GL, GT, GR, GT); add(GR, GT, GR, FT);                 // top
+        add(FL, FB, GL, FB); add(GR, FB, FR, FB); add(GL, FB, GL, GB); add(GL, GB, GR, GB); add(GR, GB, GR, FB);                 // bottom
+        add(FL, FT, FL, GL); add(FL, GR, FL, FB); add(FL, GL, FL - GD, GL); add(FL - GD, GL, FL - GD, GR); add(FL - GD, GR, FL, GR);   // left
+        add(FR, FT, FR, GL); add(FR, GR, FR, FB); add(FR, GL, FR + GD, GL); add(FR + GD, GL, FR + GD, GR); add(FR + GD, GR, FR, GR);   // right
+      });
+    },
+    keep(o) {
+      const r = o.r;
+      if (o.y < FT || o.y > FB) {          // centre past the top/bottom line: inside that net
+        if (o.x < GL + r) o.x = GL + r; else if (o.x > GR - r) o.x = GR - r;
+        if (o.y < GT + r) o.y = GT + r; else if (o.y > GB - r) o.y = GB - r;
+      } else if (o.x < FL || o.x > FR) {    // centre past the left/right line: inside that net
+        if (o.y < GL + r) o.y = GL + r; else if (o.y > GR - r) o.y = GR - r;
+        if (o.x < FL - GD + r) o.x = FL - GD + r; else if (o.x > FR + GD - r) o.x = FR + GD - r;
+      } else {
+        if (o.x < FL + r) o.x = FL + r; else if (o.x > FR - r) o.x = FR - r;
+        if (o.y < FT + r) o.y = FT + r; else if (o.y > FB - r) o.y = FB - r;
+      }
+    },
+    post: (cx, cy) => ((cx === GL || cx === GR) && (cy === FT || cy === FB)) || ((cy === GL || cy === GR) && (cx === FL || cx === FR)),
+    net(ball) {                          // quad: names the OWNER of the net the ball is in
+      const r = ball.r;
+      if (ball.y > FB + r) return 'blue'; if (ball.x < FL - r) return 'red'; if (ball.y < FT - r) return 'green'; if (ball.x > FR + r) return 'gold';
+      return null;
+    },
+    // Each side: two heavy keepers flush in front of the goal mouth (they seal it), and a light striker out front.
+    // (u across the goal, v out from the goal line) -> world, per side.
+    kick() {                             // uses this pitch's own numbers: a lobby builds the first match while the duel pitch is still active
+      const { FL, FR, FT, FB } = ARENAS.quad, c = 160, out = [];
+      const L = [[-12, 10, 0], [12, 10, 0], [0, 66, 0]];
+      const at = (p, u, v) => p === 0 ? [c + u, FB - v] : p === 1 ? [FL + v, c + u] : p === 2 ? [c - u, FT + v] : [FR - v, c - u];
+      const face = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+      for (let p = 0; p < 4; p++) for (const [u, v] of L) { const q = at(p, u, v); out.push([q[0], q[1], r3(face[p])]); }
+      out.push([c, c, 0]);
+      return out;
+    },
+  },
+};
+function useArena(kind) {
+  const a = ARENAS[kind] || ARENAS.duel;
+  if (A_ === a) return false;
+  A_ = a; W = a.W; H = a.H; FL = a.FL; FR = a.FR; FT = a.FT; FB = a.FB; GL = a.GL; GR = a.GR; GD = a.GD; GT = FT - GD; GB = FB + GD;
+  SIDES = a.sides; NC = a.nc; BI = a.nc; SEGS = a.segs();
+  if (typeof arenaChanged === 'function') arenaChanged(a);
+  return true;
+}
+var arenaReady = false;                           // set in boot(): until then there's no canvas to resize
+let A_ = null;
+useArena('duel');
 
 /* ================= physics (deterministic: + - * / sqrt only) ================= */
-function kickoffBodies() {
-  return KICK.map((p, i) => [p[0], p[1], i < 3 ? r3(-Math.PI / 2) : i < 6 ? r3(Math.PI / 2) : 0]);
-}
+function kickoffBodies() { return A_.kick(); }
 function makeSim(bodies, input) {
   const b = bodies.map((p, i) => {
-    const t = i < 6 ? TYPES[i % 3] : BALL;
+    const t = i < BI ? TYPES[i % 3] : BALL;
     return { x: p[0], y: p[1], h: p[2] || 0, vx: 0, vy: 0, r: t.r, m: t.m, spin: 0 };
   });
   const S = { b, tick: 0, shot: -1, nitroTick: -1, nitroUsed: false, done: false, goal: null, touch: null, ev: [], quiet: false };
@@ -385,7 +497,7 @@ function pair(S, i, j) {
   c.x += nx * ov * ib / it; c.y += ny * ov * ib / it;
   const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
   if (rv >= 0) return;
-  const isBall = j === 6;
+  const isBall = j === BI;
   const e = isBall ? 0.92 : 0.55;
   const jj = -(1 + e) * rv / it;
   a.vx -= jj * ia * nx; a.vy -= jj * ia * ny;
@@ -403,19 +515,12 @@ function wall(S, o, g, i) {
   o.x = cx + nx * o.r; o.y = cy + ny * o.r;
   const vn = o.vx * nx + o.vy * ny;
   if (vn >= 0) return;
-  const e = i === 6 ? 0.78 : 0.5;
+  const e = i === BI ? 0.78 : 0.5;
   o.vx -= (1 + e) * vn * nx; o.vy -= (1 + e) * vn * ny;
-  if (i !== 6) { const tx = -ny, ty = nx, vt = o.vx * tx + o.vy * ty; o.vx -= vt * 0.15 * tx; o.vy -= vt * 0.15 * ty; }
-  if (!S.quiet && -vn > 0.5) S.ev.push({ k: 'wall', x: cx, y: cy, p: -vn, i, post: i === 6 && (t === 0 || t === 1) && (cx === GL || cx === GR) && (cy === FT || cy === FB) });
+  if (i !== BI) { const tx = -ny, ty = nx, vt = o.vx * tx + o.vy * ty; o.vx -= vt * 0.15 * tx; o.vy -= vt * 0.15 * ty; }
+  if (!S.quiet && -vn > 0.5) S.ev.push({ k: 'wall', x: cx, y: cy, p: -vn, i, post: i === BI && (t === 0 || t === 1) && A_.post(cx, cy) });
 }
-function keepInside(o) {           // safety net only: walls already keep bodies in
-  const r = o.r;
-  if (o.x < FL + r) o.x = FL + r; else if (o.x > FR - r) o.x = FR - r;
-  if (o.y < FT || o.y > FB) {        // centre past a goal line: it has to be inside that net
-    if (o.x < GL + r) o.x = GL + r; else if (o.x > GR - r) o.x = GR - r;
-    if (o.y < GT + r) o.y = GT + r; else if (o.y > GB - r) o.y = GB - r;
-  }
-}
+function keepInside(o) { A_.keep(o); }
 function step(S) {
   if (S.done) return;
   const B = S.b, n = B.length;
@@ -427,9 +532,8 @@ function step(S) {
     for (let i = 0; i < n; i++) { const o = B[i]; o.x += o.vx / SUB; o.y += o.vy / SUB; }
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pair(S, i, j);
     for (let i = 0; i < n; i++) { const o = B[i]; for (let k = 0; k < SEGS.length; k++) wall(S, o, SEGS[k], i); }
-    const ball = B[6];
-    if (ball.y < FT - ball.r) { S.goal = 'blue'; S.done = true; }
-    else if (ball.y > FB + ball.r) { S.goal = 'red'; S.done = true; }
+    const net = A_.net(B[BI]);
+    if (net) { S.goal = net; S.done = true; }
   }
   for (let i = 0; i < n; i++) keepInside(B[i]);
   if (!S.done) {
@@ -437,13 +541,13 @@ function step(S) {
     for (let i = 0; i < n; i++) {
       const o = B[i], sp = Math.sqrt(o.vx * o.vx + o.vy * o.vy);
       if (sp < 1e-9) { o.vx = 0; o.vy = 0; continue; }
-      const ns = i === 6 ? sp * 0.981 - 0.006 : sp * 0.972 - 0.014;
+      const ns = i === BI ? sp * 0.981 - 0.006 : sp * 0.972 - 0.014;
       if (ns <= 0.03) { o.vx = 0; o.vy = 0; } else { const k = ns / sp; o.vx *= k; o.vy *= k; moving = true; }
     }
     if (!moving || S.tick > 1500) { S.done = true; for (const o of B) { o.vx = 0; o.vy = 0; } }
   }
   // headings and ball roll: rendering only, never feed back into physics
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < BI; i++) {
     const o = B[i];
     if (o.vx * o.vx + o.vy * o.vy > 0.05) {
       const t = Math.atan2(o.vy, o.vx);
@@ -452,16 +556,20 @@ function step(S) {
       o.h += d * 0.22;
     }
   }
-  const bl = B[6], bs = Math.sqrt(bl.vx * bl.vx + bl.vy * bl.vy);
+  const bl = B[BI], bs = Math.sqrt(bl.vx * bl.vx + bl.vy * bl.vy);
   if (bs > 0.05) { bl.h = Math.atan2(bl.vy, bl.vx); bl.spin += bs * 0.32; }
   S.tick++;
 }
 
 /* ================= match rules ================= */
 function newMatch(target, first) {
-  return { id: rid(), target: target === 5 ? 5 : 3, score: { blue: 0, red: 0 }, turn: first || 'blue', seq: 0, bodies: kickoffBodies(), status: 'play', winner: null, last: null };
+  return { id: rid(), target: target === 5 ? 5 : 3, score: { blue: 0, red: 0 }, turn: first || 'blue', seq: 0, bodies: ARENAS.duel.kick(), status: 'play', winner: null, last: null };
+}
+function newMatchQ(target, first) {            // 4-player: k = 4
+  return { id: rid(), k: 4, target: target === 5 ? 5 : 3, score: { blue: 0, red: 0, green: 0, gold: 0 }, turn: first || 'blue', seq: 0, bodies: ARENAS.quad.kick(), status: 'play', winner: null, last: null };
 }
 function resolveShot(m, S, input) {
+  if (m.k === 4) return resolveShotQ(m, S, input);
   const n = JSON.parse(JSON.stringify(m));
   n.seq = m.seq + 1;
   n.last = { seq: n.seq, side: m.turn, car: input.car, vx: input.vx, vy: input.vy, nitro: input.nitro == null ? -1 : input.nitro, from: m.bodies, goal: S.goal || null, touch: S.touch || null };
@@ -476,29 +584,52 @@ function resolveShot(m, S, input) {
   }
   return n;
 }
+/* 4-player rules. S.goal is the OWNER of the net the ball went into; S.touch is the last side whose car touched the ball.
+   Ball in someone else's goal: the last toucher scores 1. Ball in your own goal (you touched it last): you lose 1.
+   After a goal the cars reset to the opening layout and whoever was scored on kicks off. Turns go clockwise. First to 3. */
+function resolveShotQ(m, S, input) {
+  const n = JSON.parse(JSON.stringify(m)), d = [0, 0, 0, 0], ix = sd => SIDES4.indexOf(sd);   // d: score change per seat (an array: the server deep-merges objects)
+  n.seq = m.seq + 1;
+  n.last = { seq: n.seq, side: m.turn, car: input.car, vx: input.vx, vy: input.vy, nitro: input.nitro == null ? -1 : input.nitro, from: m.bodies, goal: S.goal || null, touch: S.touch || null, d };
+  if (S.goal) {
+    const net = S.goal, t = S.touch;
+    if (t && t !== net) { n.score[t] += 1; d[ix(t)] = 1; } else { n.score[net] -= 1; d[ix(net)] = -1; }
+    n.bodies = kickoffBodies(); n.turn = net;
+    for (const sd of SIDES4) if (d[ix(sd)] > 0 && n.score[sd] >= n.target) { n.status = 'over'; n.winner = sd; }
+  } else {
+    n.bodies = S.b.map(o => [r3(o.x), r3(o.y), r3(wrapA(o.h))]);
+    n.turn = nextSide(m.turn);
+  }
+  return n;
+}
 function validMatch(m) {
-  return m && typeof m === 'object' && typeof m.id === 'string' && Array.isArray(m.bodies) && m.bodies.length === 7 &&
+  const q = !!m && m.k === 4, sides = q ? SIDES4 : SIDES2, nb = q ? 13 : 7;
+  return !!m && typeof m === 'object' && typeof m.id === 'string' && Array.isArray(m.bodies) && m.bodies.length === nb &&
     m.bodies.every(p => Array.isArray(p) && p.length >= 2 && p.every(Number.isFinite)) &&
-    m.score && Number.isFinite(m.score.blue) && Number.isFinite(m.score.red) && (m.turn === 'blue' || m.turn === 'red') && Number.isFinite(m.seq);
+    !!m.score && sides.every(sd => Number.isFinite(m.score[sd])) && sides.includes(m.turn) && Number.isFinite(m.seq);
 }
 // shared-store wire format: flat number arrays (no arrays inside arrays)
 const flat = a => a.reduce((o, p) => (o.push(p[0], p[1], p[2] || 0), o), []);
 const chunk = a => { const o = []; for (let i = 0; i + 2 < a.length; i += 3) o.push([a[i], a[i + 1], a[i + 2]]); return o; };
 function toWire(m) { const w = JSON.parse(JSON.stringify(m)); w.bodies = flat(m.bodies); if (w.last) w.last.from = flat(m.last.from); return w; }
 function fromWire(w) {
-  if (!w || typeof w !== 'object' || !Array.isArray(w.bodies) || w.bodies.length !== 21) return null;
+  const len = w && w.k === 4 ? 39 : 21;
+  if (!w || typeof w !== 'object' || !Array.isArray(w.bodies) || w.bodies.length !== len) return null;
   const m = JSON.parse(JSON.stringify(w));
   m.bodies = chunk(w.bodies);
-  if (m.last) { m.last.from = Array.isArray(m.last.from) && m.last.from.length === 21 ? chunk(m.last.from) : null; if (!m.last.from) m.last = null; }
+  if (m.last) { m.last.from = Array.isArray(m.last.from) && m.last.from.length === len ? chunk(m.last.from) : null; if (!m.last.from) m.last = null; }
   return validMatch(m) ? m : null;
 }
-function validLast(l, side) {
-  if (!l || typeof l !== 'object') return false;
-  const lo = side === 'blue' ? 0 : 3;
+function validLast(l, side) {                  // judged from the board's own size, so it doesn't depend on which pitch is active
+  if (!l || typeof l !== 'object' || !Array.isArray(l.from)) return false;
+  const q = l.from.length === 13;
+  if (!q && l.from.length !== 7) return false;
+  const k = (q ? SIDES4 : SIDES2).indexOf(side); if (k < 0) return false;
+  const lo = 3 * k;
   if (!Number.isInteger(l.car) || l.car < lo || l.car > lo + 2) return false;
   if (!Number.isFinite(l.vx) || !Number.isFinite(l.vy)) return false;
   const vm = TYPES[l.car % 3].vmax + 0.01;
-  return l.vx * l.vx + l.vy * l.vy <= vm * vm && Array.isArray(l.from) && l.from.length === 7;
+  return l.vx * l.vx + l.vy * l.vy <= vm * vm;
 }
 
 /* ================= CPU brain: simulate candidate shots, keep the best ================= */
@@ -572,19 +703,21 @@ const G = {
   mode: 'demo', epoch: 0, match: null, disp: null,
   sim: null, simKind: null, simRunning: false, speed: 1, onSimDone: null,
   phase: 'idle', view: 'blue', aim: null, cpuAim: null, shotCtx: null, pendingAuth: null, queued: null,
-  skid: new Array(6).fill(0), flame: new Array(6).fill(0), shake: 0, parts: [], frame: 0, over: null,
+  skid: new Array(12).fill(0), flame: new Array(12).fill(0), shake: 0, parts: [], frame: 0, over: null,
 };
 if (/[?&]debug\b/.test(location.search)) window.__G = G;
-if (/[?&]debug\b/.test(location.search)) window.__SIM = { makeSim, step };
+if (/[?&]debug\b/.test(location.search)) window.__SIM = { makeSim, step, useArena, kickoffBodies, TYPES, SIDES4: SIDES4 };
 function later(fn, ms) { const ep = G.epoch; return setTimeout(() => { if (ep === G.epoch) fn(); }, ms); }
 
 function nameOf(side) {
-  if (G.mode === 'text' && TXT.g) return cleanName(TXT.g.names[side]) || (side === 'blue' ? 'BLUE' : 'RED');
-  if (G.mode === 'online') { const n = NET.doc && NET.doc.names && cleanName(NET.doc.names[side]); return n || (side === 'blue' ? 'BLUE' : 'RED'); }
+  const dflt = String(side).toUpperCase();
+  if (G.mode === 'text' && TXT.g) return cleanName(TXT.g.names[side]) || dflt;
+  if (G.mode === 'online') { const n = NET.doc && NET.doc.names && cleanName(NET.doc.names[side]); return n || dflt; }
   if (G.mode === 'cpu') return side === 'red' ? 'CPU' : (cleanName(store.names.blue) || 'YOU');
-  if (G.mode === 'demo') return side === 'blue' ? 'BLUE' : 'RED';
-  return cleanName(store.names[side]) || (side === 'blue' ? 'BLUE' : 'RED');
+  if (G.mode === 'demo') return dflt;
+  return cleanName(store.names[side]) || dflt;
 }
+const PAINT_DFLT = { blue: 0, red: 1, green: 2, gold: 5 };
 function paintIdx(side) {
   let i;
   if (G.mode === 'text' && TXT.g) i = TXT.g.paint[side];
@@ -592,8 +725,9 @@ function paintIdx(side) {
   else if (G.mode === 'demo') i = side === 'blue' ? 0 : 1;
   else if (G.mode === 'cpu' && side === 'red') i = store.paint.blue === 1 ? 3 : 1;
   else i = store.paint[side];
-  if (!(Number.isInteger(i) && i >= 0 && i < PAINTS.length)) i = side === 'blue' ? 0 : 1;
-  if (side === 'red' && i === paintIdx('blue')) i = (i + 1) % PAINTS.length;
+  if (!(Number.isInteger(i) && i >= 0 && i < PAINTS.length)) i = PAINT_DFLT[side];
+  const earlier = SIDES.slice(0, SIDES.indexOf(side));          // nobody shares a colour: later seats move along
+  for (let j = 0; j < earlier.length; j++) if (i === paintIdx(earlier[j])) { i = (i + 1) % PAINTS.length; j = -1; }
   return i;
 }
 const paintOf = side => PAINTS[paintIdx(side)][1];
@@ -668,6 +802,81 @@ function sprite(i) {
   return SPR[key];
 }
 
+function makeBackgroundQuad() {
+  const c = mk(W, H), x = c.getContext('2d'), R = seeded(2011);
+  x.fillStyle = '#1b1730'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#2c2840'; x.fillRect(0, 0, W, 8); x.fillRect(0, H - 8, W, 8); x.fillRect(0, 0, 8, H); x.fillRect(W - 8, 0, 8, H);
+  x.fillStyle = '#231f36';
+  for (let i = 0; i < W; i += 12) { x.fillRect(i, 0, 1, 8); x.fillRect(i, H - 8, 1, 8); x.fillRect(0, i, 8, 1); x.fillRect(W - 8, i, 8, 1); }
+  x.fillStyle = '#2a2643'; x.fillRect(FL, FT, FR - FL, FB - FT);
+  x.fillStyle = '#211d36'; x.fillRect(GL, GT, GR - GL, GD); x.fillRect(GL, FB, GR - GL, GD); x.fillRect(FL - GD, GL, GD, GR - GL); x.fillRect(FR, GL, GD, GR - GL);
+  for (let k = 0; k < 9; k++) {
+    const ox = FL + 24 + R() * (FR - FL - 48), oy = FT + 24 + R() * (FB - FT - 48), rx = 3 + R() * 5, ry = 2 + R() * 4;
+    x.fillStyle = 'rgba(12,9,24,0.45)'; x.beginPath(); x.ellipse(ox, oy, rx, ry, R() * 3, 0, Math.PI * 2); x.fill();
+    x.fillStyle = 'rgba(90,70,140,0.18)'; x.fillRect(Math.round(ox - 1), Math.round(oy - 1), 2, 1);
+  }
+  x.fillStyle = 'rgba(14,11,26,0.7)';
+  for (let k = 0; k < 11; k++) {
+    let px = FL + R() * (FR - FL), py = FT + R() * (FB - FT);
+    for (let s = 0; s < 26; s++) { x.fillRect(Math.round(px), Math.round(py), 1, 1); px += R() * 2 - 1; py += R() * 2 - 0.6; if (px < FL || px > FR || py < FT || py > FB) break; }
+  }
+  const paint = (px, py, col) => { if (R() < 0.82) { x.fillStyle = col; x.fillRect(px, py, 1, 1); } };
+  const W1 = 'rgba(236,228,200,0.6)', Y1 = 'rgba(232,185,35,0.55)';
+  const hl = (x1, x2, y, col = W1) => { for (let i = x1; i <= x2; i++) paint(i, y, col); };
+  const vl = (xx, y1, y2, col = W1) => { for (let i = y1; i <= y2; i++) paint(xx, i, col); };
+  const circ = (cx, cy, r, a0 = 0, a1 = Math.PI * 2) => { const n = Math.ceil(r * 7); let lx = -999, ly = -999; for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n, px = Math.round(cx + Math.cos(a) * r), py = Math.round(cy + Math.sin(a) * r); if (px !== lx || py !== ly) paint(px, py, W1); lx = px; ly = py; } };
+  circ(160, 160, 36); x.fillStyle = W1; x.fillRect(159, 159, 2, 2);
+  hl(120, 200, FT + 30); vl(120, FT, FT + 30); vl(200, FT, FT + 30);                         // a box in front of each goal
+  hl(120, 200, FB - 30); vl(120, FB - 30, FB - 1); vl(200, FB - 30, FB - 1);
+  vl(FL + 30, 120, 200); hl(FL, FL + 30, 120); hl(FL, FL + 30, 200);
+  vl(FR - 30, 120, 200); hl(FR - 30, FR - 1, 120); hl(FR - 30, FR - 1, 200);
+  circ(FL, FT, 7, 0, Math.PI / 2); circ(FR, FT, 7, Math.PI / 2, Math.PI); circ(FL, FB, 7, -Math.PI / 2, 0); circ(FR, FB, 7, Math.PI, Math.PI * 1.5);
+  for (let t = FL + 16; t < 112; t += 15) { vl(t, FT, FT + 8, Y1); vl(t, FB - 8, FB - 1, Y1); hl(FL, FL + 8, t + 18, Y1); hl(FR - 9, FR - 1, t + 18, Y1); }
+  for (let t = 208; t < FR - 10; t += 15) { vl(t, FT, FT + 8, Y1); vl(t, FB - 8, FB - 1, Y1); hl(FL, FL + 8, t - 18, Y1); hl(FR - 9, FR - 1, t - 18, Y1); }
+  for (const [cx, cy, sx, sy] of [[FL + 1, FT + 1, 1, 1], [FR - 2, FT + 1, -1, 1], [FL + 1, FB - 2, 1, -1], [FR - 2, FB - 2, -1, -1]]) {
+    for (let k = 0; k < 14; k++) for (let j = 0; j < 14; j++) if ((k + j) % 5 === 0 && k + j > 9) paint(cx + sx * k, cy + sy * j, Y1);
+  }
+  const net = (x0, y0, x1, y1) => { for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) if ((xx + yy) % 4 === 0 || (xx - yy + 400) % 4 === 0) { x.fillStyle = 'rgba(200,196,220,0.33)'; x.fillRect(xx, yy, 1, 1); } };
+  net(GL + 1, GT, GR - 1, FT - 1); net(GL + 1, FB + 1, GR - 1, GB); net(FL - GD, GL + 1, FL - 1, GR - 1); net(FR + 1, GL + 1, FR + GD, GR - 1);
+  x.fillStyle = '#e9e6f2';
+  x.fillRect(GL - 1, GT - 1, GR - GL + 3, 1); x.fillRect(GL - 1, GT - 1, 1, GD + 1); x.fillRect(GR + 1, GT - 1, 1, GD + 1);
+  x.fillRect(GL - 1, GB + 1, GR - GL + 3, 1); x.fillRect(GL - 1, FB, 1, GD + 1); x.fillRect(GR + 1, FB, 1, GD + 1);
+  x.fillRect(FL - GD - 1, GL - 1, 1, GR - GL + 3); x.fillRect(FL - GD - 1, GL - 1, GD + 1, 1); x.fillRect(FL - GD - 1, GR + 1, GD + 1, 1);
+  x.fillRect(FR + GD, GL - 1, 1, GR - GL + 3); x.fillRect(FR, GL - 1, GD + 1, 1); x.fillRect(FR, GR + 1, GD + 1, 1);
+  const curb = (x0, y0, w, h) => { for (let yy = y0; yy < y0 + h; yy++) for (let xx = x0; xx < x0 + w; xx++) { x.fillStyle = (((xx + yy) >> 2) & 1) ? '#e2b322' : '#1e1b2b'; x.fillRect(xx, yy, 1, 1); } };
+  curb(FL - 3, FT - 3, GL - FL + 2, 3); curb(GR + 2, FT - 3, FR - GR + 1, 3); curb(FL - 3, FB, GL - FL + 2, 3); curb(GR + 2, FB, FR - GR + 1, 3);
+  curb(FL - 3, FT, 3, GL - FT); curb(FL - 3, GR, 3, FB - GR); curb(FR, FT, 3, GL - FT); curb(FR, GR, 3, FB - GR);
+  for (const [cx, cy] of [[GL - 5, FT - 8], [GR + 3, FT - 8], [GL - 5, FB + 5], [GR + 3, FB + 5], [FL - 8, GL - 5], [FL - 8, GR + 3], [FR + 5, GL - 5], [FR + 5, GR + 3]]) {
+    x.fillStyle = '#ff7a1a'; x.fillRect(cx + 1, cy, 1, 1); x.fillRect(cx, cy + 1, 3, 1); x.fillRect(cx, cy + 3, 3, 1);
+    x.fillStyle = '#ffffff'; x.fillRect(cx, cy + 2, 3, 1);
+  }
+  const lamps = [[10, 10, 190], [310, 10, 190], [10, 310, 190], [310, 310, 190], [160, 8, 100], [8, 160, 100], [312, 160, 100], [160, 312, 100]];
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const img = x.getImageData(0, 0, W, H), d = img.data;
+  for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
+    let L = 0;
+    for (const [lx, ly, lr] of lamps) { const dd = Math.hypot(xx - lx, yy - ly) / lr; if (dd < 1) L += (1 - dd) * (1 - dd); }
+    L = Math.min(1.15, L);
+    const t = (bayer[(yy & 3) * 4 + (xx & 3)] + 0.5) / 16, q = Math.floor(L * 5 + t) / 5;
+    const nz = (R() - 0.5) * 12, o = (yy * W + xx) * 4;
+    d[o] = clamp(d[o] * (0.55 + 0.7 * q) + 66 * q + nz, 0, 255);
+    d[o + 1] = clamp(d[o + 1] * (0.55 + 0.68 * q) + 40 * q + nz, 0, 255);
+    d[o + 2] = clamp(d[o + 2] * (0.62 + 0.45 * q) + 4 * q + nz * 0.8, 0, 255);
+  }
+  x.putImageData(img, 0, 0);
+  for (const [lx, ly] of lamps.slice(0, 4)) { x.fillStyle = '#ffb340'; x.fillRect(lx - 2, ly - 1, 5, 3); x.fillRect(lx - 1, ly - 2, 3, 5); x.fillStyle = '#fff3c9'; x.fillRect(lx - 1, ly - 1, 3, 3); }
+  return c;
+}
+const BGS = {};
+const bgFor = kind => BGS[kind] || (BGS[kind] = kind === 'quad' ? makeBackgroundQuad() : makeBackground());
+function arenaChanged(a) {                       // called by useArena() once the canvas exists
+  if (!arenaReady) return;
+  cv.width = W; cv.height = H; ctx.imageSmoothingEnabled = false;
+  DEC.width = W; DEC.height = H;
+  BG = bgFor(a.kind);
+  document.body.classList.toggle('quad', a.kind === 'quad');
+  fit();
+}
 function makeBackground() {
   const c = mk(W, H), x = c.getContext('2d'), R = seeded(1987);
   // lot beyond the curb
@@ -832,26 +1041,34 @@ function drawAim(i, dx, dy, p, col, alpha, fx, fy) {
   for (let k = 0; k < 5; k++) { ctx.fillRect(Math.round(tx - dx * k + px * k) - 1, Math.round(ty - dy * k + py * k) - 1, 2, 2); ctx.fillRect(Math.round(tx - dx * k - px * k) - 1, Math.round(ty - dy * k - py * k) - 1, 2, 2); }
   ctx.globalAlpha = 1;
 }
+// How the logical pitch maps to the screen for this player: duel flips the second player 180 degrees; quad turns the
+// pitch in quarter turns so each player's own goal is always at the bottom. [a, b, c, d, e, f] for ctx.setTransform.
+const VIEWM = [[1, 0, 0, 1], [0, -1, 1, 0], [-1, 0, 0, -1], [0, 1, -1, 0]];
+function viewQuarter() { return A_.kind === 'quad' ? Math.max(0, SIDES.indexOf(G.view)) : G.view === 'red' ? 2 : 0; }
+function viewMatrix() {
+  const [a, b, c, d] = VIEWM[viewQuarter()], cx = W / 2, cy = H / 2;
+  return [a, b, c, d, cx - a * cx - c * cy, cy - b * cx - d * cy];
+}
 function render() {
   const B = bodiesNow(); if (!B || !BG) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#0d0a1c'; ctx.fillRect(0, 0, W, H);
   let sx = 0, sy = 0;
   if (G.shake > 0.25 && !REDUCED) { sx = Math.round((Math.random() * 2 - 1) * G.shake); sy = Math.round((Math.random() * 2 - 1) * G.shake); }
-  if (G.view === 'red') ctx.setTransform(-1, 0, 0, -1, W + sx, H + sy); else ctx.setTransform(1, 0, 0, 1, sx, sy);
+  const vm = viewMatrix(); ctx.setTransform(vm[0], vm[1], vm[2], vm[3], vm[4] + sx, vm[5] + sy);
   ctx.drawImage(BG, 0, 0); ctx.drawImage(DEC, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 6; i++) drawHeadlights(B[i]);
+  for (let i = 0; i < NC; i++) drawHeadlights(B[i]);
   ctx.globalCompositeOperation = 'source-over';
-  for (let i = 0; i < 6; i++) drawShadow(i, B[i]);
-  drawBall(B[6]);
+  for (let i = 0; i < NC; i++) drawShadow(i, B[i]);
+  drawBall(B[BI]);
   // turn rings
   const f = G.frame;
   if (G.phase === 'aim' && controller(G.match.turn) === 'human') {
-    const lo = G.match.turn === 'blue' ? 0 : 3, col = paintOf(G.match.turn);
+    const lo = teamLo(G.match.turn), col = paintOf(G.match.turn);
     for (let i = lo; i < lo + 3; i++) if (!G.aim || G.aim.car !== i) ring(B[i].x, B[i].y, 12, col, f >> 2, true);
   }
-  for (let i = 0; i < 6; i++) drawCar(i, B[i]);
+  for (let i = 0; i < NC; i++) drawCar(i, B[i]);
   if (G.aim && G.aim.p > 0) { ring(B[G.aim.car].x, B[G.aim.car].y, 12, '#ffffff', 0, false); drawAim(G.aim.car, G.aim.dx, G.aim.dy, G.aim.p, powerCol(G.aim.p), 1, G.aim.fx, G.aim.fy); }
   else if (G.aim) ring(B[G.aim.car].x, B[G.aim.car].y, 12, '#ffffff', 0, false);
   if (G.cpuAim) drawAim(G.cpuAim.car, G.cpuAim.dx, G.cpuAim.dy, G.cpuAim.p, paintOf(sideOf(G.cpuAim.car)), 0.9);
@@ -880,7 +1097,7 @@ function handleEvents(S, replay) {
   for (const e of S.ev) {
     if (e.k === 'kick') { sfx('kick', e.p, e.x); burst(e.x, e.y, 5, ['#ffffff', '#ffe9a8'], 1.2, 12); if (e.p > 3) G.shake += e.p * 0.12; }
     else if (e.k === 'crash') { sfx('crash', e.p, e.x); burst(e.x, e.y, 9, ['#ffb340', '#ff6a2a', '#fff3c9'], 1.6, 14); G.skid[e.i] = 14; G.skid[e.j] = 14; G.shake += e.p * 0.25; }
-    else if (e.k === 'wall') { if (e.post) { sfx('post', e.x); burst(e.x, e.y, 6, ['#ffffff', '#ffe9a8'], 1.4, 12); G.shake += 2; } else sfx('wall', e.p, e.x, e.i === 6); burst(e.x, e.y, 3, ['#8b84b0'], 0.6, 10); if (e.i < 6 && e.p > 1.5) G.skid[e.i] = 10; }
+    else if (e.k === 'wall') { if (e.post) { sfx('post', e.x); burst(e.x, e.y, 6, ['#ffffff', '#ffe9a8'], 1.4, 12); G.shake += 2; } else sfx('wall', e.p, e.x, e.i === BI); burst(e.x, e.y, 3, ['#8b84b0'], 0.6, 10); if (e.i < BI && e.p > 1.5) G.skid[e.i] = 10; }
     else if (e.k === 'nitro') { sfx('nitro', S.b[e.i].x); G.flame[e.i] = 26; G.skid[e.i] = 18; G.shake += 1.5; if (!replay) setStatus('NITRO!', '', true); }
   }
   S.ev.length = 0;
@@ -890,7 +1107,7 @@ function tickSim() {
   step(S);
   const replay = G.simKind === 'replay';
   handleEvents(S, replay);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < BI; i++) {
     const o = S.b[i], sp = Math.hypot(o.vx, o.vy);
     if (sp > 0.6 && (G.skid[i] > 0 || (i === S.shot && S.tick < 16))) skidAt(o);
     if (G.skid[i] > 0) G.skid[i]--;
@@ -933,7 +1150,7 @@ function auInit() {
 }
 function panNode(x) {
   const c = AU.c;
-  if (x == null || !c.createStereoPanner) return AU.m;
+  if (x == null || !c.createStereoPanner || A_.kind === 'quad') return AU.m;
   const p = c.createStereoPanner(); let v = clamp((x - 120) / 120, -1, 1) * 0.65; if (G.view === 'red') v = -v;
   p.pan.value = v; p.connect(AU.m); return p;
 }
@@ -1017,7 +1234,7 @@ const SFX = {
     tone('sawtooth', 90, 180, 0.5, 0.07, { lp: 900, out });
   },
   honk(side) {                                   // each side has its own horn
-    const [a, b] = side === 'red' ? [370, 466] : [415, 523];
+    const [a, b] = ({ red: [370, 466], green: [330, 415], gold: [392, 494] })[side] || [415, 523];
     for (const d of [0, 0.34]) { tone('square', a, a * 0.99, 0.26, 0.09, { d, lp: 2200 }); tone('square', b, b * 0.99, 0.26, 0.07, { d, lp: 2200 }); }
   },
   whistle(n = 1) {                               // referee: one for kick-off, three for full time
@@ -1068,7 +1285,7 @@ function audioFrame() {
   if (!AU.c) return;
   const t = AU.c.currentTime, on = store.sound && G.mode !== 'demo';
   let sum = 0, mx = 0;
-  if (on && G.sim && G.simRunning) for (let i = 0; i < 6; i++) { const o = G.sim.b[i], s = Math.hypot(o.vx, o.vy); sum += s; if (s > mx) mx = s; }
+  if (on && G.sim && G.simRunning) for (let i = 0; i < BI; i++) { const o = G.sim.b[i], s = Math.hypot(o.vx, o.vy); sum += s; if (s > mx) mx = s; }
   const k = G.simKind === 'replay' ? 0.6 : 1;
   AU.roll.g.gain.setTargetAtTime(Math.min(0.22, sum * 0.03), t, 0.06);
   AU.engG.gain.setTargetAtTime(Math.min(0.07, mx * 0.012), t, 0.08);
@@ -1085,8 +1302,33 @@ function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e
 /* ================= HUD ================= */
 let stHot = false;
 function setStatus(t, s, hot) { $('stT').textContent = t; $('stS').textContent = s || ''; $('stT').classList.toggle('hot', !!hot); stHot = !!hot; }
+function seatHere(side) {                       // is that seat's player on the page right now? (online)
+  if (A_.kind === 'quad') return !!(NET.here && NET.here[side]);
+  return !!NET.oppHere;
+}
+function quadFull() { const st = NET.doc && NET.doc.seats; return !!st && SIDES4.every(sd => st[sd]); }
+function updateHUD4() {
+  const m = G.match; if (!m) return;
+  const me = Math.max(0, SIDES.indexOf(G.view));
+  for (let k = 0; k < 4; k++) {
+    const side = SIDES[(me + k) % 4], el = $('p4' + k);
+    el.style.setProperty('--c', paintOf(side));
+    el.querySelector('.nm').textContent = nameOf(side);
+    el.querySelector('.sc').textContent = m.score[side];
+    el.classList.toggle('on', m.status === 'play' && m.turn === side && quadFull());
+    const seated = !!(NET.doc && NET.doc.seats && NET.doc.seats[side]);
+    const tg = el.querySelector('.tag'); let tag, live = false;
+    if (side === NET.side) tag = 'YOU';
+    else if (!seated) tag = 'OPEN SEAT';
+    else if (seatHere(side)) { live = true; tag = '● HERE'; }
+    else tag = NET.peersKnown ? 'AWAY' : '';
+    tg.textContent = tag; tg.classList.toggle('live', live);
+  }
+  $('emotes').style.visibility = 'visible';
+}
 function updateHUD() {
   const m = G.match; if (!m) return;
+  if (A_.kind === 'quad') { updateHUD4(); return; }
   const L = G.view, R = other(G.view);
   document.documentElement.style.setProperty('--pb', paintOf('blue'));
   document.documentElement.style.setProperty('--pr', paintOf('red'));
@@ -1130,6 +1372,7 @@ function controller(side) {
   return side === NET.side ? 'human' : 'remote';
 }
 function loadMatch(m) {
+  useArena(m.k === 4 ? 'quad' : 'duel');
   const prev = G.match && G.match.id;
   G.match = JSON.parse(JSON.stringify(m));
   G.sim = null; G.simRunning = false; G.shotCtx = null; G.pendingAuth = null; G.aim = null; G.cpuAim = null;
@@ -1171,6 +1414,13 @@ function waitStatus() {
   if (G.mode !== 'online' || G.phase !== 'wait') return;
   const opp = G.match.turn;
   if (!NET.side) { setStatus('WATCHING', nameOf(opp) + ' to shoot.'); return; }
+  if (A_.kind === 'quad') {
+    if (!quadFull()) setStatus('WAITING FOR PLAYERS', (4 - SIDES4.filter(sd => NET.doc && NET.doc.seats && NET.doc.seats[sd]).length) + ' more to take a seat.');
+    else if (NET.here[opp]) setStatus(nameOf(opp) + ' IS UP', 'They\'re on right now. Watch them aim.');
+    else if (!NET.peersKnown) setStatus(nameOf(opp) + "'S MOVE", 'Waiting for them.');
+    else setStatus(nameOf(opp) + "'S MOVE", 'They\'re away. Menu › Skip turn if you don\'t want to wait.');
+    return;
+  }
   const seated = NET.doc && NET.doc.seats && NET.doc.seats[opp];
   if (!seated) setStatus('SEAT IS EMPTY', 'Text this page\'s link to the other player. They take the ' + opp.toUpperCase() + ' seat.');
   else if (NET.oppHere) setStatus(nameOf(opp) + ' IS UP', 'They\'re on right now. Watch them aim.');
@@ -1229,12 +1479,20 @@ function conclude(next, goal, c, touch, after) {
 }
 function celebrate(side, c, touch, done) {
   G.phase = 'goal';
-  const own = touch && touch !== side, col = paintOf(side);
-  showFlash(own ? 'OWN GOAL!' : 'GOAL!', own ? nameOf(touch) + ', NO!' : nameOf(side) + ' SCORES', col);
-  setStatus(own ? 'OWN GOAL' : nameOf(side) + ' SCORES', own ? 'Gifted by ' + nameOf(touch) + '.' : 'Instant replay coming up.');
+  let own, col, bx, by, dir;
+  if (A_.kind === 'quad') {                       // `side` is whose net the ball went into; `touch` is who hit it last
+    own = !touch || touch === side; col = paintOf(own ? side : touch);
+    if (own) { showFlash('OWN GOAL!', nameOf(side) + ', NO!  −1', col); setStatus('OWN GOAL', nameOf(side) + ' loses a point.'); }
+    else { showFlash('GOAL!', nameOf(touch) + ' SCORES  +1', col); setStatus(nameOf(touch) + ' SCORES', 'On ' + nameOf(side) + '. Instant replay coming up.'); }
+    const k = SIDES.indexOf(side); [bx, by, dir] = [[160, FB + 6, -Math.PI / 2], [FL - 6, 160, 0], [160, FT - 6, Math.PI / 2], [FR + 6, 160, Math.PI]][k];
+  } else {
+    own = touch && touch !== side; col = paintOf(side);
+    showFlash(own ? 'OWN GOAL!' : 'GOAL!', own ? nameOf(touch) + ', NO!' : nameOf(side) + ' SCORES', col);
+    setStatus(own ? 'OWN GOAL' : nameOf(side) + ' SCORES', own ? 'Gifted by ' + nameOf(touch) + '.' : 'Instant replay coming up.');
+    bx = 120; by = side === 'blue' ? FT - 6 : FB + 6; dir = side === 'blue' ? Math.PI / 2 : -Math.PI / 2;
+  }
   sfx('goal'); buzz([60, 40, 120]);
-  const gy = side === 'blue' ? FT - 6 : FB + 6, dir = side === 'blue' ? Math.PI / 2 : -Math.PI / 2;
-  burst(120, gy, 120, [col, '#ffffff', '#ffd23a', '#ff5fc8'], 3.2, 70, 2, 2.2, dir);
+  burst(bx, by, 120, [col, '#ffffff', '#ffd23a', '#ff5fc8'], 3.2, 70, 2, 2.2, dir);
   for (const p of G.parts.slice(-120)) p.g = 0.05;
   G.shake += 5;
   if (G.mode === 'demo') { later(done, 1400); return; }
@@ -1254,16 +1512,25 @@ function skipReplay() {
   const cb = G.onSimDone; G.onSimDone = null; if (cb) cb();
 }
 function showOver() {
-  const m = G.match, w = m.winner, col = paintOf(w);
+  const m = G.match, w = m.winner, col = paintOf(w), quad = m.k === 4, sides = quad ? SIDES4 : SIDES2;
   sfx('whistle', 3); later(() => sfx('win'), 900);
   $('ovTitle').textContent = nameOf(w) + ' WINS'; $('ovTitle').style.color = col;
-  $('ovScore').textContent = m.score[G.view] + ' – ' + m.score[other(G.view)];
+  $('ovScore').hidden = quad; $('ovTable').hidden = !quad;
+  if (quad) {                                      // everyone's final score, best first
+    const t = $('ovTable'); t.textContent = '';
+    for (const sd of sides.slice().sort((a, b) => m.score[b] - m.score[a])) {
+      const row = document.createElement('div'); row.className = 'r'; row.style.setProperty('--c', paintOf(sd));
+      const nm = document.createElement('b'); nm.textContent = nameOf(sd) + (sd === G.view ? ' (YOU)' : '');
+      const sc = document.createElement('i'); sc.textContent = m.score[sd];
+      row.append(nm, sc); t.appendChild(row);
+    }
+  } else $('ovScore').textContent = m.score[G.view] + ' – ' + m.score[other(G.view)];
   const rec = G.mode === 'online' ? (NET.doc && NET.doc.record) || { blue: 0, red: 0 } : G.mode === 'text' && TXT.g ? TXT.g.rec : store.rec[G.mode] || { blue: 0, red: 0 };
   $('ovSend').hidden = !(G.mode === 'text' && TXT.g && TXT.g.shots.length);
   $('ovAgain').className = $('ovSend').hidden ? 'btn' : 'btn alt';
   const box = $('ovRec'); box.textContent = '';
   const lab = document.createElement('span'); lab.textContent = 'ALL-TIME'; box.appendChild(lab);
-  for (const s of ['blue', 'red']) { const sp = document.createElement('span'); sp.style.setProperty('--c', paintOf(s)); const b = document.createElement('b'); b.textContent = nameOf(s); sp.append(b, ' ' + (Number(rec[s]) || 0)); box.appendChild(sp); }
+  for (const s of sides) { const sp = document.createElement('span'); sp.style.setProperty('--c', paintOf(s)); const b = document.createElement('b'); b.textContent = nameOf(s); sp.append(b, ' ' + (Number(rec[s]) || 0)); box.appendChild(sp); }
   setStatus('FULL TIME', nameOf(w) + ' takes it.');
   later(() => showScreen('scrOver'), 900);
 }
@@ -1296,7 +1563,7 @@ function swatches(el, side, cur, blocked, onPick) {
   el.textContent = '';
   PAINTS.forEach(([n, hex], i) => {
     const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--s', hex); b.title = n; b.setAttribute('aria-label', n);
-    b.setAttribute('aria-pressed', String(i === cur)); b.disabled = i === blocked;
+    b.setAttribute('aria-pressed', String(i === cur)); b.disabled = Array.isArray(blocked) ? blocked.includes(i) : i === blocked;
     b.addEventListener('click', () => { sfx('blip'); onPick(i); });
     el.appendChild(b);
   });
@@ -1326,7 +1593,7 @@ function restartMatch() {
   G.epoch++; G.match = null; loadMatch(newMatch(store.target, 'blue'));
 }
 function rematch() {
-  const loser = G.match ? other(G.match.winner || 'red') : 'blue';
+  const loser = A_.kind === 'quad' ? nextSide((G.match && G.match.winner) || 'blue') : G.match ? other(G.match.winner || 'red') : 'blue';
   hideScreens();
   if (G.mode === 'online') { netNewMatch(loser); return; }
   if (G.mode === 'text') { textNewMatch(loser); return; }
@@ -1434,6 +1701,7 @@ function showTextHome() {
   $('txBack').onclick = () => startDemo();
 }
 function textEnter(g, m) {
+  useArena('duel');
   G.epoch++; TXT.g = g; G.mode = 'text'; G.view = g.me; G.match = null; G.parts = [];
   hideScreens(); loadMatch(m); liveKick();
 }
@@ -1574,6 +1842,7 @@ function moveStart(end, by, shots) {          // the board just before a move: w
   return st;
 }
 function playVideo(g, by, shots, end, kind, done) {
+  useArena('duel');
   const start = moveStart(end, by, shots);
   G.epoch++; TXT.g = g; G.mode = 'text'; G.view = g.me; G.parts = []; hideScreens();
   G.match = start; G.disp = makeSim(start.bodies).b; G.sim = null; G.simRunning = false; G.aim = null; G.cpuAim = null; NET.ghost = null; clearDecal(); updateHUD();
@@ -1838,10 +2107,14 @@ async function liveMoveIn(g, rem) {
 /* ================= online (db + room) ================= */
 const NET = {
   st: 'off', db: null, room: null, user: null, me: null, ref: null, doc: null, side: null, unsub: null,
-  oppHere: false, ghost: null, autoEnter: false, pendingNitro: {}, lastPres: 0, unsaved: null,
+  oppHere: false, here: {}, peersKnown: false, ghost: null, autoEnter: false, pendingNitro: {}, lastPres: 0, unsaved: null,
   leaveGame() { if (this.room) this.room.presence({ side: null, aim: null }).catch(() => {}); },
 };
 if (/[?&]debug\b/.test(location.search)) { window.__LIVE = LIVE; window.__NET = NET; window.__VID = VID; }
+const netQuad = () => !!(NET.doc && NET.doc.match ? NET.doc.match.k === 4 : HOST.q4);   // the stored game decides; the link's ?p=4 covers the moment before it exists
+const netSides = () => netQuad() ? SIDES4 : SIDES2;
+const CAP = { blue: 'Blue', red: 'Red', green: 'Green', gold: 'Gold' };
+const newMatchFor = (quad, first) => quad ? newMatchQ(3, first) : newMatch(store.target, first);
 async function netStart() {
   renderOnline();
   if (NET.st !== 'off') return;
@@ -1879,10 +2152,12 @@ function onNetDoc(snap) {
   NET.doc = snap.exists ? snap.data() : null;
   const d = NET.doc, seats = (d && d.seats) || {};
   const prevSide = NET.side;
-  NET.side = seats.blue === NET.me ? 'blue' : seats.red === NET.me ? 'red' : null;
+  NET.side = netSides().find(sd => seats[sd] === NET.me) || null;
   if (G.mode !== 'online') {
     renderOnline();
-    if (NET.autoEnter && NET.side && d && fromWire(d.match)) { NET.autoEnter = false; enterOnline(); }
+    const ready = NET.side && d && fromWire(d.match);
+    if (ready && netQuad()) { if (quadFull() && !$('scrOnline').hidden) { NET.autoEnter = false; enterOnline(); } }   // four seats filled: kick off
+    else if (NET.autoEnter && ready) { NET.autoEnter = false; enterOnline(); }
     return;
   }
   if (prevSide !== NET.side) { G.view = NET.side || 'blue'; if (NET.room) NET.room.presence({ side: NET.side, aim: null }).catch(() => {}); }
@@ -1897,7 +2172,8 @@ function onNetDoc(snap) {
 function prevOf(m) {
   const p = JSON.parse(JSON.stringify(m));
   p.seq = m.seq - 1; p.bodies = m.last.from; p.turn = m.last.side; p.status = 'play'; p.winner = null; p.last = null;
-  if (m.last.goal) p.score[m.last.goal] = Math.max(0, p.score[m.last.goal] - 1);
+  if (m.k === 4) { const d = Array.isArray(m.last.d) ? m.last.d : []; SIDES4.forEach((sd, i) => { p.score[sd] -= Number(d[i]) || 0; }); }
+  else if (m.last.goal) p.score[m.last.goal] = Math.max(0, p.score[m.last.goal] - 1);
   return p;
 }
 function playRemote(m, delay) {
@@ -1911,6 +2187,7 @@ function playRemote(m, delay) {
   later(() => { sfx('rev', Math.hypot(l.vx, l.vy) / TYPES[l.car % 3].vmax, l.from[l.car][0]); runSim(S, 'shot', 1, finishShot); }, delay);
 }
 function netApplyMatch(m) {
+  useArena(m.k === 4 ? 'quad' : 'duel');
   const cur = G.match;
   if (!cur || cur.id !== m.id) {
     G.epoch++; G.parts = [];
@@ -1958,7 +2235,7 @@ function onNetNitro(msg) {
 }
 function onNetHonk(msg) {
   if (!msg || msg.isMe || G.mode !== 'online') return;
-  const d = msg.data; if (!d || (d.side !== 'blue' && d.side !== 'red') || !Number.isInteger(d.t) || !EMOTES[d.t]) return;
+  const d = msg.data; if (!d || !netSides().includes(d.side) || !Number.isInteger(d.t) || !EMOTES[d.t]) return;
   if (d.n) store.tauntSeen = d.n, save();
   showBubble(d.side, EMOTES[d.t]); sfx('honk', d.side);
 }
@@ -1968,20 +2245,20 @@ function maybeTaunt(t) {
   if (Date.now() - (Number(t.at) || 0) < 3 * 864e5) showBubble(t.side, EMOTES[t.t]);
 }
 function onNetPeers(ch) {
-  const opp = NET.side ? other(NET.side) : null;
-  let here = false, ghost = null;
+  const sides = netSides(), here = {};
+  let ghost = null;
   for (const p of ch.peers) {
     if (p.isMe || p.kind !== 'viewer' || !p.presence) continue;
-    const pr = p.presence;
-    if (opp ? pr.side === opp : (pr.side === 'blue' || pr.side === 'red')) {
-      here = true;
-      const a = pr.aim;
-      if (Array.isArray(a) && a.length === 4 && a.every(Number.isFinite) && Number.isInteger(a[0]) && G.match && sideOf(a[0]) === G.match.turn && a[0] >= 0 && a[0] < 6) {
-        const l = Math.hypot(a[1], a[2]) || 1; ghost = { car: a[0], dx: a[1] / l, dy: a[2] / l, p: clamp(a[3], 0, 1) };
-      }
+    const pr = p.presence, sd = pr.side;
+    if (!sides.includes(sd) || sd === NET.side) continue;             // another phone of mine doesn't count as "them"
+    here[sd] = true;
+    const a = pr.aim;
+    if (sd === (G.match && G.match.turn) && Array.isArray(a) && a.length === 4 && a.every(Number.isFinite) && Number.isInteger(a[0]) && a[0] >= 0 && a[0] < NC && sideOf(a[0]) === sd) {
+      const l = Math.hypot(a[1], a[2]) || 1; ghost = { car: a[0], dx: a[1] / l, dy: a[2] / l, p: clamp(a[3], 0, 1) };
     }
   }
-  const changed = here !== NET.oppHere; NET.oppHere = here; NET.ghost = ghost;
+  const any = Object.keys(here).length > 0, changed = JSON.stringify(here) !== JSON.stringify(NET.here);
+  NET.here = here; NET.oppHere = any; NET.ghost = ghost; NET.peersKnown = true;
   if (changed && G.mode === 'online') { updateHUD(); waitStatus(); }
 }
 function presenceAim(a) {
@@ -1993,7 +2270,7 @@ function presenceAim(a) {
 }
 async function netWriteShot(next) {
   const patch = { match: toWire(next) };
-  if (next.status === 'over') { const rec = Object.assign({ blue: 0, red: 0 }, (NET.doc && NET.doc.record) || {}); rec[next.winner] = (Number(rec[next.winner]) || 0) + 1; patch.record = rec; }
+  if (next.status === 'over') { const rec = Object.assign(netQuad() ? { blue: 0, red: 0, green: 0, gold: 0 } : { blue: 0, red: 0 }, (NET.doc && NET.doc.record) || {}); rec[next.winner] = (Number(rec[next.winner]) || 0) + 1; patch.record = rec; }
   NET.unsaved = patch;
   for (let k = 0; k < 3; k++) {
     try { await NET.ref.update(patch); if (NET.unsaved === patch) NET.unsaved = null; return; }
@@ -2004,59 +2281,81 @@ async function netWriteShot(next) {
 async function netRetryUnsaved() { if (NET.unsaved && NET.ref) { const p = NET.unsaved; try { await NET.ref.update(p); NET.unsaved = null; toast('SAVED.'); } catch (e) { toast('STILL OFFLINE.'); } } }
 async function netNewMatch(first) {
   if (!NET.ref) return;
-  try { await NET.ref.update({ match: toWire(newMatch(store.target, first)) }); } catch (e) { toast("COULDN'T START A NEW MATCH."); }
+  try { await NET.ref.update({ match: toWire(newMatchFor(netQuad(), first)) }); } catch (e) { toast("COULDN'T START A NEW MATCH."); }
+}
+async function netSkipTurn() {                  // four-player: someone who isn't on the page can be passed over so the game keeps moving
+  const m = G.match;
+  if (!NET.ref || !m || m.k !== 4 || m.status !== 'play' || !NET.side) return;
+  if (m.turn === NET.side || NET.here[m.turn]) { toast(m.turn === NET.side ? "IT'S YOUR SHOT." : nameOf(m.turn) + ' IS HERE NOW.'); return; }
+  const n = JSON.parse(JSON.stringify(m)); n.seq = m.seq + 1; n.turn = nextSide(m.turn); n.last = null;
+  try { await NET.ref.update({ match: toWire(n) }); toast('SKIPPED ' + nameOf(m.turn) + '.'); } catch (e) { toast("COULDN'T SKIP."); }
 }
 async function claimSeat(side, force) {
   if (!NET.ref || NET.st !== 'ready') return;
   sfx('blip');
   try {
     let got = false;                                   // short lock so two people can't grab the same seat; wait out someone else's
-    for (let k = 0; k < 5 && !got; k++) {
-      try { const l = await NET.ref.acquire({ holder: NET.me, ttlMs: 1500 }); got = !(l && l.acquired === false); } catch (e) { got = true; }
-      if (!got) await new Promise(r => setTimeout(r, 700));
+    for (let k = 0; k < 8 && !got; k++) {
+      try { const l = await NET.ref.acquire({ holder: NET.me, ttlMs: 1000 }); got = !(l && l.acquired === false); } catch (e) { got = true; }
+      if (!got) await new Promise(r => setTimeout(r, 500));
     }
     if (!got) { toast('SOMEONE IS GRABBING A SEAT. TRY AGAIN.'); return; }
-    const snap = await NET.ref.get();
+    const snap = await NET.ref.get(), quad = netQuad(), sides = quad ? SIDES4 : SIDES2;
     NET.autoEnter = true;
     if (!snap.exists) {
-      await NET.ref.set({ v: 1, seats: { blue: side === 'blue' ? NET.me : null, red: side === 'red' ? NET.me : null }, names: { blue: 'DAD', red: 'SON' }, paint: { blue: 0, red: 1 }, record: { blue: 0, red: 0 }, match: toWire(newMatch(store.target, 'blue')), taunt: null });
+      const each = f => Object.fromEntries(sides.map(sd => [sd, f(sd)]));
+      await NET.ref.set({ v: 1, seats: each(sd => (sd === side ? NET.me : null)), names: quad ? each(sd => sd.toUpperCase()) : { blue: 'DAD', red: 'SON' }, paint: quad ? each(sd => PAINT_DFLT[sd]) : { blue: 0, red: 1 }, record: each(() => 0), match: toWire(newMatchFor(quad, 'blue')), taunt: null });
     } else {
       const d = snap.data() || {}, s = d.seats || {};
       if (s[side] && s[side] !== NET.me && !force) { NET.autoEnter = false; toast('THAT SEAT IS TAKEN.'); return; }
-      const seats = { [side]: NET.me }; if (s[other(side)] === NET.me) seats[other(side)] = null;
-      const patch = { seats }; if (!fromWire(d.match)) patch.match = toWire(newMatch(store.target, 'blue'));
+      const seats = { [side]: NET.me }; for (const sd of sides) if (sd !== side && s[sd] === NET.me) seats[sd] = null;
+      const patch = { seats }; if (!fromWire(d.match)) patch.match = toWire(newMatchFor(quad, 'blue'));
       await NET.ref.update(patch);
     }
   } catch (e) { NET.autoEnter = false; toast("COULDN'T TAKE THE SEAT. ONLINE NEEDS EDITOR ACCESS TO THIS PAGE."); }
 }
 function enterOnline(watch) {
   const d = NET.doc, dm = d && fromWire(d.match); if (!dm) return;
+  NET.peersKnown = false;
   if (!NET.side && !watch) return;
+  if (dm.k === 4 && !quadFull()) return;             // four-player waits until all four seats are filled
   G.epoch++; G.mode = 'online'; G.view = NET.side || 'blue'; G.match = null; G.parts = [];
   hideScreens();
   if (NET.room) NET.room.presence({ side: NET.side, aim: null }).catch(() => {});
   netApplyMatch(dm);
   if (d.taunt) maybeTaunt(d.taunt);
 }
-function rivalryLink() { return location.origin + location.pathname + '?g=' + HOST.gid; }
+function rivalryLink() { return location.origin + location.pathname + '?g=' + HOST.gid + (netQuad() ? '&p=4' : ''); }
+const DEFAULT_NAME = { blue: 'DAD', red: 'SON' };
 function renderOnline() {
-  const st = NET.st, d = NET.doc, seats = (d && d.seats) || {};
+  const st = NET.st, d = NET.doc, seats = (d && d.seats) || {}, quad = netQuad(), sides = netSides();
+  const taken = sides.filter(sd => seats[sd]).length, open = sides.length - taken, full = open === 0;
+  const lobby = !quad ? '' : !d ? 'CONNECTED. TAKE A SEAT TO START THE GAME.'
+    : NET.side ? (full ? 'ALL FOUR SEATS ARE FILLED.' : 'YOU\'RE ' + NET.side.toUpperCase() + '. WAITING FOR ' + open + ' MORE PLAYER' + (open === 1 ? '' : 'S') + '…')
+    : full ? 'THIS GAME IS FULL.' : 'PICK AN OPEN SEAT. ' + taken + ' OF 4 TAKEN.';
   const msg = { off: '', nogame: 'NO RIVALRY ON THIS PHONE YET.', connecting: 'CONNECTING…', slow: 'STILL CONNECTING. CHECK YOUR SIGNAL.', none: 'ONLINE ISN\'T AVAILABLE IN THIS VIEW.', noid: 'SIGN IN TO CLAUDE TO PLAY ONLINE.', nostore: 'ONLINE PLAY ISN\'T SWITCHED ON FOR THIS SITE YET.', error: 'COULDN\'T REACH THE GAME. TRY AGAIN IN A MOMENT.',
-    ready: !d ? 'CONNECTED. TAKE A SEAT TO START THE RIVALRY.' : NET.side ? 'YOU\'RE ' + NET.side.toUpperCase() + '. TAP PLAY.' : (seats.blue && seats.red) ? 'BOTH SEATS ARE TAKEN.' : 'PICK YOUR SEAT.' };
+    ready: quad ? lobby : !d ? 'CONNECTED. TAKE A SEAT TO START THE RIVALRY.' : NET.side ? 'YOU\'RE ' + NET.side.toUpperCase() + '. TAP PLAY.' : (seats.blue && seats.red) ? 'BOTH SEATS ARE TAKEN.' : 'PICK YOUR SEAT.' };
+  $('onTitle').textContent = quad ? '4-PLAYER GAME' : 'ONLINE RIVALRY';
   $('onStatus').textContent = msg[st] || '';
   $('onNeed').hidden = !['none', 'noid', 'error', 'nostore'].includes(st);
   $('onNew').hidden = st !== 'nogame';
+  $('onCreate4').hidden = !HOSTED;
   $('onWeb').hidden = HOSTED;
   const seatUI = !['nogame', 'none', 'noid', 'nostore'].includes(st);
-  $('seatBlue').hidden = $('seatRed').hidden = !seatUI;
+  for (const sd of SIDES4) $('seat' + CAP[sd]).hidden = !seatUI || !sides.includes(sd);
   $('onShare').hidden = !(HOSTED && HOST.gid && seatUI && NET.side);
+  $('onShareLab').textContent = quad ? 'SEND THIS LINK TO THE OTHER THREE' : 'YOUR RIVALRY LINK';
+  $('onHow').textContent = quad
+    ? 'Everyone takes a seat from the same link; the game starts the moment all four are filled. You shoot in turn. Knock the ball into anyone else\'s goal and, if your car touched it last, you score. Put it in your own and you lose a point. First to 3.'
+    : 'Take a seat, then text this page\'s link to the other player. Shots save here, so you can each play a move whenever. When you both have it open, it goes live and you\'ll see each other aim.';
   if (HOSTED && HOST.gid) $('onLink').value = rivalryLink();
-  for (const side of ['blue', 'red']) {
-    const S = side === 'blue' ? 'Blue' : 'Red', holder = seats[side], mine = holder && holder === NET.me;
-    const nm = (d && d.names && cleanName(d.names[side])) || (side === 'blue' ? 'DAD' : 'SON');
-    const pi = d && d.paint && Number.isInteger(d.paint[side]) ? d.paint[side] : side === 'blue' ? 0 : 1;
+  const dflt = sd => quad ? sd.toUpperCase() : DEFAULT_NAME[sd];
+  const pOf = sd => d && d.paint && Number.isInteger(d.paint[sd]) ? d.paint[sd] : PAINT_DFLT[sd];
+  for (const side of sides) {
+    const S = CAP[side], holder = seats[side], mine = holder && holder === NET.me;
+    const nm = (d && d.names && cleanName(d.names[side])) || dflt(side), pi = pOf(side);
     $('seat' + S).style.setProperty('--c', PAINTS[pi][1]);
-    $('sn' + S).textContent = nm + ' · ' + side.toUpperCase();
+    $('sn' + S).textContent = nm === side.toUpperCase() ? nm : nm + ' · ' + side.toUpperCase();
     const ss = $('ss' + S); ss.textContent = mine ? 'YOU' : holder ? 'TAKEN' : 'OPEN'; ss.classList.toggle('me', !!mine);
     const tb = $('take' + S); tb.hidden = !!holder; tb.disabled = st !== 'ready' || !!NET.side;
     const mb = $('mine' + S); mb.hidden = !(HOSTED && holder && !mine && !NET.side && st === 'ready');
@@ -2064,13 +2363,27 @@ function renderOnline() {
     $('ed' + S).hidden = !mine;
     if (mine) {
       const inp = $('onNm' + S); if (document.activeElement !== inp) inp.value = nm; inp.style.setProperty('--c', PAINTS[pi][1]);
-      const op = d && d.paint && Number.isInteger(d.paint[other(side)]) ? d.paint[other(side)] : side === 'blue' ? 1 : 0;
-      swatches($('onSw' + S), side, pi, op, i => { NET.ref.update({ paint: { [side]: i } }).catch(() => toast("COULDN'T SAVE THAT.")); });
+      const blocked = sides.filter(sd => sd !== side).map(pOf);
+      swatches($('onSw' + S), side, pi, quad ? blocked : blocked[0], i => { NET.ref.update({ paint: { [side]: i } }).catch(() => toast("COULDN'T SAVE THAT.")); });
     }
   }
-  $('onPlay').disabled = !(st === 'ready' && NET.side && d && fromWire(d.match));
+  const ready = st === 'ready' && NET.side && d && fromWire(d.match);
+  $('onPlay').disabled = !(ready && (!quad || full));
+  $('onPlay').textContent = quad && NET.side && !full ? 'WAITING…' : 'PLAY';
   $('onPlay').hidden = !seatUI;
-  $('onWatch').hidden = !(st === 'ready' && !NET.side && seats.blue && seats.red);
+  $('onWatch').hidden = !(st === 'ready' && !NET.side && full);
+  // switching between your two-player rivalry and a four-player game (a reload: each is its own link)
+  const q = store.lastGameQ, duel = store.lastGame, ok = x => typeof x === 'string' && /^[a-z0-9]{6,24}$/.test(x);
+  $('onOther').hidden = !HOSTED;
+  $('onDuelOpen').hidden = !(HOSTED && quad && ok(duel));
+  $('onQOpen').hidden = !(HOSTED && ok(q) && !(quad && HOST.gid === q));
+  $('onQNew').hidden = !(HOSTED && seatUI);
+  if ($('onQNew').hidden || $('onQNew').dataset.arm !== '1') $('onQNew').textContent = 'START A NEW 4-PLAYER GAME';
+}
+function openGame(gid, q4) { location.href = location.pathname + '?g=' + gid + (q4 ? '&p=4' : ''); }
+function newQuadGame() {
+  const gid = (rid() + rid()).replace(/[^a-z0-9]/g, '').slice(0, 14).padEnd(10, '0');
+  store.lastGameQ = gid; save(); openGame(gid, true);
 }
 async function shareLink(btn) {
   const url = rivalryLink(), text = 'Your move. Parking Lot FC:';
@@ -2174,7 +2487,7 @@ function hostedCaps(gid) {
   return { db: { doc: () => ref }, room, user, sse: () => S.sse };
 }
 function saveOnlineName(side) {
-  const S = side === 'blue' ? 'Blue' : 'Red', v = cleanName($('onNm' + S).value);
+  const S = CAP[side], v = cleanName($('onNm' + S).value);
   if (!v || !NET.ref || NET.side !== side) return;
   if (NET.doc && NET.doc.names && NET.doc.names[side] === v) return;
   NET.ref.update({ names: { [side]: v } }).catch(() => toast("COULDN'T SAVE YOUR NAME."));
@@ -2183,12 +2496,12 @@ function saveOnlineName(side) {
 /* ================= input ================= */
 function toLogical(e) {
   const r = cv.getBoundingClientRect();
-  let x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
-  if (G.view === 'red') { x = W - x; y = H - y; }
-  return { x, y };
+  const X = (e.clientX - r.left) * W / r.width, Y = (e.clientY - r.top) * H / r.height;
+  const [a, b, c, d] = VIEWM[viewQuarter()], dx = X - W / 2, dy = Y - H / 2;    // rotations are orthogonal: the inverse is the transpose
+  return { x: a * dx + b * dy + W / 2, y: c * dx + d * dy + H / 2 };
 }
 function pickCar(p) {
-  const lo = G.match.turn === 'blue' ? 0 : 3, B = bodiesNow();
+  const lo = teamLo(G.match.turn), B = bodiesNow();
   let best = -1, bd = 30;
   for (let i = lo; i < lo + 3; i++) { const d = Math.hypot(B[i].x - p.x, B[i].y - p.y); if (d < bd) { bd = d; best = i; } }
   return best;
@@ -2255,6 +2568,8 @@ document.querySelectorAll('[data-emo]').forEach(b => b.addEventListener('click',
 function openMenu() {
   $('mConfirm').hidden = true; $('mNew').hidden = false;
   $('mSeats').hidden = G.mode !== 'online';
+  const mm = G.match, skip = G.mode === 'online' && A_.kind === 'quad' && NET.side && mm && mm.status === 'play' && mm.turn !== NET.side && !NET.here[mm.turn] && quadFull();
+  $('mSkip').hidden = !skip; if (skip) $('mSkip').textContent = 'SKIP ' + nameOf(mm.turn) + "'S TURN";
   $('mShare').hidden = !(HOSTED && (G.mode === 'online' || G.mode === 'text'));
   $('mSound').textContent = 'SOUND: ' + (store.sound ? 'ON' : 'OFF');
   showScreen('scrMenu');
@@ -2292,9 +2607,17 @@ $('segTarget').addEventListener('click', e => { const b = e.target.closest('butt
 $('segLevel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; store.level = b.dataset.v; save(); renderSetup(); });
 $('nmBlue').addEventListener('input', () => { store.names.blue = cleanName($('nmBlue').value); save(); });
 $('nmRed').addEventListener('input', () => { store.names.red = cleanName($('nmRed').value); save(); });
-$('takeBlue').addEventListener('click', () => { auInit(); claimSeat('blue'); });
-$('takeRed').addEventListener('click', () => { auInit(); claimSeat('red'); });
-for (const S of ['Blue', 'Red']) $('mine' + S).addEventListener('click', () => {
+for (const sd of SIDES4) $('take' + CAP[sd]).addEventListener('click', () => { auInit(); claimSeat(sd); });
+$('mSkip').addEventListener('click', () => { hideScreens(); netSkipTurn(); });
+$('onCreate4').addEventListener('click', () => { auInit(); sfx('blip'); newQuadGame(); });
+$('onQOpen').addEventListener('click', () => { sfx('blip'); openGame(store.lastGameQ, true); });
+$('onDuelOpen').addEventListener('click', () => { sfx('blip'); openGame(store.lastGame, false); });
+$('onQNew').addEventListener('click', () => {
+  const b = $('onQNew');
+  if (NET.side && netQuad() && b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'TAP AGAIN: THIS LEAVES YOUR CURRENT GAME'; return; }
+  b.dataset.arm = ''; sfx('blip'); newQuadGame();
+});
+for (const S of ['Blue', 'Red', 'Green', 'Gold']) $('mine' + S).addEventListener('click', () => {
   const b = $('mine' + S);
   if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'TAP AGAIN TO TAKE OVER THIS SEAT'; return; }
   auInit(); claimSeat(S.toLowerCase(), true);
@@ -2302,7 +2625,7 @@ for (const S of ['Blue', 'Red']) $('mine' + S).addEventListener('click', () => {
 $('onCreate').addEventListener('click', () => { auInit(); sfx('blip'); newRivalry(); });
 $('onShareBtn').addEventListener('click', () => shareLink());
 $('mShare').addEventListener('click', () => { if (G.mode === 'text') showTextSend(); else shareLink(); });
-for (const S of ['Blue', 'Red']) {
+for (const S of ['Blue', 'Red', 'Green', 'Gold']) {
   const inp = $('onNm' + S), side = S.toLowerCase();
   inp.addEventListener('change', () => saveOnlineName(side));
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
@@ -2337,7 +2660,7 @@ function frame(now) {
   } else NET.ghostD = null;
   if (G.cpuAim) { const k = clamp((now - G.cpuAim.t0) / 450, 0, 1); G.cpuAim.p = G.cpuAim.target * (1 - (1 - k) * (1 - k)); }
   if (G.phase === 'over' && G.mode !== 'demo' && G.match && G.disp) {
-    const lo = G.match.winner === 'blue' ? 0 : 3;
+    const lo = teamLo(G.match.winner);
     for (let i = lo; i < lo + 3; i++) { const o = G.disp[i]; o.h += 0.13; skidAt(o); if (G.frame % 6 === i) G.parts.push({ x: o.x, y: o.y, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, life: 26, max: 26, c: 'rgba(170,160,200,0.45)', s: 2, drag: 0.95 }); }
   }
   updateFx(dt);
@@ -2349,7 +2672,7 @@ function frame(now) {
 let booted = false;
 function boot(data) {
   if (booted) return; booted = true;
-  BG = makeBackground();
+  arenaReady = true; BG = bgFor(A_.kind);
   fit();
   if (!store.sound) $('soundLine').textContent = 'SOUND OFF';
   startDemo();
@@ -2359,7 +2682,7 @@ function boot(data) {
     $('goText').hidden = false;
     const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash);
     if (mh) textReceive(mh[1]);
-    else if (HOST.gid) { store.lastGame = HOST.gid; save(); showScreen('scrOnline'); netStart(); }
+    else if (HOST.gid) { if (HOST.q4) store.lastGameQ = HOST.gid; else store.lastGame = HOST.gid; save(); showScreen('scrOnline'); netStart(); }
     // live rivalries need a database; hide that mode until the server says it has one
     fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { $('goOnline').hidden = !(j && j.store) && !HOST.gid; LIVE.on = !!(j && j.store); if (LIVE.on && G.mode === 'text') liveKick(); if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('goOnline').hidden = !HOST.gid; });
   }
