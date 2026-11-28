@@ -272,7 +272,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <h2 id="txTitle">PLAY BY TEXT</h2>
     <p id="txBody"></p>
     <div class="txlist" id="txList" hidden></div>
-    <div class="field" id="txLinkBox" hidden><label for="txLink">YOUR MOVE LINK</label><input type="text" id="txLink" readonly></div>
+    <div class="field" id="txLinkBox" hidden><label for="txLink">YOUR MOVE LINK</label><input type="text" id="txLink" readonly><button class="btn alt" id="txCopy" type="button">COPY LINK</button></div>
     <div class="btns">
       <button class="btn" id="txMain" type="button">NEW GAME</button>
       <button class="btn alt" id="txAlt" type="button" hidden>MY GAMES</button>
@@ -1911,6 +1911,13 @@ $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnl
 $('goCouch').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('couch'); });
 $('goText').addEventListener('click', () => { auInit(); sfx('blip'); showTextHome(); });
 $('txBack').onclick = () => startDemo();
+$('txCopy').addEventListener('click', () => {
+  const g = TXT.g, url = g && g.link, b = $('txCopy');
+  if (!url) { toast('ONE SECOND, STILL MAKING THE LINK.'); return; }
+  const ok = () => { sfx('blip'); b.textContent = 'COPIED!'; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = 'COPY LINK'; }, 2000); toast('LINK COPIED. PASTE IT INTO A TEXT.'); };
+  const sel = () => { const i = $('txLink'); i.focus(); i.setSelectionRange(0, url.length); toast('PRESS AND HOLD THE LINK TO COPY IT.'); };
+  try { navigator.clipboard.writeText(url).then(ok, sel); } catch (e) { sel(); }
+});
 window.addEventListener('hashchange', () => { const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash); if (HOSTED && mh) textReceive(mh[1]); });
 $('ovSend').addEventListener('click', () => { auInit(); showTextSend(); });
 $('goCpu').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('cpu'); });
