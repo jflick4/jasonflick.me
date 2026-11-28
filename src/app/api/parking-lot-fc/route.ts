@@ -8,6 +8,8 @@
 // notice the other player's move without waiting for the text. It lives in Redis (plfc:m:<game>) when there
 // is one, otherwise in Vercel Blob (private file plfc/<game>.json). Blob's free tier is 2k writes and 10k reads
 // a month, so the game polls it sparingly.
+// Text games also share a live view while both pages are open (Redis only): plfc:tp:<game> holds each side's
+// heartbeat (every ~10s, kept up to 6h) and current aim, so the waiting player can watch the other one aim.
 // Needs a Redis database connected to the Vercel project. Either kind from Vercel's Storage tab works:
 //   Upstash (REST: KV_REST_API_URL + KV_REST_API_TOKEN, preferred)  or  any Redis via REDIS_URL (TCP).
 // Without one, POST answers 503 and the game shows that online play isn't switched on.
@@ -270,6 +272,25 @@ async function run(R: Store, b: Obj): Promise<Result> {
       if (!Array.isArray(r) || r[0] == null) return [404, { error: "no move" }];
       return [200, { code: String(r[0]), mn: Number(r[1]), seq: Number(r[2]), by: String(r[3]) }];
     }
+    case "tx_live": {
+      const side = b.side;
+      if (side !== "blue" && side !== "red") return [400, { error: "bad side" }];
+      const aim = Array.isArray(b.aim) && b.aim.length === 4 && b.aim.every((n) => typeof n === "number" && Number.isFinite(n)) ? b.aim : null;
+      const ph = typeof b.ph === "string" ? b.ph.slice(0, 8) : "";
+      const PK = "plfc:tp:" + id, opp = side === "blue" ? "red" : "blue";
+      const out = await pipe(R, [
+        ["HSET", PK, side, JSON.stringify({ at: now, aim, ph })],
+        ["EXPIRE", PK, 6 * 3600],
+        ["HGET", PK, opp],
+        ["HMGET", "plfc:m:" + id, "mn", "seq", "by"],
+      ]);
+      const o = parse(out[2] == null ? null : String(out[2])), m = out[3];
+      return [200, {
+        now,
+        them: isObj(o) && typeof o.at === "number" ? { at: o.at, aim: Array.isArray(o.aim) ? o.aim : null, ph: typeof o.ph === "string" ? o.ph : "" } : null,
+        mail: Array.isArray(m) && m[0] != null ? { mn: Number(m[0]), seq: Number(m[1]), by: String(m[2]) } : null,
+      }];
+    }
     case "acquire": {
       const ttl = Math.min(10000, Math.max(1000, Number(b.ttl) || 3000));
       const out = await pipe(R, [["SET", "plfc:l:" + id, pid, "NX", "PX", ttl]]);
@@ -334,6 +355,7 @@ export async function POST(request: Request) {
   if (!isObj(b) || !ID_RE.test(String(b.id ?? "")) || !PID_RE.test(String(b.pid ?? ""))) return reply(400, { error: "bad id" });
   try {
     const isMail = typeof b.op === "string" && b.op.startsWith("mail_");
+    if (!R && b.op === "tx_live") return reply(200, { live: false });        // live view needs Redis; say so quietly
     if (!R && !isMail) return reply(503, { error: "no-store" });             // live rivalries need Redis
     const [code, body] = R ? await run(R, b) : await mailBlob(B!, b);
     return reply(code, body);

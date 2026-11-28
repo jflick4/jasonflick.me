@@ -60,6 +60,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* pitch */
 #stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 #cv{display:block;image-rendering:crisp-edges;image-rendering:pixelated;touch-action:none;box-shadow:0 0 0 2px var(--edge),0 12px 40px rgba(0,0,0,.55)}
+#screen{position:relative;display:block}
+#vhs{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+#vhs .lines{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.24) 0 1px,transparent 1px 3px)}
+#vhs::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 70px rgba(0,0,0,.7)}
+#vhs .bar{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;background:rgba(0,0,0,.8);font-family:var(--f-display);font-size:8px;line-height:1.3;color:#fff;letter-spacing:.04em;white-space:nowrap}
+#vhs .rec{display:flex;align-items:center;gap:7px;color:#ff5a5a}
+#vhs .rec i{width:8px;height:8px;border-radius:50%;background:#ff3b3b;animation:blink 1s steps(2) infinite}
+#vhs.live .rec{color:#8dff7a}
+#vhs.live .rec i{background:#8dff7a}
 #flash{position:absolute;left:0;right:0;top:36%;text-align:center;pointer-events:none}
 #flash .big{font-family:var(--f-display);font-size:clamp(28px,9vw,44px);color:var(--c,#fff);text-shadow:4px 4px 0 #000;animation:pop .45s steps(6) both}
 #flash .sub{margin-top:14px;font-family:var(--f-display);font-size:10px;color:#fff;text-shadow:2px 2px 0 #000}
@@ -156,7 +165,14 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="team right" id="tR"><span class="sc" id="scR">0</span><span class="who"><span class="nm" id="nmR">SON</span><span class="tag" id="tgR"></span></span></div>
   </header>
   <main id="stage">
-    <canvas id="cv" width="240" height="360" aria-label="Parking lot soccer pitch"></canvas>
+    <div id="screen">
+      <canvas id="cv" width="240" height="360" aria-label="Parking lot soccer pitch"></canvas>
+      <div id="vhs" hidden>
+        <div class="lines"></div>
+        <div class="bar"><span class="rec"><i></i><b id="vhsTag">REPLAY</b></span><span id="vhsWho"></span></div>
+        <div class="bar"><span id="vhsInfo"></span><span>TAP TO SKIP</span></div>
+      </div>
+    </div>
     <div id="flash" hidden><div class="big" id="flBig">GOAL!</div><div class="sub" id="flSub"></div></div>
     <div id="rtag" hidden><i></i>REPLAY · TAP TO SKIP</div>
     <div class="bub" id="bubL" hidden></div>
@@ -838,7 +854,7 @@ function render() {
   if (G.aim && G.aim.p > 0) { ring(B[G.aim.car].x, B[G.aim.car].y, 12, '#ffffff', 0, false); drawAim(G.aim.car, G.aim.dx, G.aim.dy, G.aim.p, powerCol(G.aim.p), 1, G.aim.fx, G.aim.fy); }
   else if (G.aim) ring(B[G.aim.car].x, B[G.aim.car].y, 12, '#ffffff', 0, false);
   if (G.cpuAim) drawAim(G.cpuAim.car, G.cpuAim.dx, G.cpuAim.dy, G.cpuAim.p, paintOf(sideOf(G.cpuAim.car)), 0.9);
-  if (G.mode === 'online' && G.phase === 'wait' && NET.ghost) { const g = NET.ghostD || NET.ghost; ring(B[g.car].x, B[g.car].y, 12, paintOf(sideOf(g.car)), f >> 2, true); if (g.p > 0) drawAim(g.car, g.dx, g.dy, g.p, paintOf(sideOf(g.car)), 0.75); }
+  if ((G.mode === 'online' || G.mode === 'text') && G.phase === 'wait' && NET.ghost) { const g = NET.ghostD || NET.ghost; ring(B[g.car].x, B[g.car].y, 12, paintOf(sideOf(g.car)), f >> 2, true); if (g.p > 0) drawAim(g.car, g.dx, g.dy, g.p, paintOf(sideOf(g.car)), 0.75); }
   for (const p of G.parts) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1082,7 +1098,11 @@ function updateHUD() {
     if (G.mode === 'online') { if (side === NET.side) tag = 'YOU'; else if (NET.side) { live = NET.oppHere; tag = live ? '● ONLINE' : 'AWAY'; } else tag = side.toUpperCase(); }
     else if (G.mode === 'cpu') tag = side === 'red' ? (store.level === 'pro' ? 'PRO' : 'ROOKIE') : 'YOU';
     else if (G.mode === 'couch') tag = side === 'blue' ? 'BOTTOM' : 'TOP';
-    else if (G.mode === 'text') tag = TXT.g && side === TXT.g.me ? 'YOU' : 'BY TEXT';
+    else if (G.mode === 'text') {
+      if (TXT.g && side === TXT.g.me) tag = 'YOU';
+      else if (LIVE.them) { live = true; const t = LIVE.them; tag = t.aim ? '● AIMING' : '● ONLINE'; }
+      else tag = 'BY TEXT';
+    }
     tg.textContent = tag; tg.classList.toggle('live', live);
   }
   $('midT').textContent = 'FIRST TO ' + m.target;
@@ -1143,7 +1163,7 @@ function onTurnStart() {
   } else {
     G.phase = 'wait';
     waitStatus();
-    if (G.mode === 'text') { setStatus(nm + "'S MOVE", MAIL.on ? 'Their move pops up here when they make it.' : 'Waiting for their link. Menu › Send the link to resend yours.'); later(showTextSend, 500); if (MAIL.on) { MAIL.since = Date.now(); clearTimeout(MAIL.timer); MAIL.timer = setTimeout(mailPoll, 4000); } }
+    if (G.mode === 'text') { setStatus(nm + "'S MOVE", MAIL.on ? 'Their move pops up here when they make it.' : 'Waiting for their link. Menu › Send the link to resend yours.'); if (TXT.justShot) { TXT.justShot = false; later(showTextSend, 500); } if (MAIL.on) { MAIL.since = Date.now(); clearTimeout(MAIL.timer); MAIL.timer = setTimeout(mailPoll, 4000); } }
   }
 }
 function waitStatus() {
@@ -1187,7 +1207,7 @@ function finishShot() {
   if (next.status === 'over' && (G.mode === 'couch' || G.mode === 'cpu')) { store.rec[G.mode][next.winner]++; save(); }
   if (G.mode === 'text' && TXT.g) {
     TXT.g.shots.push({ from: G.match.bodies, input: { car: c.input.car, vx: c.input.vx, vy: c.input.vy, nitro: c.input.nitro == null ? -1 : c.input.nitro }, goal: S.goal || null, touch: S.touch || null });
-    TXT.g.sent = false; TXT.g.link = '';
+    TXT.g.sent = false; TXT.g.link = ''; TXT.justShot = true;
     if (next.status === 'over') TXT.g.rec[next.winner] = (TXT.g.rec[next.winner] || 0) + 1;
   }
   if (G.mode === 'online') netWriteShot(next);
@@ -1383,7 +1403,7 @@ function textScreen(o) {
   $('txList').hidden = !o.list; $('txLinkBox').hidden = !o.link;
   $('txMain').textContent = o.main; $('txMain').onclick = o.onMain;
   $('txAlt').hidden = !o.alt; if (o.alt) { $('txAlt').textContent = o.alt; $('txAlt').onclick = o.onAlt; }
-  $('txBack').hidden = !!o.noBack;
+  $('txBack').hidden = !!o.noBack; $('txBack').textContent = o.back || 'MAIN MENU'; $('txBack').onclick = o.onBack || (() => startDemo());
   showScreen('scrText');
 }
 function textStatusOf(g) {
@@ -1400,7 +1420,7 @@ function showTextHome() {
     const who = document.createElement('span'); who.className = 'who'; who.textContent = 'VS ' + (cleanName(g.names[other(g.me)]) || 'RIVAL');
     const fresh = MAIL.fresh[g.gid], st = textStatusOf(g), sp = document.createElement('span');
     sp.className = 'st' + (fresh ? ' new' : st.go ? ' go' : ''); sp.textContent = fresh ? '● YOUR MOVE' : st.t;
-    b.append(who, sp); b.addEventListener('click', () => { auInit(); sfx('blip'); if (fresh) mailOpen(g.gid); else textResume(g); });
+    b.append(who, sp); b.addEventListener('click', () => { auInit(); sfx('blip'); if (fresh) mailOpen(g.gid); else textOpenGame(g); });
     list.appendChild(b);
   }
   textScreen({ kind: 'home', title: 'PLAY BY TEXT', body: games.length ? 'Your games. Tap one to pick it back up.' : 'Take your shot, then text the link. They watch it play out, take theirs, and text one back. Nothing to sign up for.', list: games.length > 0, main: 'NEW GAME', onMain: () => { auInit(); sfx('blip'); openSetup('text'); } });
@@ -1408,7 +1428,7 @@ function showTextHome() {
 }
 function textEnter(g, m) {
   G.epoch++; TXT.g = g; G.mode = 'text'; G.view = g.me; G.match = null; G.parts = [];
-  hideScreens(); loadMatch(m);
+  hideScreens(); loadMatch(m); liveKick();
 }
 function textResume(g) { textEnter(g, g.match); }
 function beginText() {
@@ -1420,7 +1440,7 @@ function beginText() {
 }
 function textNewMatch(first) {
   const g = TXT.g; if (!g) return;
-  g.mn++; g.shots = []; g.sent = false; g.link = ''; g.taunt = -1;
+  g.mn++; g.shots = []; g.sent = false; g.link = ''; g.taunt = -1; g.lastIn = null; TXT.justShot = true;
   hideScreens(); G.epoch++; G.match = null; loadMatch(newMatch(g.match ? g.match.target : store.target, first));
   sfx('whistle', 1);
 }
@@ -1434,11 +1454,11 @@ function showTextSend() {
     title: g.sent ? 'SENT. WAITING ON ' + opp : 'SEND ' + what,
     body: g.sent ? 'You\'ll get a link back when it\'s your shot. Lost the text? Send it again.' + (MAIL.on ? ' Their move will also pop up here.' : '') : 'Text it to ' + opp + '. They\'ll watch your shot play out, then send theirs back.' + auto,
     link: true, main: g.sent ? 'SEND AGAIN' : 'SEND TO ' + opp, onMain: () => textShare(g, draw),
-    alt: 'MY GAMES', onAlt: () => showTextHome(),
+    alt: LIVE.on ? 'WATCH LIVE' : 'CLOSE', onAlt: () => { hideScreens(); liveKick(); },
+    back: 'MY GAMES', onBack: () => showTextHome(),
   });
   $('txLink').value = g.link || 'Making your link…';
   draw();
-  $('txBack').onclick = () => startDemo();
   textPrepareLink(g).then(url => { if (TXT.g === g) $('txLink').value = url; }).catch(() => toast("COULDN'T MAKE THE LINK."));
 }
 function textShare(g, redraw) {
@@ -1467,17 +1487,17 @@ async function textReceive(code, autoplay) {
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   const me = other(inc.by), local = store.texts && store.texts[inc.gid];
   const localAhead = local && validMatch(local.match) && (local.mn > inc.mn || (local.mn === inc.mn && local.match.seq >= inc.match.seq));
-  if (localAhead) { textResume(local); toast("THAT'S AN OLDER MOVE. HERE'S WHERE YOUR GAME IS."); return; }
+  if (localAhead) { textOpenGame(local); toast("THAT'S AN OLDER MOVE. HERE'S WHERE YOUR GAME IS."); return; }
   const g = { gid: inc.gid, mn: inc.mn, me, names: inc.names, paint: inc.paint, rec: inc.rec, shots: [], sent: false, link: '', taunt: -1, match: inc.match, at: Date.now() };
   textSave(g);                                               // safe even if they close the tab mid-replay
   const sender = cleanName(inc.names[inc.by]) || 'THEY';
   const goals = inc.shots.filter(x => x.goal).length;
-  if (autoplay) { textPlayIncoming(g, inc); return; }
+  if (autoplay) { textPlayIncoming(g, inc, autoplay === 'live' ? 'live' : 'replay'); return; }
   textScreen({
     kind: 'recv',
     title: sender + ' SENT A MOVE',
-    body: inc.shots.length ? (goals ? 'You\'ll want to see this one. Then it\'s your shot.' : 'Watch what they did, then it\'s your shot.') : inc.match.status === 'over' ? 'The match is over. Have a look.' : 'A new match. Your shot.',
-    main: inc.shots.length ? 'WATCH IT' : 'PLAY', onMain: () => { auInit(); sfx('blip'); textPlayIncoming(g, inc); }, noBack: true,
+    body: inc.shots.length ? (goals ? 'You\'ll want to see this one. ' : '') + 'Watch a replay of their shot, then it\'s yours.' : inc.match.status === 'over' ? 'The match is over. Have a look.' : 'A new match. Your shot.',
+    main: inc.shots.length ? 'WATCH THE REPLAY' : 'PLAY', onMain: () => { auInit(); sfx('blip'); textPlayIncoming(g, inc); }, noBack: true,
   });
 }
 /* ---- move mailbox: lets a phone that already has the game notice the other player's move (needs the site's database) ---- */
@@ -1500,7 +1520,7 @@ async function mailPoll() {
   clearTimeout(MAIL.timer); MAIL.timer = 0;
   if (!MAIL.on || document.hidden) return;
   const week = Date.now() - 7 * 864e5;
-  const watch = mailWaitingHere() ? [TXT.g] : textGames().filter(g => (g.match.turn !== g.me || g.match.status === 'over') && g.at > week).slice(0, MAIL.kind === 'blob' ? 6 : 12);
+  const watch = mailWaitingHere() ? (liveActive() ? [] : [TXT.g]) : textGames().filter(g => (g.match.turn !== g.me || g.match.status === 'over') && g.at > week).slice(0, MAIL.kind === 'blob' ? 6 : 12);
   if (watch.length) {
     try {
       const j = await mailCall({ op: 'mail_check', id: watch[0].gid, ids: watch.map(g => g.gid) });
@@ -1509,7 +1529,7 @@ async function mailPoll() {
       if (Object.keys(fresh).length) MAIL.since = Date.now();
       MAIL.fresh = fresh; mailRender();
     } catch (e) {}
-  } else if (Object.keys(MAIL.fresh).length) { MAIL.fresh = {}; mailRender(); }
+  } else if (Object.keys(MAIL.fresh).length && !mailWaitingHere()) { MAIL.fresh = {}; mailRender(); }
   if (MAIL.on) MAIL.timer = setTimeout(mailPoll, mailDelay());
 }
 function mailRender() {
@@ -1530,41 +1550,145 @@ async function mailOpen(gid) {
   try { const j = await mailCall({ op: 'mail_get', id: gid }); delete MAIL.fresh[gid]; mailRender(); textReceive(j.code, true); }
   catch (e) { toast("COULDN'T FETCH THEIR MOVE. ASK THEM TO TEXT IT."); }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && MAIL.on) { MAIL.since = Date.now(); mailPoll(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && MAIL.on) { MAIL.since = Date.now(); mailPoll(); } if (!document.hidden && LIVE.on && G.mode === 'text') liveKick(); });
 
-function textPlayIncoming(g, inc) {
-  // Start from where their first shot began, with the score before their goals, then replay each shot.
-  const start = JSON.parse(JSON.stringify(inc.match));
-  if (inc.shots.length) {
-    start.bodies = inc.shots[0].from; start.turn = inc.by; start.status = 'play'; start.winner = null;
-    start.seq = Math.max(0, inc.match.seq - inc.shots.length);
-    for (const x of inc.shots) if (x.goal) start.score[x.goal] = Math.max(0, start.score[x.goal] - 1);
-  }
+/* ---- video replay of a move, then the game menu ---- */
+const VID = { on: false, skip: null };
+function moveStart(end, by, shots) {          // the board just before a move: where its first shot began, goals taken back
+  const st = JSON.parse(JSON.stringify(end));
+  st.bodies = shots[0].from; st.turn = by; st.status = 'play'; st.winner = null;
+  st.seq = Math.max(0, end.seq - shots.length);
+  for (const x of shots) if (x.goal) st.score[x.goal] = Math.max(0, st.score[x.goal] - 1);
+  return st;
+}
+function playVideo(g, by, shots, end, kind, done) {
+  const start = moveStart(end, by, shots);
   G.epoch++; TXT.g = g; G.mode = 'text'; G.view = g.me; G.parts = []; hideScreens();
-  G.match = start; G.disp = makeSim(start.bodies).b; G.sim = null; clearDecal(); updateHUD();
-  const sender = cleanName(inc.names[inc.by]) || 'THEY';
-  let k = 0;
+  G.match = start; G.disp = makeSim(start.bodies).b; G.sim = null; G.simRunning = false; G.aim = null; G.cpuAim = null; NET.ghost = null; clearDecal(); updateHUD();
+  const who = by === g.me ? 'YOUR MOVE' : (cleanName(g.names[by]) || 'THEIR') + "'S MOVE";
+  const v = $('vhs'); v.classList.toggle('live', kind === 'live'); $('vhsTag').textContent = kind === 'live' ? 'JUST NOW' : 'REPLAY'; $('vhsWho').textContent = who;
+  const info = () => { $('vhsInfo').textContent = shots.length > 1 ? 'SHOT ' + Math.max(1, k) + ' OF ' + shots.length : 'SCORE ' + G.match.score[g.me] + '–' + G.match.score[other(g.me)]; };
+  let k = 0, over = false;
   const finish = () => {
-    loadMatch(inc.match);
-    if (inc.taunt >= 0) later(() => { showBubble(inc.by, EMOTES[inc.taunt]); sfx('honk', inc.by); }, 300);
+    if (over) return; over = true;
+    VID.on = false; VID.skip = null; v.hidden = true; hideFlash();
+    loadMatch(end); liveKick();
+    if (done) done();
   };
+  VID.on = true; v.hidden = false; info();
+  VID.skip = () => { if (over) return; G.epoch++; G.simRunning = false; G.onSimDone = null; G.sim = null; finish(); };
+  setStatus((kind === 'live' ? 'JUST NOW · ' : 'REPLAY · ') + who, 'Tap the pitch to skip.');
   const next = () => {
-    if (k >= inc.shots.length) { finish(); return; }
-    const sh = inc.shots[k++];
+    if (over) return;
+    if (k >= shots.length) { later(finish, 400); return; }
+    const sh = shots[k++]; info();
     G.match.bodies = sh.from; G.disp = makeSim(sh.from).b;
     G.shotCtx = { input: sh.input, from: sh.from, remote: true, human: false, seq: -1 };
     G.phase = 'roll'; G.skid.fill(0); G.flame.fill(0);
-    setStatus(sender + "'S MOVE", inc.shots.length > 1 ? 'Shot ' + k + ' of ' + inc.shots.length + '.' : 'Here\'s what they did.');
     const S = makeSim(sh.from, sh.input); G.sim = S;
     later(() => {
       sfx('rev', Math.hypot(sh.input.vx, sh.input.vy) / TYPES[sh.input.car % 3].vmax, sh.from[sh.input.car][0]);
       runSim(S, 'shot', 1, () => {
-        if (sh.goal) { G.match.score[sh.goal]++; updateHUD(); celebrate(sh.goal, { from: sh.from, input: sh.input }, sh.touch, next); }
-        else later(next, 450);
+        if (!sh.goal) { later(next, 500); return; }
+        G.match.score[sh.goal]++; updateHUD(); info();
+        const own = sh.touch && sh.touch !== sh.goal;
+        showFlash(own ? 'OWN GOAL!' : 'GOAL!', own ? nameOf(sh.touch) + ', NO!' : nameOf(sh.goal) + ' SCORES', paintOf(sh.goal));
+        sfx('goal'); buzz([60, 40, 120]); G.shake += 4;
+        burst(120, sh.goal === 'blue' ? FT - 6 : FB + 6, 100, [paintOf(sh.goal), '#ffffff', '#ffd23a'], 3, 60, 2, 2.2, sh.goal === 'blue' ? Math.PI / 2 : -Math.PI / 2);
+        later(() => { hideFlash(); next(); }, 1900);
       });
-    }, k === 1 ? 500 : 300);
+    }, k === 1 ? 600 : 300);
   };
   next();
+}
+function textPlayIncoming(g, inc, kind) {
+  if (inc.shots.length) { g.lastIn = { by: inc.by, shots: inc.shots }; textSave(g); }
+  const after = () => {
+    if (inc.taunt >= 0) later(() => { showBubble(inc.by, EMOTES[inc.taunt]); sfx('honk', inc.by); }, 300);
+    textMenu(g);
+  };
+  if (!inc.shots.length) { textEnter(g, inc.match); after(); return; }
+  playVideo(g, inc.by, inc.shots, inc.match, kind || 'replay', after);
+}
+function textOpenGame(g) {                   // picking a game: replay the last move, then the menu
+  const prev = g.shots && g.shots.length ? { by: g.me, shots: g.shots } : g.lastIn;
+  if (!prev || !Array.isArray(prev.shots) || !prev.shots.length) { textEnter(g, g.match); textMenu(g); return; }
+  playVideo(g, prev.by, prev.shots, g.match, 'replay', () => textMenu(g));
+}
+function textMenu(g) {
+  if (G.mode !== 'text' || TXT.g !== g) return;
+  const m = g.match; if (m.status === 'over') return;          // the full-time screen takes over
+  const me = g.me, them = other(me), opp = cleanName(g.names[them]) || 'THEM';
+  const sc = m.score[me] + '–' + m.score[them];
+  const where = m.score[me] > m.score[them] ? 'You\'re ahead ' + sc : m.score[me] < m.score[them] ? 'You\'re behind ' + sc : 'Level at ' + sc;
+  if (m.turn === me) {
+    textScreen({ kind: 'menu', title: 'YOUR SHOT', body: where + '. First to ' + m.target + ' wins.', main: 'TAKE YOUR SHOT', onMain: () => { sfx('blip'); hideScreens(); liveKick(); },
+      alt: 'WATCH THE REPLAY AGAIN', onAlt: () => { auInit(); textOpenGame(g); }, back: 'MY GAMES', onBack: () => showTextHome() });
+  } else {
+    textScreen({ kind: 'menu', title: opp + "'S TURN", body: where + '. ' + (LIVE.on ? 'Close this to watch the board. If ' + opp + ' has the game open, you\'ll see them aim live.' : 'Their move shows up here when they make it, or they\'ll text it.'),
+      main: LIVE.on ? 'WATCH LIVE' : 'OK', onMain: () => { sfx('blip'); hideScreens(); liveKick(); },
+      alt: g.sent ? 'SEND THE LINK AGAIN' : 'SEND THE LINK', onAlt: () => showTextSend(), back: 'MY GAMES', onBack: () => showTextHome() });
+  }
+}
+
+/* ---- live view: both pages open on the same text game share a heartbeat and the aim line (needs Redis) ---- */
+const LIVE = { on: false, timer: 0, busy: false, pend: false, start: 0, them: null, aimAt: 0, aimT: 0, got: '' };
+const LIVE_HOURS = 3;
+function liveActive() { return LIVE.on && G.mode === 'text' && !!TXT.g && !document.hidden && Date.now() - LIVE.start < LIVE_HOURS * 3600e3; }
+function liveKick() { LIVE.start = Date.now(); liveTick(); }
+function liveAimNow() { const a = G.aim; return a && a.p > 0 ? [a.car, r3(a.dx), r3(a.dy), r3(a.p)] : null; }
+async function liveTick() {
+  clearTimeout(LIVE.timer); LIVE.timer = 0;
+  if (!liveActive()) { if (LIVE.them) { LIVE.them = null; NET.ghost = null; liveRender(); } return; }
+  if (LIVE.busy) { LIVE.pend = true; return; }
+  LIVE.busy = true;
+  const g = TXT.g;
+  try {
+    const j = await mailCall({ op: 'tx_live', id: g.gid, side: g.me, aim: liveAimNow(), ph: VID.on ? 'replay' : G.phase });
+    if (j && j.live === false) LIVE.on = false;
+    else if (j && TXT.g === g && G.mode === 'text') {
+      const t = j.them && j.now - j.them.at < 25000 ? j.them : null;
+      LIVE.them = t;
+      const a = t && t.aim, them = other(g.me);
+      NET.ghost = Array.isArray(a) && G.phase === 'wait' && Number.isInteger(a[0]) && a[0] >= 0 && a[0] < 6 && sideOf(a[0]) === them && a.every(Number.isFinite)
+        ? (() => { const l = Math.hypot(a[1], a[2]) || 1; return { car: a[0], dx: a[1] / l, dy: a[2] / l, p: clamp(a[3], 0, 1) }; })() : null;
+      liveRender();
+      if (j.mail && mailNewer(j.mail, g)) liveMoveIn(g, j.mail);
+    }
+  } catch (e) {}
+  LIVE.busy = false;
+  if (LIVE.pend) { LIVE.pend = false; liveTick(); return; }
+  if (liveActive()) LIVE.timer = setTimeout(liveTick, LIVE.them && (G.phase === 'wait' || G.aim) ? 2500 : 10000);
+}
+function liveAimChanged() {                  // while aiming, share it about once a second (only if they're watching)
+  if (!LIVE.on || !LIVE.them) return;
+  const now = performance.now();
+  clearTimeout(LIVE.aimT);
+  if (now - LIVE.aimAt > 900) { LIVE.aimAt = now; liveTick(); } else LIVE.aimT = setTimeout(() => { LIVE.aimAt = performance.now(); liveTick(); }, 900);
+}
+function liveRender() {
+  updateHUD();
+  const g = TXT.g, t = LIVE.them;
+  if (G.mode !== 'text' || !g || VID.on) return;
+  const opp = cleanName(g.names[other(g.me)]) || 'THEY';
+  if (G.phase === 'aim' && !G.aim && SCREENS.every(id => $(id).hidden)) {
+    setStatus('YOUR SHOT', t && t.ph === 'wait' ? opp + ' is watching live. Drag back from a car, then let go.' : 'Drag back from one of your cars, then let go.');
+    return;
+  }
+  if (G.phase !== 'wait') return;
+  if (t && t.aim) setStatus(opp + ' IS AIMING…', 'Live. Watch them line it up.', true);
+  else if (t && t.ph === 'aim') setStatus(opp + ' IS THINKING', 'Live. They have the board open.');
+  else if (t) setStatus(opp + ' IS HERE', 'Live. They have the game open.');
+  else setStatus(opp + "'S MOVE", MAIL.on ? 'Their move pops up here when they make it.' : 'Waiting for their link.');
+}
+async function liveMoveIn(g, rem) {
+  const key = g.gid + ':' + rem.mn + ':' + rem.seq;
+  if (LIVE.got === key) return;
+  const open = SCREENS.filter(id => !$(id).hidden);
+  if (open.length || G.phase !== 'wait') { MAIL.fresh[g.gid] = rem; mailRender(); return; }   // busy: use the pop-up
+  LIVE.got = key;
+  try { const j = await mailCall({ op: 'mail_get', id: g.gid }); if (TXT.g === g && G.mode === 'text') { sfx('turn'); textReceive(j.code, 'live'); } }
+  catch (e) { MAIL.fresh[g.gid] = rem; mailRender(); }
 }
 
 /* ================= online (db + room) ================= */
@@ -1905,6 +2029,8 @@ cv.addEventListener('pointerdown', e => {
   auInit();
   if (G.mode === 'demo') return;
   e.preventDefault();
+  if (VID.on && VID.skip) { VID.skip(); return; }
+  if (G.mode === 'text') LIVE.start = Date.now();
   if (G.phase === 'replay') { skipReplay(); return; }
   if (G.phase === 'roll' && G.shotCtx && G.shotCtx.human && !G.shotCtx.remote) { triggerNitro(); return; }
   if (G.phase !== 'aim' || controller(G.match.turn) !== 'human') return;
@@ -1923,10 +2049,12 @@ cv.addEventListener('pointermove', e => {
   a.p = clamp((l - 6) / 56, 0, 1);
   setStatus(a.p < 0.1 ? 'PULL BACK FURTHER' : 'POWER ' + Math.round(a.p * 100) + '%', a.p < 0.1 ? 'Let go here to cancel.' : TYPES[a.car % 3].name + ' · let go to launch', false);
   presenceAim(a);
+  if (G.mode === 'text') liveAimChanged();
 });
 function endAim(e, cancel) {
   const a = G.aim; if (!a || e.pointerId !== a.id) return;
   G.aim = null; presenceAim(null);
+  if (G.mode === 'text' && LIVE.them) { clearTimeout(LIVE.aimT); liveTick(); }
   if (cancel || a.p < 0.1 || G.phase !== 'aim') { onTurnStart(); return; }
   const sp = TYPES[a.car % 3].vmax * a.p;
   startShot({ car: a.car, vx: r3(a.dx * sp), vy: r3(a.dy * sp), nitro: -1 }, { human: true });
@@ -1935,10 +2063,10 @@ cv.addEventListener('pointerup', e => endAim(e, false));
 cv.addEventListener('pointercancel', e => endAim(e, true));
 window.addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
-  if (e.code === 'Space') { e.preventDefault(); if (G.phase === 'replay') skipReplay(); else if (G.phase === 'roll' && G.shotCtx && G.shotCtx.human) triggerNitro(); }
+  if (e.code === 'Space') { e.preventDefault(); if (VID.on && VID.skip) VID.skip(); else if (G.phase === 'replay') skipReplay(); else if (G.phase === 'roll' && G.shotCtx && G.shotCtx.human) triggerNitro(); }
   if (e.code === 'Escape' && G.mode !== 'demo') openMenu();
 });
-$('stage').addEventListener('pointerdown', e => { if (e.target !== cv && G.phase === 'replay') skipReplay(); });
+$('stage').addEventListener('pointerdown', e => { if (e.target !== cv && VID.on && VID.skip) { VID.skip(); return; } if (e.target !== cv && G.phase === 'replay') skipReplay(); });
 
 /* ================= wiring ================= */
 document.querySelectorAll('[data-emo]').forEach(b => b.addEventListener('click', () => {
@@ -2065,7 +2193,7 @@ function boot(data) {
     if (mh) textReceive(mh[1]);
     else if (HOST.gid) { store.lastGame = HOST.gid; save(); showScreen('scrOnline'); netStart(); }
     // live rivalries need a database; hide that mode until the server says it has one
-    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { $('goOnline').hidden = !(j && j.store) && !HOST.gid; if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('goOnline').hidden = !HOST.gid; });
+    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { $('goOnline').hidden = !(j && j.store) && !HOST.gid; LIVE.on = !!(j && j.store); if (LIVE.on && G.mode === 'text') liveKick(); if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('goOnline').hidden = !HOST.gid; });
   }
   const h = data || {};
   if ((h.mode === 'couch' || h.mode === 'cpu') && validMatch(h.match) && h.match.status === 'play') {
