@@ -25,7 +25,7 @@ type Obj = { [k: string]: Json };
 type Store = { kind: "rest"; url: string; token: string } | { kind: "tcp"; url: string };
 type Result = [number, Obj];
 
-const DOC_KEYS = ["v", "seats", "names", "paint", "record", "match", "taunt"];
+const DOC_KEYS = ["v", "seats", "names", "paint", "record", "match", "taunt", "bots"];   // bots: {drv: who runs the computer seats, lvl}
 const TOPICS = ["shot", "nitro", "honk"];
 const TTL = 60 * 24 * 3600;
 const ID_RE = /^[a-z0-9]{6,24}$/;
