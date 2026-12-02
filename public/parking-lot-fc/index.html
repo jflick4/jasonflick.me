@@ -98,6 +98,8 @@ body.quad #hud4{display:grid}
 #stT.hot{color:var(--sodium);animation:blink .5s steps(2) infinite}
 #stS{font-size:12px;color:var(--dim);line-height:1.25}
 .row{display:flex;gap:6px;align-items:stretch}
+.invite{display:block;width:100%;padding:13px 8px;border:0;background:#5fd4ff;color:#06222e;font-family:var(--f-display);font-size:11px;line-height:1.3;box-shadow:0 4px 0 #1f6a85;animation:turboPulse .9s steps(2) infinite}
+.invite:active{transform:translateY(3px);box-shadow:0 1px 0 #1f6a85}
 .turbo{display:block;width:100%;padding:15px 8px 13px;border:0;background:linear-gradient(#ffc24a,#ff7a2a);color:#2a1100;font-family:var(--f-display);font-size:17px;line-height:1.2;letter-spacing:.12em;text-align:center;box-shadow:0 5px 0 #8a3a0a,0 0 20px rgba(255,140,40,.7);animation:turboPulse .55s steps(2) infinite;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .turbo small{display:block;margin-top:6px;font-family:var(--f-display);font-size:7px;letter-spacing:.08em;opacity:.8}
 .turbo:active{transform:translateY(3px);box-shadow:0 2px 0 #8a3a0a}
@@ -228,6 +230,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
   </main>
   <footer id="bar">
     <div id="status"><div id="stT">KICK OFF</div><div id="stS">Pick a mode to start.</div></div>
+    <button class="invite" id="invite" type="button" hidden>SEND YOUR FRIEND THE LINK</button>
     <button class="turbo" id="turbo" type="button" hidden><span>TURBO!</span><small>TAP NOW FOR A SPEED BOOST</small></button>
     <div class="row" id="emotes">
       <button class="chip" data-emo="0" type="button">HONK</button>
@@ -268,7 +271,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="field" id="suOpp"><span class="lab">PLAY AGAINST</span><div class="seg" id="segOpp"><button type="button" data-v="couch">ANOTHER PERSON</button><button type="button" data-v="cpu">THE COMPUTER</button></div></div>
     <button class="btn alt" id="suResume" type="button" hidden>CONTINUE</button>
     <div class="pl" id="suBlue">
-      <div class="field"><label for="nmBlue" id="suBlueLab">PLAYER 1 · BOTTOM GOAL</label><input type="text" id="nmBlue" maxlength="8" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="nmBlue" id="suBlueLab">PLAYER 1 · BOTTOM GOAL</label><input type="text" id="nmBlue" maxlength="8" autocomplete="off" spellcheck="false" placeholder="YOUR NAME"></div>
       <div class="sw" id="swBlue"></div>
     </div>
     <div class="pl" id="suRed">
@@ -296,6 +299,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <p>To play here instead, this page's own address is the rivalry link. Share it from the Share button with your opponent as an <b>Editor</b>.</p>
     </div>
     <div class="btns" id="onNew" hidden><button class="btn" id="onCreate" type="button">START A RIVALRY</button><button class="btn alt" id="onCreate4" type="button">START A 4-PLAYER GAME</button></div>
+    <div class="field" id="onJoin" hidden><label for="onJoinName">YOUR NAME</label><input type="text" id="onJoinName" maxlength="8" autocomplete="off" spellcheck="false" placeholder="NAME"></div>
     <div class="seat" id="seatBlue" style="--c:var(--pb)">
       <div class="top"><span class="sn" id="snBlue">DAD</span><span class="ss" id="ssBlue">OPEN</span></div>
       <button class="btn alt" id="takeBlue" type="button">TAKE THIS SEAT</button>
@@ -337,9 +341,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <p id="onHow">Take a seat, then text this page's link to the other player. Shots save here, so you can each play a move whenever. When you both have it open, it goes live and you'll see each other aim.</p>
     <div class="btns"><button class="btn" id="onPlay" type="button" disabled>PLAY</button><button class="btn alt" id="onWatch" type="button" hidden>WATCH</button><button class="btn alt" id="onBack" type="button">BACK</button></div>
     <div class="other" id="onOther" hidden>
-      <button class="linkbtn" id="onDuelOpen" type="button" hidden>BACK TO MY 2-PLAYER RIVALRY</button>
-      <button class="linkbtn" id="onQOpen" type="button" hidden>OPEN MY 4-PLAYER GAME</button>
-      <button class="linkbtn" id="onQNew" type="button" hidden>START A NEW 4-PLAYER GAME</button>
+      <button class="linkbtn" id="onGames" type="button">MY GAMES</button>
     </div>
   </div>
 </section>
@@ -1608,6 +1610,10 @@ function startShot(input, opt) {
   runSim(S, 'shot', 1, finishShot);
 }
 function turboReady() { const S = G.sim, c = G.shotCtx; return G.phase === 'roll' && !!c && c.human && !c.remote && !!S && !S.nitroUsed && S.nitroTick < 0; }
+function inviteUI() {                           // a two-player game whose other seat is still empty: keep the link one tap away
+  const show = G.mode === 'online' && A_.kind === 'duel' && !!NET.side && !!NET.doc && !!NET.doc.seats && !NET.doc.seats[other(NET.side)] && (G.phase === 'aim' || G.phase === 'wait');
+  if ($('invite').hidden === show) $('invite').hidden = !show;
+}
 function turboUI() { const on = turboReady(); if ($('turbo').hidden === on) { $('turbo').hidden = !on; $('bar').classList.toggle('turboOn', on); } }
 function triggerNitro() {
   const S = G.sim; if (!S || S.nitroUsed || S.nitroTick >= 0) return;
@@ -1631,7 +1637,10 @@ function finishShot() {
     TXT.g.match = JSON.parse(JSON.stringify(next));          // final now: post it at once so the other phone isn't waiting on the send screen
     textPrepareLink(TXT.g).catch(() => {});
   }
-  if (G.mode === 'online') netWriteShot(next);
+  if (G.mode === 'online') {
+    netWriteShot(next);
+    if (A_.kind === 'duel' && NET.side && NET.doc && NET.doc.seats && !NET.doc.seats[other(NET.side)] && !NET.inviteToast) { NET.inviteToast = true; toast('NOW SEND YOUR FRIEND THE LINK. THEY TAP IT AND PLAY.'); }
+  }
   conclude(next, S.goal, c, S.touch);
 }
 function concludeRemote(m, touch) {
@@ -1727,12 +1736,14 @@ function openSetup(kind) {                        // 'local' lets the player pic
 function showSetup() {
   const mode = setupMode;
   $('suOpp').hidden = !setupLocal;
-  $('suTitle').textContent = mode === 'text' ? 'NEW 2-PLAYER GAME' : 'LOCAL PLAY';
-  $('suRed').hidden = mode === 'cpu'; $('suLevel').hidden = mode !== 'cpu';
-  $('suBlueLab').textContent = mode === 'cpu' ? 'YOUR NAME · BOTTOM GOAL' : mode === 'text' ? 'YOUR NAME · YOU SHOOT FIRST' : 'PLAYER 1 · BOTTOM GOAL';
+  const invite = mode === 'invite';
+  $('suTitle').textContent = mode === 'text' || invite ? 'NEW 2-PLAYER GAME' : 'LOCAL PLAY';
+  $('suRed').hidden = mode === 'cpu' || invite; $('suLevel').hidden = mode !== 'cpu';
+  $('suGo').textContent = invite ? 'GET THE LINK' : 'KICK OFF';
+  $('suBlueLab').textContent = mode === 'cpu' ? 'YOUR NAME · BOTTOM GOAL' : mode === 'text' ? 'YOUR NAME · YOU SHOOT FIRST' : invite ? 'YOUR NAME' : 'PLAYER 1 · BOTTOM GOAL';
   $('suRedLab').textContent = mode === 'text' ? 'THEIR NAME' : 'PLAYER 2 · TOP GOAL';
-  $('nmBlue').value = cleanName(store.names.blue); $('nmRed').value = cleanName(store.names.red);
-  const sv = mode === 'text' ? null : store.saves[mode];
+  $('nmBlue').value = invite && !store.nameSet ? '' : cleanName(store.names.blue); $('nmRed').value = cleanName(store.names.red);
+  const sv = mode === 'text' || invite ? null : store.saves[mode];
   const can = validMatch(sv) && sv.status === 'play' && sv.seq > 0;
   $('suResume').hidden = !can;
   if (can) $('suResume').textContent = 'CONTINUE ' + sv.score.blue + ' – ' + sv.score.red;
@@ -1785,7 +1796,7 @@ function renderRules(el, R, onChange, opts = {}) {
 function renderSetupRules() { renderRules($('suRules'), pickRules(store.rules), R => { store.rules = pickRules(R); save(); renderSetupRules(); }); }
 function renderSetup() {
   renderSetupRules();
-  const cpu = setupMode === 'cpu';
+  const cpu = setupMode === 'cpu' || setupMode === 'invite';
   swatches($('swBlue'), 'blue', store.paint.blue, cpu ? -1 : store.paint.red, i => { store.paint.blue = i; save(); renderSetup(); });
   swatches($('swRed'), 'red', store.paint.red, store.paint.blue, i => { store.paint.red = i; save(); renderSetup(); });
   $('suBlue').style.setProperty('--c', PAINTS[store.paint.blue][1]); $('nmBlue').style.setProperty('--c', PAINTS[store.paint.blue][1]);
@@ -1908,25 +1919,84 @@ function textStatusOf(g) {
   if (m.turn === g.me) return { t: 'YOUR SHOT · ' + m.score[g.me] + '–' + m.score[opp], go: true };
   return { t: (g.sent ? 'WAITING' : 'SEND IT') + ' · ' + m.score[g.me] + '–' + m.score[opp], go: !g.sent };
 }
-function showTextHome() {
-  const games = textGames(), list = $('txList'); list.textContent = '';
-  for (const g of games) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'txrow';
-    b.style.setProperty('--c', PAINTS[g.paint[other(g.me)]] ? PAINTS[g.paint[other(g.me)]][1] : '#fff');
-    const who = document.createElement('span'); who.className = 'who'; who.textContent = 'VS ' + (cleanName(g.names[other(g.me)]) || 'RIVAL');
-    const fresh = MAIL.fresh[g.gid], st = textStatusOf(g), sp = document.createElement('span');
-    sp.className = 'st' + (fresh ? ' new' : st.go ? ' go' : ''); sp.textContent = fresh ? '● YOUR MOVE' : st.t;
-    b.append(who, sp); b.addEventListener('click', () => { auInit(); sfx('blip'); if (fresh) mailOpen(g.gid); else textOpenGame(g); });
-    list.appendChild(b);
+/* ================= every game on this phone =================
+   A one-link game is its id: there is no account and no sign-in. This browser keeps a random id of its own (plfc.pid) and the game
+   records which seat that id holds, so coming back later you're simply still you. The list below remembers each game's link id and a
+   one-line status, refreshed from the server when the list opens. */
+const okId = x => typeof x === 'string' && /^[a-z0-9]{6,24}$/.test(x);
+const TEXT_FLAG = /[?&]text=1\b/.test(location.search);              // start the old link-per-move kind of game (a test hook, and what runs if the server has no database)
+let SERVER_STORE = null, gamesQ = false;                              // does the server have its database? (null: not heard yet)
+const makeGid = () => (rid() + rid()).replace(/[^a-z0-9]/g, '').slice(0, 14).padEnd(10, '0');
+function rememberGame(gid, info) {
+  if (!okId(gid)) return;
+  const g = store.games = store.games && typeof store.games === 'object' ? store.games : {};
+  const cur = g[gid] || { q: 0, at: Date.now() };
+  Object.assign(cur, info); if (!info || info.touch !== false) cur.at = Date.now(); delete cur.touch;
+  g[gid] = cur;
+  for (const k of Object.keys(g).sort((x, y) => g[y].at - g[x].at).slice(24)) delete g[k];
+  save();
+}
+function gameInfo(doc, pid) {                                          // a one-line summary of a game, from this person's seat
+  const m = doc && fromWire(doc.match); if (!m) return null;
+  const q = m.k === 4, sides = q ? SIDES4 : SIDES2, seats = doc.seats || {}, names = doc.names || {};
+  const side = sides.find(sd => seats[sd] === pid) || null, taken = sides.filter(sd => seats[sd]).length;
+  const nm = sd => cleanName(names[sd]) || sd.toUpperCase(), info = { q: q ? 1 : 0, side, opp: '', st: '', go: false };
+  if (!q) { const o = side ? other(side) : 'red'; info.opp = seats[o] ? nm(o) : ''; }
+  if (m.status === 'over') info.st = !side ? nm(m.winner) + ' WON' : m.winner === side ? 'YOU WON' : 'YOU LOST';
+  else if (!side) info.st = 'WATCHING';
+  else if (taken < sides.length) info.st = q ? 'WAITING · ' + taken + ' OF 4' : 'INVITE NOT USED YET';
+  else if (m.turn === side) { info.st = 'YOUR MOVE'; info.go = true; }
+  else info.st = nm(m.turn) + "'S MOVE";
+  return info;
+}
+function gameRows(q) {
+  const rows = [], games = store.games || {};
+  for (const [gid, g] of Object.entries(games).filter(([id, x]) => x && !!x.q === !!q && okId(id)).sort((x, y) => y[1].at - x[1].at))
+    rows.push({ who: q ? 'FOUR-PLAYER GAME' : g.opp ? 'VS ' + g.opp : 'WAITING FOR A FRIEND', st: g.st || '', go: !!g.go, color: q ? '#8dff7a' : '#5fd4ff', open: () => openGame(gid, q) });
+  if (!q) for (const g of textGames()) {                               // games started the old way (a link per move) keep working
+    const fresh = MAIL.fresh[g.gid], st = textStatusOf(g);
+    rows.push({ who: 'VS ' + (cleanName(g.names[other(g.me)]) || 'RIVAL'), st: fresh ? '● YOUR MOVE' : st.t, go: !!fresh || !!st.go, fresh: !!fresh, color: PAINTS[g.paint[other(g.me)]] ? PAINTS[g.paint[other(g.me)]][1] : '#fff', open: () => { if (fresh) mailOpen(g.gid); else textOpenGame(g); } });
   }
-  const rv = okId(store.lastGame) ? store.lastGame : null;
-  if (rv) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'txrow'; b.style.setProperty('--c', '#8dff7a');
-    const who = document.createElement('span'); who.className = 'who'; who.textContent = 'YOUR RIVALRY'; const sp = document.createElement('span'); sp.className = 'st'; sp.textContent = 'ONE LINK';
-    b.append(who, sp); b.addEventListener('click', () => { auInit(); sfx('blip'); openRivalry(); }); list.appendChild(b);
+  return rows;
+}
+function showGames(q, noRefresh) {
+  gamesQ = !!q;
+  const rows = gameRows(q);
+  if (!rows.length && !TEXT_FLAG) { newGameFlow(q); return; }          // nothing to list: just start one
+  const list = $('txList'); list.textContent = '';
+  for (const r of rows) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'txrow'; b.style.setProperty('--c', r.color);
+    const who = document.createElement('span'); who.className = 'who'; who.textContent = r.who;
+    const sp = document.createElement('span'); sp.className = 'st' + (r.fresh ? ' new' : r.go ? ' go' : ''); sp.textContent = r.st;
+    b.append(who, sp); b.addEventListener('click', () => { auInit(); sfx('blip'); r.open(); }); list.appendChild(b);
   }
-  textScreen({ kind: 'home', title: '2 PLAYERS', body: games.length || rv ? 'Your games. Tap one to pick it back up.' : 'Take your shot, then send them the link. They watch it play out, take theirs, and send one back. Nothing to sign up for.', list: games.length > 0 || !!rv, main: 'NEW GAME', onMain: () => { auInit(); sfx('blip'); openSetup('text'); } });
+  textScreen({ kind: 'home', title: q ? '4 PLAYERS' : '2 PLAYERS', body: rows.length ? 'Your games. Tap one to pick it back up.' : 'Start a game, then send your friend the link. They tap it and play. No account, no sign-in.', list: rows.length > 0, main: q ? 'NEW 4-PLAYER GAME' : 'NEW GAME', onMain: () => { auInit(); sfx('blip'); newGameFlow(q); } });
   $('txBack').onclick = () => startDemo();
+  if (!noRefresh) refreshGames(q);
+}
+function showTextHome() { showGames(false); }
+async function refreshGames(q) {                                       // ask the server how each game stands now
+  if (!HOSTED || SERVER_STORE === false) return;
+  const g = store.games || {}, pid = hostedPid(), ids = Object.keys(g).filter(id => !!g[id].q === !!q).sort((x, y) => g[y].at - g[x].at).slice(0, 8);
+  let changed = false;
+  await Promise.all(ids.map(async gid => {
+    try {
+      const r = await fetch(window.PLFC_API || '/api/game', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', body: JSON.stringify({ id: gid, pid, op: 'get' }) });
+      if (!r.ok) return;
+      const j = await r.json(), gi = j && j.doc && gameInfo(j.doc, pid);
+      if (gi && (gi.st !== g[gid].st || gi.opp !== g[gid].opp || !!gi.go !== !!g[gid].go)) { Object.assign(g[gid], gi); changed = true; }
+    } catch (e) {}
+  }));
+  if (changed) { save(); if (!$('scrText').hidden && TXT.screen === 'home' && gamesQ === !!q) showGames(q, true); }
+}
+function newGameFlow(q) {
+  if (q) { newQuadGame(); return; }
+  if (TEXT_FLAG || SERVER_STORE === false) openSetup('text'); else openSetup('invite');
+}
+function newDuelGame() {                                               // a new one-link game: you're Blue, then you send the link
+  const typed = cleanName($('nmBlue').value); if (typed) { store.names.blue = typed; store.nameSet = true; } save();     // only a name somebody actually typed is theirs
+  const gid = makeGid(); store.autoClaim = gid; store.lastGame = gid;
+  rememberGame(gid, { q: 0, st: 'INVITE NOT USED YET', go: false }); openGame(gid, false);
 }
 function textEnter(g, m) {
   useMatch(m);
@@ -2383,6 +2453,7 @@ function onNetDoc(snap) {
   const d = NET.doc, seats = (d && d.seats) || {};
   const prevSide = NET.side;
   NET.side = netSides().find(sd => seats[sd] === NET.me) || null;
+  if (HOSTED && HOST.gid && d) { const gi = gameInfo(d, NET.me); if (gi) rememberGame(HOST.gid, gi); }
   if (G.mode !== 'online') {
     if (store.autoClaim && store.autoClaim === HOST.gid && !NET.side && !seats.blue) { store.autoClaim = ''; save(); claimSeat('blue'); }   // you started it: you're Blue
     else if (store.autoClaim && store.autoClaim === HOST.gid && (NET.side || seats.blue)) { store.autoClaim = ''; save(); }
@@ -2579,12 +2650,16 @@ async function claimSeat(side, force) {
     NET.autoEnter = true;
     if (!snap.exists) {
       const each = f => Object.fromEntries(sides.map(sd => [sd, f(sd)]));
-      await NET.ref.set({ v: 1, seats: each(sd => (sd === side ? NET.me : null)), names: quad ? each(sd => sd.toUpperCase()) : { blue: 'DAD', red: 'SON' }, paint: quad ? each(sd => PAINT_DFLT[sd]) : { blue: 0, red: 1 }, record: each(() => 0), match: toWire(newMatchFor(quad, 'blue')), taunt: null });
+      const mine = cleanName(side === 'blue' ? (store.nameSet ? store.names.blue : '') : (store.joinName || '')) || side.toUpperCase();
+      await NET.ref.set({ v: 1, seats: each(sd => (sd === side ? NET.me : null)), names: quad ? each(sd => (sd === side ? mine : sd.toUpperCase())) : { blue: side === 'blue' ? mine : 'FRIEND', red: side === 'red' ? mine : 'FRIEND' }, paint: quad ? each(sd => PAINT_DFLT[sd]) : { blue: store.paint.blue, red: PAINT_DFLT.red }, record: each(() => 0), match: toWire(newMatchFor(quad, 'blue')), taunt: null });
     } else {
       const d = snap.data() || {}, s = d.seats || {};
       if (s[side] && s[side] !== NET.me && s[side] !== 'cpu' && !force) { NET.autoEnter = false; toast('THAT SEAT IS TAKEN.'); return; }
       const seats = { [side]: NET.me }; for (const sd of sides) if (sd !== side && s[sd] === NET.me) seats[sd] = null;
-      const patch = { seats }; if (s[side] === 'cpu') patch.names = { [side]: side.toUpperCase() };           // a person takes over from a computer if (!fromWire(d.match)) patch.match = toWire(newMatchFor(quad, 'blue'));
+      const patch = { seats }, jn = cleanName($('onJoinName').value || store.joinName);
+      if (jn) { store.joinName = jn; save(); }
+      if (jn && !s[side] || s[side] === 'cpu') patch.names = { [side]: jn || side.toUpperCase() };                  // a person takes an open seat, or a computer's: their name goes on it
+      if (!fromWire(d.match)) patch.match = toWire(newMatchFor(quad, 'blue')); if (!fromWire(d.match)) patch.match = toWire(newMatchFor(quad, 'blue'));
       await NET.ref.update(patch);
     }
   } catch (e) { NET.autoEnter = false; toast("COULDN'T TAKE THE SEAT. ONLINE NEEDS EDITOR ACCESS TO THIS PAGE."); }
@@ -2609,8 +2684,8 @@ function renderOnline() {
     : NET.side ? (full ? 'ALL FOUR SEATS ARE FILLED.' : 'YOU\'RE ' + NET.side.toUpperCase() + '. WAITING FOR ' + open + ' MORE PLAYER' + (open === 1 ? '' : 'S') + '…' + (NET.looking ? ' ' + NET.looking + (NET.looking === 1 ? ' PERSON HAS THE LINK OPEN BUT HASN\'T' : ' PEOPLE HAVE THE LINK OPEN BUT HAVEN\'T') + ' TAKEN A SEAT YET.' : ''))
     : full ? 'THIS GAME IS FULL.' : 'PICK AN OPEN SEAT. ' + taken + ' OF 4 TAKEN.';
   const msg = { off: '', nogame: 'NO RIVALRY ON THIS PHONE YET.', connecting: 'CONNECTING…', slow: 'STILL CONNECTING. CHECK YOUR SIGNAL.', none: 'ONLINE ISN\'T AVAILABLE IN THIS VIEW.', noid: 'SIGN IN TO CLAUDE TO PLAY ONLINE.', nostore: 'ONLINE PLAY ISN\'T SWITCHED ON FOR THIS SITE YET.', error: 'COULDN\'T REACH THE GAME. TRY AGAIN IN A MOMENT.',
-    ready: quad ? lobby : !d ? 'CONNECTED. TAKE A SEAT TO START THE RIVALRY.' : NET.side ? 'YOU\'RE ' + NET.side.toUpperCase() + '. TAP PLAY.' : (seats.blue && seats.red) ? 'BOTH SEATS ARE TAKEN.' : 'PICK YOUR SEAT.' };
-  $('onTitle').textContent = quad ? '4-PLAYER GAME' : 'ONLINE RIVALRY';
+    ready: quad ? lobby : !d ? 'CONNECTED. TAKE A SEAT TO START THE RIVALRY.' : NET.side ? 'YOU\'RE ' + NET.side.toUpperCase() + '. TAP PLAY.' : (seats.blue && seats.red) ? 'BOTH SEATS ARE TAKEN.' : 'YOU\'RE INVITED! ADD YOUR NAME, THEN TAP TAKE THIS SEAT.' };
+  $('onTitle').textContent = quad ? '4-PLAYER GAME' : '2-PLAYER GAME';
   $('onStatus').textContent = msg[st] || '';
   $('onNeed').hidden = !['none', 'noid', 'error', 'nostore'].includes(st);
   $('onNew').hidden = st !== 'nogame';
@@ -2620,13 +2695,15 @@ function renderOnline() {
   for (const sd of SIDES4) $('seat' + CAP[sd]).hidden = !seatUI || !sides.includes(sd);
   $('onShare').hidden = !(HOSTED && HOST.gid && seatUI && (NET.side || quad));    // a four-player game has a link from the moment it exists
   $('onCard').classList.toggle('lobby4', quad && !full);
-  $('onShareLab').textContent = quad ? 'SEND THIS LINK TO THE OTHER THREE' : 'YOUR RIVALRY LINK';
+  $('onShareLab').textContent = quad ? 'SEND THIS LINK TO THE OTHER THREE' : 'SEND THIS LINK TO YOUR FRIEND';
+  $('onJoin').hidden = !(HOSTED && st === 'ready' && !NET.side && open > 0 && !(quad && !d));
+  if (!$('onJoin').hidden && document.activeElement !== $('onJoinName')) $('onJoinName').value = $('onJoinName').value || cleanName(store.joinName);
   const dm0 = d && fromWire(d.match), canEdit = !dm0 ? st === 'ready' : !!NET.side && dm0.seq === 0 && dm0.status === 'play';
   $('onRules').hidden = !(HOSTED && seatUI && (dm0 || st === 'ready'));
   if (!$('onRules').hidden) renderRules($('onRules'), dm0 ? rulesOfMatch(dm0) : pickRules(store.rules), R => { if (dm0) netSetRules(R); else { store.rules = pickRules(R); save(); renderOnline(); } }, { locked: !canEdit });
   $('onHow').textContent = quad
     ? 'Everyone takes a seat from the same link, or you can fill any empty seat with a computer; the game starts the moment all four are filled. You shoot in turn. Knock the ball into anyone else\'s goal and, if your car touched it last, you score. Put it in your own and you lose a point. First to 3.'
-    : 'Take a seat, then text this page\'s link to the other player. Shots save here, so you can each play a move whenever. When you both have it open, it goes live and you\'ll see each other aim.';
+    : 'Send your friend the link. They tap it and take the open seat: no account, no sign-in, this phone just remembers it\'s you. Shots save here, so you can each play a move whenever. When you\'re both on, you see each other aim.';
   if (HOSTED && HOST.gid) $('onLink').value = rivalryLink();
   const dflt = sd => quad ? sd.toUpperCase() : DEFAULT_NAME[sd];
   const pOf = sd => d && d.paint && Number.isInteger(d.paint[sd]) ? d.paint[sd] : PAINT_DFLT[sd];
@@ -2658,21 +2735,15 @@ function renderOnline() {
   $('onPlay').textContent = quad && NET.side && !full ? 'WAITING…' : 'PLAY';
   $('onPlay').hidden = !seatUI;
   $('onWatch').hidden = !(st === 'ready' && !NET.side && full);
-  // switching between your two-player rivalry and a four-player game (a reload: each is its own link)
-  const q = store.lastGameQ, duel = store.lastGame, ok = x => typeof x === 'string' && /^[a-z0-9]{6,24}$/.test(x);
-  $('onOther').hidden = !HOSTED;
-  $('onDuelOpen').hidden = !(HOSTED && quad && ok(duel));
-  $('onQOpen').hidden = !(HOSTED && ok(q) && !(quad && HOST.gid === q));
-  $('onQNew').hidden = !(HOSTED && seatUI);
-  if ($('onQNew').hidden || $('onQNew').dataset.arm !== '1') $('onQNew').textContent = 'START A NEW 4-PLAYER GAME';
+  $('onOther').hidden = !(HOSTED && seatUI);
 }
-function openGame(gid, q4) { location.href = location.pathname + '?g=' + gid + (q4 ? '&p=4' : ''); }
+function openGame(gid, q4) { location.href = location.pathname + '?g=' + gid + (q4 ? '&p=4' : '') + (/[?&]debug\b/.test(location.search) ? '&debug' : ''); }     // (a test-only flag rides along)
 function newQuadGame() {
-  const gid = (rid() + rid()).replace(/[^a-z0-9]/g, '').slice(0, 14).padEnd(10, '0');
-  store.lastGameQ = gid; store.autoClaim = gid; save(); openGame(gid, true);
+  const gid = makeGid();
+  store.lastGameQ = gid; store.autoClaim = gid; rememberGame(gid, { q: 1, st: 'WAITING · 1 OF 4', go: false }); openGame(gid, true);
 }
 async function shareLink(btn) {
-  const url = rivalryLink(), text = netQuad() ? 'Join my 4-player Parking Lot FC game. Tap a seat to get in:' : 'Your move. Parking Lot FC:';
+  const url = rivalryLink(), text = netQuad() ? 'Join my 4-player Parking Lot FC game. Tap a seat to get in:' : 'Play me at Parking Lot FC. Tap the link to join:';
   try { if (navigator.share) { await navigator.share({ title: 'Parking Lot FC', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); toast('LINK COPIED. PASTE IT IN A TEXT.'); }
   catch (e) { const i = $('onLink'); i.focus(); i.select(); toast('COPY THE LINK ABOVE AND TEXT IT.'); }
@@ -2834,6 +2905,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); if (VID.on && VID.skip) VID.skip(); else if (G.phase === 'replay') skipReplay(); else if (G.phase === 'roll' && G.shotCtx && G.shotCtx.human) triggerNitro(); }
   if (e.code === 'Escape' && G.mode !== 'demo') openMenu();
 });
+$('invite').addEventListener('click', () => { auInit(); sfx('blip'); shareLink(); });
 $('turbo').addEventListener('pointerdown', e => { e.preventDefault(); auInit(); if (turboReady()) triggerNitro(); turboUI(); });
 $('stage').addEventListener('pointerdown', e => { if (e.target !== cv && turboReady()) { triggerNitro(); return; } if (e.target !== cv && VID.on && VID.skip) { VID.skip(); return; } if (e.target !== cv && G.phase === 'replay') skipReplay(); });
 
@@ -2874,19 +2946,8 @@ $('mSound').addEventListener('click', () => { setSound(!store.sound); $('mSound'
 $('mQuit').addEventListener('click', () => { startDemo(); });
 $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnline'); });
 $('goLocal').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('local'); });
-const okId = x => typeof x === 'string' && /^[a-z0-9]{6,24}$/.test(x);
-function openRivalry() {                        // a one-link two-player game that already exists on this phone
-  if (HOST.gid && HOST.gid !== store.lastGame) { openGame(store.lastGame, false); return; }
-  HOST.gid = store.lastGame; HOST.q4 = false; try { history.replaceState(null, '', '?g=' + HOST.gid); } catch (e) {}
-  showScreen('scrOnline'); netStart();
-}
-function goFour() {                             // four players: your game if you have one, otherwise a new one
-  if (HOST.gid && HOST.q4) { showScreen('scrOnline'); netStart(); return; }
-  if (okId(store.lastGameQ)) { openGame(store.lastGameQ, true); return; }
-  newQuadGame();
-}
-$('go2').addEventListener('click', () => { auInit(); sfx('blip'); if (HOSTED) showTextHome(); else { showScreen('scrOnline'); netStart(); } });
-$('go4').addEventListener('click', () => { auInit(); sfx('blip'); goFour(); });
+$('go2').addEventListener('click', () => { auInit(); sfx('blip'); if (HOSTED) showGames(false); else { showScreen('scrOnline'); netStart(); } });
+$('go4').addEventListener('click', () => { auInit(); sfx('blip'); showGames(true); });
 $('txBack').onclick = () => startDemo();
 $('txCopy').addEventListener('click', () => {
   const g = TXT.g, url = g && g.link, b = $('txCopy');
@@ -2897,13 +2958,13 @@ $('txCopy').addEventListener('click', () => {
 });
 window.addEventListener('hashchange', () => { const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash); if (HOSTED && mh) textReceive(mh[1]); });
 $('ovSend').addEventListener('click', () => { auInit(); showTextSend(); });
-$('suBack').addEventListener('click', () => { if (setupMode === 'text') showTextHome(); else showScreen('scrTitle'); });
-$('suGo').addEventListener('click', () => { auInit(); if (setupMode === 'text') beginText(); else beginLocal(setupMode, false); });
+$('suBack').addEventListener('click', () => { if ((setupMode === 'text' || setupMode === 'invite') && (TEXT_FLAG || gameRows(false).length)) showGames(false, true); else showScreen('scrTitle'); });
+$('suGo').addEventListener('click', () => { auInit(); if (setupMode === 'invite') newDuelGame(); else if (setupMode === 'text') beginText(); else beginLocal(setupMode, false); });
 $('suResume').addEventListener('click', () => { auInit(); beginLocal(setupMode, true); });
 $('segTarget').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; store.target = Number(b.dataset.v); save(); renderSetup(); });
 $('segOpp').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !setupLocal) return; sfx('blip'); store.opp = b.dataset.v === 'cpu' ? 'cpu' : 'couch'; setupMode = store.opp; save(); showSetup(); });
 $('segLevel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; store.level = b.dataset.v; save(); renderSetup(); });
-$('nmBlue').addEventListener('input', () => { store.names.blue = cleanName($('nmBlue').value); save(); });
+$('nmBlue').addEventListener('input', () => { store.names.blue = cleanName($('nmBlue').value); if (store.names.blue) store.nameSet = true; save(); });
 $('nmRed').addEventListener('input', () => { store.names.red = cleanName($('nmRed').value); save(); });
 for (const sd of SIDES4) $('take' + CAP[sd]).addEventListener('click', () => { auInit(); claimSeat(sd); });
 for (const sd of SIDES4) $('bot' + CAP[sd]).addEventListener('click', () => { auInit(); sfx('blip'); netSetBots({ [sd]: !isBot(sd) }); });
@@ -2912,13 +2973,7 @@ $('segBotLvl').addEventListener('click', e => { const b = e.target.closest('butt
 $('mDrive').addEventListener('click', () => { hideScreens(); netRunBots(); });
 $('mSkip').addEventListener('click', () => { hideScreens(); netSkipTurn(); });
 $('onCreate4').addEventListener('click', () => { auInit(); sfx('blip'); newQuadGame(); });
-$('onQOpen').addEventListener('click', () => { sfx('blip'); openGame(store.lastGameQ, true); });
-$('onDuelOpen').addEventListener('click', () => { sfx('blip'); openGame(store.lastGame, false); });
-$('onQNew').addEventListener('click', () => {
-  const b = $('onQNew');
-  if (NET.side && netQuad() && b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'TAP AGAIN: THIS LEAVES YOUR CURRENT GAME'; return; }
-  b.dataset.arm = ''; sfx('blip'); newQuadGame();
-});
+$('onGames').addEventListener('click', () => { sfx('blip'); showGames(netQuad()); });
 for (const S of ['Blue', 'Red', 'Green', 'Gold']) $('mine' + S).addEventListener('click', () => {
   const b = $('mine' + S);
   if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'TAP AGAIN TO TAKE OVER THIS SEAT'; return; }
@@ -2966,7 +3021,7 @@ function frame(now) {
     for (let i = lo; i < lo + 3; i++) { const o = G.disp[i]; o.h += 0.13; skidAt(o); if (G.frame % 6 === i) G.parts.push({ x: o.x, y: o.y, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, life: 26, max: 26, c: 'rgba(170,160,200,0.45)', s: 2, drag: 0.95 }); }
   }
   emitSmoke();
-  turboUI();
+  turboUI(); inviteUI();
   updateFx(dt);
   audioFrame();
   render();
@@ -2985,9 +3040,10 @@ function boot(data) {
     $('onNeed2').textContent = 'Local play works fine in the meantime.';
     const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash);
     if (mh) textReceive(mh[1]);
-    else if (HOST.gid) { if (HOST.q4) store.lastGameQ = HOST.gid; else store.lastGame = HOST.gid; save(); showScreen('scrOnline'); netStart(); }
+    else if (HOST.gid) { if (HOST.q4) store.lastGameQ = HOST.gid; else store.lastGame = HOST.gid; rememberGame(HOST.gid, { q: HOST.q4 ? 1 : 0, touch: false }); showScreen('scrOnline'); netStart(); }
+    for (const [id, q] of [[store.lastGame, 0], [store.lastGameQ, 1]]) if (okId(id) && !(store.games && store.games[id])) rememberGame(id, { q, at: 1, touch: false });     // older single pointers join the list
     // live rivalries need a database; hide that mode until the server says it has one
-    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { $('go4').hidden = !(j && j.store) && !HOST.gid; LIVE.on = !!(j && j.store); if (LIVE.on && G.mode === 'text') liveKick(); if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('go4').hidden = !HOST.gid; });
+    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { SERVER_STORE = !!(j && j.store); $('go4').hidden = !(j && j.store) && !HOST.gid; LIVE.on = !!(j && j.store); if (LIVE.on && G.mode === 'text') liveKick(); if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('go4').hidden = !HOST.gid; });
   }
   const h = data || {};
   if ((h.mode === 'couch' || h.mode === 'cpu') && validMatch(h.match) && h.match.status === 'play') {
