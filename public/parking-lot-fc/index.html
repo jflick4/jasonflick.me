@@ -359,6 +359,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="btn alt" id="mShare" type="button" hidden>SEND THE LINK</button>
       <button class="btn alt" id="mNew" type="button">RESTART MATCH</button>
       <div class="confirm" id="mConfirm" hidden><button class="btn" id="mYes" type="button">YES, RESTART</button><button class="btn alt" id="mNo" type="button">KEEP PLAYING</button></div>
+      <button class="btn alt" id="mCam" type="button" hidden>CAMERA: ON</button>
       <button class="btn alt" id="mSound" type="button">SOUND: ON</button>
       <button class="btn alt" id="mQuit" type="button">MAIN MENU</button>
     </div>
@@ -400,7 +401,8 @@ const $ = id => document.getElementById(id);
 /* The pitch is data. `duel` is the 2-player portrait pitch; `quad` is a square pitch with a small goal on each of
    its four sides. useArena() points the physics, drawing and input at one of them. */
 let W, H, FL, FR, FT, FB, GL, GR, GD, GT, GB;     // active pitch: size, interior, goal mouth [GL,GR] and depth, back of the nets
-let SIDES, NC, BI, SEGS;                          // active sides, number of cars, index of the ball, wall segments
+let SIDES, NC, BI, SEGS;
+let RS = 1;                                       // canvas pixels per pitch pixel (the four-player pitch is drawn at 2x so a zoomed camera stays sharp)                          // active sides, number of cars, index of the ball, wall segments
 const SUB = 4;
 const TYPES = [
   { key: 'suv',   name: 'BRICK',  r: 8.5, m: 4.0, vmax: 5.6 },
@@ -994,8 +996,10 @@ const BGS = {};
 const bgFor = kind => BGS[kind] || (BGS[kind] = kind === 'quad' ? makeBackgroundQuad() : makeBackground());
 function arenaChanged(a) {                       // called by useArena() once the canvas exists
   if (!arenaReady) return;
-  cv.width = W; cv.height = H; ctx.imageSmoothingEnabled = false;
+  RS = a.kind === 'quad' ? 2 : 1;
+  cv.width = W * RS; cv.height = H * RS; ctx.imageSmoothingEnabled = false;
   DEC.width = W; DEC.height = H;
+  camReset();
   BG = bgFor(a.kind);
   document.body.classList.toggle('quad', a.kind === 'quad');
   fit();
@@ -1172,13 +1176,52 @@ function viewMatrix() {
   const [a, b, c, d] = VIEWM[viewQuarter()], cx = W / 2, cy = H / 2;
   return [a, b, c, d, cx - a * cx - c * cy, cy - b * cx - d * cy];
 }
+/* Camera (four-player only). You aim with the whole pitch in view. While a shot rolls, on a goal, and in the replay, the camera eases toward the
+   action and zooms in a little, then eases back out for the next turn. It works in the rotated frame (what you actually see); aiming maps the
+   pointer back through the very same matrix, so it stays exact at any zoom. */
+const CAM = { fx: 160, fy: 160, z: 1, view: '' };
+const camOn = () => A_.kind === 'quad' && store.cam !== false && !REDUCED;
+function camReset() { CAM.fx = W / 2; CAM.fy = H / 2; CAM.z = 1; CAM.view = G.view; }
+function camTarget() {                           // where the camera wants to be: {fx, fy, z} in the rotated frame, and how fast to get there
+  const rest = { fx: W / 2, fy: H / 2, z: 1, k: 4 };
+  if (!camOn() || !G.match) return rest;
+  const ph = G.phase, B = bodiesNow(); if (!B) return rest;
+  const vm = viewMatrix(), toV = (x, y) => [vm[0] * x + vm[2] * y + vm[4], vm[1] * x + vm[3] * y + vm[5]];
+  if (ph === 'goal') { const p = toV(B[BI].x, B[BI].y); return { fx: p[0], fy: p[1], z: 1.75, k: 5 }; }          // push in on the net
+  if (ph !== 'roll' && ph !== 'replay') return { ...rest, k: ph === 'aim' ? 9 : 4 };                           // aiming: whole pitch, quickly
+  const sp = o => Math.hypot(o.vx || 0, o.vy || 0), S = G.sim, ball = B[BI], pts = [[ball.x, ball.y, sp(ball) > 0.4 ? 2 : 1]];
+  if (S && S.shot >= 0) pts.push([B[S.shot].x, B[S.shot].y, 1.5]);                                              // the car that took the shot
+  for (let i = 0; i < BI; i++) if (!(S && i === S.shot) && sp(B[i]) > 1.0) pts.push([B[i].x, B[i].y, 1]);      // anything else that is really moving
+  let w = 0, mx = 0, my = 0; for (const [x, y, k] of pts) { w += k; mx += x * k; my += y * k; } mx /= w; my /= w;
+  let spread = 0; for (const [x, y] of pts) spread = Math.max(spread, Math.hypot(x - mx, y - my));
+  const p = toV(mx, my);
+  return { fx: p[0], fy: p[1], z: clamp(W * 0.5 / (spread + 70), 1, 1.6), k: 4 };                               // close together: zoom in. Far apart: stay wide
+}
+function updateCam(dt) {
+  if (!arenaReady || window.__CAMFREEZE) return;
+  if (CAM.view !== G.view) camReset();
+  const t = camTarget(), k = 1 - Math.exp(-dt * t.k);
+  CAM.z += (t.z - CAM.z) * k; CAM.fx += (t.fx - CAM.fx) * k; CAM.fy += (t.fy - CAM.fy) * k;
+  if (Math.abs(CAM.z - 1) < 0.003) CAM.z = 1;
+  const hw = W / (2 * CAM.z), hh = H / (2 * CAM.z);                                                              // never look past the edge of the pitch
+  CAM.fx = clamp(CAM.fx, hw, W - hw); CAM.fy = clamp(CAM.fy, hh, H - hh);
+}
+function screenMatrix() {                        // pitch -> canvas (before the render scale): the turn for this player, then the camera
+  const vm = viewMatrix(); if (!camOn() || CAM.z === 1) return vm;
+  const z = CAM.z;
+  return [vm[0] * z, vm[1] * z, vm[2] * z, vm[3] * z, W / 2 + z * (vm[4] - CAM.fx), H / 2 + z * (vm[5] - CAM.fy)];
+}
+function screenToLogical(X, Y) {
+  const [a, b, c, d, e, f] = screenMatrix(), det = a * d - b * c;
+  return { x: (d * (X - e) - c * (Y - f)) / det, y: (-b * (X - e) + a * (Y - f)) / det };
+}
 function render() {
   const B = bodiesNow(); if (!B || !BG) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#0d0a1c'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#0d0a1c'; ctx.fillRect(0, 0, cv.width, cv.height);
   let sx = 0, sy = 0;
   if (G.shake > 0.25 && !REDUCED) { sx = Math.round((Math.random() * 2 - 1) * G.shake); sy = Math.round((Math.random() * 2 - 1) * G.shake); }
-  const vm = viewMatrix(); ctx.setTransform(vm[0], vm[1], vm[2], vm[3], vm[4] + sx, vm[5] + sy);
+  const vm = screenMatrix(); ctx.setTransform(vm[0] * RS, vm[1] * RS, vm[2] * RS, vm[3] * RS, (vm[4] + sx) * RS, (vm[5] + sy) * RS);
   ctx.drawImage(BG, 0, 0); ctx.drawImage(DEC, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < NC; i++) drawHeadlights(B[i]);
@@ -2409,7 +2452,7 @@ const NET = {
   oppHere: false, here: {}, looking: 0, peersKnown: false, ghost: null, autoEnter: false, pendingNitro: {}, lastPres: 0, unsaved: null,
   leaveGame() { if (this.room) this.room.presence({ side: null, aim: null }).catch(() => {}); },
 };
-if (/[?&]debug\b/.test(location.search)) { window.__LIVE = LIVE; window.__NET = NET; window.__VID = VID; }
+if (/[?&]debug\b/.test(location.search)) { window.__LIVE = LIVE; window.__NET = NET; window.__VID = VID; window.__CAM = CAM; window.__camApi = { screenMatrix, screenToLogical }; }
 NET.drvGoneAt = 0;
 const netQuad = () => !!(NET.doc && NET.doc.match ? NET.doc.match.k === 4 : HOST.q4);   // the stored game decides; the link's ?p=4 covers the moment before it exists
 const netSides = () => netQuad() ? SIDES4 : SIDES2;
@@ -2853,9 +2896,7 @@ function saveOnlineName(side) {
 /* ================= input ================= */
 function toLogical(e) {
   const r = cv.getBoundingClientRect();
-  const X = (e.clientX - r.left) * W / r.width, Y = (e.clientY - r.top) * H / r.height;
-  const [a, b, c, d] = VIEWM[viewQuarter()], dx = X - W / 2, dy = Y - H / 2;    // rotations are orthogonal: the inverse is the transpose
-  return { x: a * dx + b * dy + W / 2, y: c * dx + d * dy + H / 2 };
+  return screenToLogical((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
 }
 function pickCar(p) {
   const lo = teamLo(G.match.turn), B = bodiesNow();
@@ -2935,6 +2976,7 @@ function openMenu() {
   const ds = driverSide(); $('mDrive').hidden = !(quadOn && botsOn() && !iDrive() && (!ds || (NET.peersKnown && !NET.here[ds])));
   $('mShare').hidden = !(HOSTED && (G.mode === 'online' || G.mode === 'text'));
   $('mSound').textContent = 'SOUND: ' + (store.sound ? 'ON' : 'OFF');
+  $('mCam').hidden = !(A_.kind === 'quad' && !REDUCED); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON');
   showScreen('scrMenu');
 }
 $('menuBtn').addEventListener('click', () => { auInit(); sfx('blip'); if (G.mode === 'demo') return; openMenu(); });
@@ -2943,6 +2985,7 @@ $('mNew').addEventListener('click', () => { $('mNew').hidden = true; $('mConfirm
 $('mNo').addEventListener('click', () => { $('mNew').hidden = false; $('mConfirm').hidden = true; });
 $('mYes').addEventListener('click', () => { hideScreens(); restartMatch(); });
 $('mSound').addEventListener('click', () => { setSound(!store.sound); $('mSound').textContent = 'SOUND: ' + (store.sound ? 'ON' : 'OFF'); $('soundLine').textContent = store.sound ? 'SOUND ON · TAP ANYWHERE TO SKIP REPLAYS' : 'SOUND OFF'; });
+$('mCam').addEventListener('click', () => { store.cam = store.cam === false; save(); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON'); camReset(); });
 $('mQuit').addEventListener('click', () => { startDemo(); });
 $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnline'); });
 $('goLocal').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('local'); });
@@ -3022,6 +3065,7 @@ function frame(now) {
   }
   emitSmoke();
   turboUI(); inviteUI();
+  updateCam(dt);
   updateFx(dt);
   audioFrame();
   render();
