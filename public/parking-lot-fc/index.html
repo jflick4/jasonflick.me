@@ -98,6 +98,11 @@ body.quad #hud4{display:grid}
 #stT.hot{color:var(--sodium);animation:blink .5s steps(2) infinite}
 #stS{font-size:12px;color:var(--dim);line-height:1.25}
 .row{display:flex;gap:6px;align-items:stretch}
+.turbo{display:block;width:100%;padding:15px 8px 13px;border:0;background:linear-gradient(#ffc24a,#ff7a2a);color:#2a1100;font-family:var(--f-display);font-size:17px;line-height:1.2;letter-spacing:.12em;text-align:center;box-shadow:0 5px 0 #8a3a0a,0 0 20px rgba(255,140,40,.7);animation:turboPulse .55s steps(2) infinite;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.turbo small{display:block;margin-top:6px;font-family:var(--f-display);font-size:7px;letter-spacing:.08em;opacity:.8}
+.turbo:active{transform:translateY(3px);box-shadow:0 2px 0 #8a3a0a}
+@keyframes turboPulse{50%{filter:brightness(1.3);box-shadow:0 5px 0 #8a3a0a,0 0 34px rgba(255,180,70,1)}}
+#bar.turboOn #emotes{display:none}
 .chip{flex:1;min-width:0;padding:10px 2px;background:var(--panel);border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;font-family:var(--f-display);font-size:7px;line-height:1.3;white-space:nowrap}
 .chip:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
 #menuBtn{flex:0 0 auto;padding:10px 12px;color:var(--sodium)}
@@ -152,6 +157,18 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 .ovtable .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 10px;border-left:4px solid var(--c);background:rgba(255,255,255,.04)}
 .ovtable .r b{font-family:var(--f-display);font-size:10px;color:var(--c);font-weight:400}
 .ovtable .r i{font-family:var(--f-display);font-size:16px;font-style:normal;color:var(--c);text-shadow:2px 2px 0 #000}
+.logo .v2{font-size:9px;margin-left:8px;color:var(--sodium);vertical-align:middle;text-shadow:none}
+.rules{display:flex;flex-direction:column;gap:8px}
+.rules .rh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rules .rl{font-family:var(--f-display);font-size:8px;color:var(--dim);letter-spacing:.05em;line-height:1.4}
+.rules .rs{font-size:12px;color:var(--ink);line-height:1.35;margin-top:3px}
+.rules .rc{flex:none;padding:8px 10px;background:#261d45;color:var(--ink);border:0;box-shadow:0 3px 0 #06040d;font-family:var(--f-display);font-size:8px}
+.rules .rt{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:10px;background:#110c22;border:2px solid var(--edge);color:var(--ink)}
+.rules .rt b{display:block;font-family:var(--f-display);font-size:9px;font-weight:400;line-height:1.4}
+.rules .rt span{display:block;margin-top:4px;font-size:11px;line-height:1.3;color:var(--dim)}
+.rules .rt i{flex:none;margin-left:auto;font-style:normal;font-family:var(--f-display);font-size:8px;padding:4px 6px;border:2px solid var(--edge);color:var(--dim)}
+.rules .rt[aria-pressed=true]{border-color:var(--sodium)}
+.rules .rt[aria-pressed=true] i{background:var(--sodium);color:#1d1300;border-color:var(--sodium)}
 .big-score{font-family:var(--f-display);font-size:30px;text-align:center;letter-spacing:.08em;text-shadow:3px 3px 0 #000}
 .rec{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 16px;font-family:var(--f-display);font-size:9px;color:var(--dim)}
 .rec>span:first-child{flex-basis:100%;text-align:center;white-space:nowrap}
@@ -173,7 +190,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 #txLink,#onLink{text-transform:none;font-family:"Courier New",monospace;font-size:13px;color:var(--ink)}
 #onLink{text-transform:none;font-family:var(--f-body);font-size:13px;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){
-  .logo .l1,#stT.hot,#rtag i{animation:none}
+  .logo .l1,#stT.hot,#rtag i,.turbo{animation:none}
   #flash .big,.bub{animation:none}
 }
 </style>
@@ -207,6 +224,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
   </main>
   <footer id="bar">
     <div id="status"><div id="stT">KICK OFF</div><div id="stS">Pick a mode to start.</div></div>
+    <button class="turbo" id="turbo" type="button" hidden><span>TURBO!</span><small>TAP NOW FOR A SPEED BOOST</small></button>
     <div class="row" id="emotes">
       <button class="chip" data-emo="0" type="button">HONK</button>
       <button class="chip" data-emo="1" type="button">NICE</button>
@@ -222,7 +240,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
   <div class="card">
     <div class="logo">
       <div class="l1">PARKING LOT</div>
-      <div class="l2">F.C.</div>
+      <div class="l2">F.C.<span class="v2">V2</span></div>
       <p>Street soccer after dark. Your car is the boot.</p>
     </div>
     <div class="modes">
@@ -232,7 +250,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     </div>
     <ol class="how">
       <li><b>Drag back</b> from one of your cars, aim, let go.</li>
-      <li><b>Tap once</b> while it's rolling for <b>nitro</b>.</li>
+      <li><b>Tap TURBO</b> once while it's rolling for a speed boost.</li>
       <li>First to <b>3</b> wins. Own goals count.</li>
     </ol>
     <p class="tiny" id="soundLine">SOUND ON · TAP ANYWHERE TO SKIP REPLAYS</p>
@@ -254,6 +272,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <div class="sw" id="swRed"></div>
     </div>
     <div class="field" id="suLevel"><span class="lab">COMPUTER LEVEL</span><div class="seg" id="segLevel"><button type="button" data-v="rookie">ROOKIE</button><button type="button" data-v="pro">PRO</button></div></div>
+    <div class="rules" id="suRules"></div>
     <div class="field"><span class="lab">MATCH LENGTH</span><div class="seg" id="segTarget"><button type="button" data-v="3">FIRST TO 3</button><button type="button" data-v="5">FIRST TO 5</button></div></div>
     <div class="btns"><button class="btn" id="suGo" type="button">KICK OFF</button><button class="btn alt" id="suBack" type="button">BACK</button></div>
   </div>
@@ -302,6 +321,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <input type="text" id="onLink" readonly>
       <button class="btn alt" id="onShareBtn" type="button">SEND THE LINK</button>
     </div>
+    <div class="rules" id="onRules"></div>
     <p id="onHow">Take a seat, then text this page's link to the other player. Shots save here, so you can each play a move whenever. When you both have it open, it goes live and you'll see each other aim.</p>
     <div class="btns"><button class="btn" id="onPlay" type="button" disabled>PLAY</button><button class="btn alt" id="onWatch" type="button" hidden>WATCH</button><button class="btn alt" id="onBack" type="button">BACK</button></div>
     <div class="other" id="onOther" hidden>
@@ -316,6 +336,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 <section class="screen" id="scrMenu" hidden>
   <div class="card">
     <h2>PAUSED</h2>
+    <p class="tiny" id="mRules"></p>
     <div class="btns">
       <button class="btn" id="mResume" type="button">RESUME</button>
       <button class="btn alt" id="mSeats" type="button" hidden>SEATS &amp; NAMES</button>
@@ -373,6 +394,38 @@ const TYPES = [
 ];
 const BALL = { r: 4.5, m: 1 };
 const NITRO = 3.2, VCAP = 14;
+/* Rulesets. A match with no `v` is a version-1 game and plays with exactly the numbers the game launched with, so old links,
+   saved games and rivalries replay the same. `v: 2` is the current game: the sealed opening layout plus per-game options.
+   o is a bitmask over RULE_OPTS (never reorder or reuse a bit: it travels in links and saved matches). */
+const RULE_OPTS = [
+  { key: 'small',  name: 'SMALL CARS',   d: 'Tighter hit circles. Less bumping, more finesse.' },
+  { key: 'dmg',    name: 'DAMAGE',       d: 'Smash into a car and it loses power. Everyone is repaired after a goal.' },
+  { key: 'ice',    name: 'ICE',          d: 'A frozen lot. Everything slides.' },
+  { key: 'bounce', name: 'BOUNCY WALLS', d: 'Pinball. The walls fire everything back.' },
+  { key: 'beach',  name: 'BEACH BALL',   d: 'A big, light ball that floats everywhere.' },
+];
+const RULE_ALL = (1 << RULE_OPTS.length) - 1, RULES_NEW = { v: 2, o: 1 };       // new games: version 2 with SMALL CARS on
+const DMG_HIT = 3.2, DMG_BIG = 6.5, DMG_MAX = 3, DMG_CAP = [1, 0.8, 0.6, 0.4];   // approach speed that dents / crushes a car; levels; power left at each level
+const RU_CACHE = {};
+function makeRU(v, o) {
+  v = v === 2 ? 2 : 1; o = v === 2 ? ((o | 0) & RULE_ALL) : 0;
+  const key = v * 100 + o; if (RU_CACHE[key]) return RU_CACHE[key];
+  const on = k => ((o >> RULE_OPTS.findIndex(x => x.key === k)) & 1) === 1;
+  return (RU_CACHE[key] = {
+    v, o, wall: v === 2,                                              // v2 opening: all three cars across the goal mouth
+    carR: on('small') ? [7, 6.5, 6] : [8.5, 8, 7.5],                  // hit circles (the sprites don't change)
+    ballR: on('beach') ? 8.5 : 4.5, ballM: on('beach') ? 0.55 : 1, beach: on('beach'),
+    fc: on('ice') ? [0.978, 0.011] : [0.972, 0.014], fb: on('ice') ? [0.986, 0.005] : [0.981, 0.006],   // speed * k - c every tick
+    wb: on('bounce') ? 0.96 : 0.78, wc: on('bounce') ? 0.85 : 0.5,    // wall bounce: ball, cars
+    dmg: on('dmg'),
+  });
+}
+let RU = makeRU(1, 0);
+const rulesOf = m => makeRU(m && m.v, m && m.o);
+const pickRules = r => ({ v: r && r.v === 1 ? 1 : 2, o: r && r.v === 1 ? 0 : (((r && r.o) | 0) & RULE_ALL) });
+const rulesOfMatch = m => (m && m.v === 2 ? { v: 2, o: (m.o | 0) & RULE_ALL } : { v: 1, o: 0 });
+function useRules(m) { RU = rulesOf(m); }
+const capOf = (dm, i) => (RU.dmg && dm && dm[i] > 0 ? DMG_CAP[Math.min(DMG_MAX, dm[i])] : 1);   // fraction of full power a car has left
 const PAINTS = [
   ['NEON BLUE', '#36a9ff'], ['RACING RED', '#ff4054'], ['TOXIC LIME', '#8fe33a'], ['SUNSET', '#ff8a2a'],
   ['GRAPE', '#a46bff'], ['GOLD', '#ffd23a'], ['TEAL', '#1fd6b4'], ['HOT PINK', '#ff5fc8'],
@@ -414,7 +467,7 @@ const ARENAS = {
     },
     post: (cx, cy) => (cx === GL || cx === GR) && (cy === FT || cy === FB),
     net(ball) { return ball.y < FT - ball.r ? 'blue' : ball.y > FB + ball.r ? 'red' : null; },   // duel: names the side that SCORED
-    kick: () => KICK.map((p, i) => [p[0], p[1], i < 3 ? r3(-Math.PI / 2) : i < 6 ? r3(Math.PI / 2) : 0]),
+    kick: ru => duelKick(ru),
   },
   quad: {
     kind: 'quad', W: 320, H: 320, FL: 34, FR: 286, FT: 34, FB: 286, GL: 138, GR: 182, GD: 16, sides: SIDES4, nc: 12,
@@ -448,9 +501,13 @@ const ARENAS = {
     },
     // Each side: two heavy keepers flush in front of the goal mouth (they seal it), and a light striker out front.
     // (u across the goal, v out from the goal line) -> world, per side.
-    kick() {                             // uses this pitch's own numbers: a lobby builds the first match while the duel pitch is still active
-      const { FL, FR, FT, FB } = ARENAS.quad, c = 160, out = [];
-      const L = [[-12, 10, 0], [12, 10, 0], [0, 66, 0]];
+    kick(ru) {                           // uses this pitch's own numbers: a lobby builds the first match while the duel pitch is still active
+      const { FL, FR, FT, FB, GL, GR } = ARENAS.quad, c = 160, out = [];
+      let L = [[-12, 10, 0], [12, 10, 0], [0, 66, 0]];
+      if (ru && ru.wall) {                 // v2: the two keepers seal the goal mouth whatever size the cars are
+        const [r0, r1] = ru.carR, g = ((GR - GL) - 2 * (r0 + r1)) / 3;
+        L = [[r3(-(GR - GL) / 2 + g + r0), r0 + 1.5, 0], [r3((GR - GL) / 2 - g - r1), r1 + 1.5, 0], [0, 66, 0]];
+      }
       const at = (p, u, v) => p === 0 ? [c + u, FB - v] : p === 1 ? [FL + v, c + u] : p === 2 ? [c - u, FT + v] : [FR - v, c - u];
       const face = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
       for (let p = 0; p < 4; p++) for (const [u, v] of L) { const q = at(p, u, v); out.push([q[0], q[1], r3(face[p])]); }
@@ -472,13 +529,22 @@ let A_ = null;
 useArena('duel');
 
 /* ================= physics (deterministic: + - * / sqrt only) ================= */
-function kickoffBodies() { return A_.kick(); }
+function duelKick(ru) {
+  if (!ru || !ru.wall) return KICK.map((p, i) => [p[0], p[1], i < 3 ? r3(-Math.PI / 2) : i < 6 ? r3(Math.PI / 2) : 0]);     // version 1
+  // version 2: all three cars sit across the goal mouth with gaps smaller than the ball, so no first shot can get past
+  const { GL, GR, FB } = ARENAS.duel, [r0, r1, r2] = ru.carR, g = ((GR - GL) - 2 * (r0 + r1 + r2)) / 4;
+  const x2 = GL + g + r2, x0 = x2 + r2 + g + r0, x1 = x0 + r0 + g + r1;              // left to right: wedge, SUV, coupe
+  const blue = [[x0, FB - r0 - 1.5], [x1, FB - r1 - 1.5], [x2, FB - r2 - 1.5]].map(q => [r3(q[0]), r3(q[1]), r3(-Math.PI / 2)]);
+  return [...blue, ...blue.map(q => [r3(240 - q[0]), r3(360 - q[1]), r3(Math.PI / 2)]), [120, 180, 0]];
+}
+function kickoffBodies(ru) { return A_.kick(ru || RU); }
+function useMatch(m) { useArena(m.k === 4 ? 'quad' : 'duel'); useRules(m); }
 function makeSim(bodies, input) {
   const b = bodies.map((p, i) => {
-    const t = i < BI ? TYPES[i % 3] : BALL;
-    return { x: p[0], y: p[1], h: p[2] || 0, vx: 0, vy: 0, r: t.r, m: t.m, spin: 0 };
+    const car = i < BI;
+    return { x: p[0], y: p[1], h: p[2] || 0, vx: 0, vy: 0, r: car ? RU.carR[i % 3] : RU.ballR, m: car ? TYPES[i % 3].m : RU.ballM, spin: 0 };
   });
-  const S = { b, tick: 0, shot: -1, nitroTick: -1, nitroUsed: false, done: false, goal: null, touch: null, ev: [], quiet: false };
+  const S = { b, ru: RU, tick: 0, shot: -1, nitroTick: -1, nitroUsed: false, done: false, goal: null, touch: null, ev: [], quiet: false, dmg: RU.dmg ? new Array(BI).fill(0) : null };
   if (input) {
     S.shot = input.car;
     b[input.car].vx = input.vx; b[input.car].vy = input.vy;
@@ -501,6 +567,11 @@ function pair(S, i, j) {
   const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
   if (rv >= 0) return;
   const isBall = j === BI;
+  if (S.dmg && !isBall) {                 // car into car: each one is dented by how fast the OTHER was coming at it (measured before the bump)
+    const ta = a.vx * nx + a.vy * ny, tc = -(c.vx * nx + c.vy * ny);
+    if (tc >= DMG_HIT) { S.dmg[i] += tc >= DMG_BIG ? 2 : 1; if (!S.quiet) S.ev.push({ k: 'dent', i, x: a.x, y: a.y, p: tc }); }
+    if (ta >= DMG_HIT) { S.dmg[j] += ta >= DMG_BIG ? 2 : 1; if (!S.quiet) S.ev.push({ k: 'dent', i: j, x: c.x, y: c.y, p: ta }); }
+  }
   const e = isBall ? 0.92 : 0.55;
   const jj = -(1 + e) * rv / it;
   a.vx -= jj * ia * nx; a.vy -= jj * ia * ny;
@@ -518,7 +589,7 @@ function wall(S, o, g, i) {
   o.x = cx + nx * o.r; o.y = cy + ny * o.r;
   const vn = o.vx * nx + o.vy * ny;
   if (vn >= 0) return;
-  const e = i === BI ? 0.78 : 0.5;
+  const e = i === BI ? S.ru.wb : S.ru.wc;
   o.vx -= (1 + e) * vn * nx; o.vy -= (1 + e) * vn * ny;
   if (i !== BI) { const tx = -ny, ty = nx, vt = o.vx * tx + o.vy * ty; o.vx -= vt * 0.15 * tx; o.vy -= vt * 0.15 * ty; }
   if (!S.quiet && -vn > 0.5) S.ev.push({ k: 'wall', x: cx, y: cy, p: -vn, i, post: i === BI && (t === 0 || t === 1) && A_.post(cx, cy) });
@@ -544,7 +615,7 @@ function step(S) {
     for (let i = 0; i < n; i++) {
       const o = B[i], sp = Math.sqrt(o.vx * o.vx + o.vy * o.vy);
       if (sp < 1e-9) { o.vx = 0; o.vy = 0; continue; }
-      const ns = i === BI ? sp * 0.981 - 0.006 : sp * 0.972 - 0.014;
+      const F = i === BI ? S.ru.fb : S.ru.fc, ns = sp * F[0] - F[1];
       if (ns <= 0.03) { o.vx = 0; o.vy = 0; } else { const k = ns / sp; o.vx *= k; o.vy *= k; moving = true; }
     }
     if (!moving || S.tick > 1500) { S.done = true; for (const o of B) { o.vx = 0; o.vy = 0; } }
@@ -565,20 +636,27 @@ function step(S) {
 }
 
 /* ================= match rules ================= */
-function newMatch(target, first) {
-  return { id: rid(), target: target === 5 ? 5 : 3, score: { blue: 0, red: 0 }, turn: first || 'blue', seq: 0, bodies: ARENAS.duel.kick(), status: 'play', winner: null, last: null };
+const zeros = n => new Array(n).fill(0);
+function withRules(m, ru, nc) { if (ru.v === 2) { m.v = 2; m.o = ru.o; m.dm = zeros(nc); } return m; }     // version 1 matches carry nothing extra
+function newMatch(target, first, rules) {
+  const R = pickRules(rules === undefined ? store.rules : rules), ru = makeRU(R.v, R.o);
+  return withRules({ id: rid(), target: target === 5 ? 5 : 3, score: { blue: 0, red: 0 }, turn: first || 'blue', seq: 0, bodies: ARENAS.duel.kick(ru), status: 'play', winner: null, last: null }, ru, 6);
 }
-function newMatchQ(target, first) {            // 4-player: k = 4
-  return { id: rid(), k: 4, target: target === 5 ? 5 : 3, score: { blue: 0, red: 0, green: 0, gold: 0 }, turn: first || 'blue', seq: 0, bodies: ARENAS.quad.kick(), status: 'play', winner: null, last: null };
+function newMatchQ(target, first, rules) {            // 4-player: k = 4
+  const R = pickRules(rules === undefined ? store.rules : rules), ru = makeRU(R.v, R.o);
+  return withRules({ id: rid(), k: 4, target: target === 5 ? 5 : 3, score: { blue: 0, red: 0, green: 0, gold: 0 }, turn: first || 'blue', seq: 0, bodies: ARENAS.quad.kick(ru), status: 'play', winner: null, last: null }, ru, 12);
 }
+/* damage after a shot: whatever the sim recorded is added (a goal repairs everyone); the levels before the shot ride along in `last` so a replay can start from them */
+function dmgNext(m, S, goal) { return goal ? zeros(m.dm.length) : m.dm.map((x, i) => Math.min(DMG_MAX, x + ((S.dmg && S.dmg[i]) || 0))); }
 function resolveShot(m, S, input) {
   if (m.k === 4) return resolveShotQ(m, S, input);
   const n = JSON.parse(JSON.stringify(m));
   n.seq = m.seq + 1;
   n.last = { seq: n.seq, side: m.turn, car: input.car, vx: input.vx, vy: input.vy, nitro: input.nitro == null ? -1 : input.nitro, from: m.bodies, goal: S.goal || null, touch: S.touch || null };
+  if (m.dm) { n.last.dm = m.dm.slice(); n.dm = dmgNext(m, S, S.goal); }
   if (S.goal) {
     n.score[S.goal]++;
-    n.bodies = kickoffBodies();
+    n.bodies = kickoffBodies(rulesOf(m));
     n.turn = other(S.goal);
     if (n.score[S.goal] >= n.target) { n.status = 'over'; n.winner = S.goal; }
   } else {
@@ -594,10 +672,11 @@ function resolveShotQ(m, S, input) {
   const n = JSON.parse(JSON.stringify(m)), d = [0, 0, 0, 0], ix = sd => SIDES4.indexOf(sd);   // d: score change per seat (an array: the server deep-merges objects)
   n.seq = m.seq + 1;
   n.last = { seq: n.seq, side: m.turn, car: input.car, vx: input.vx, vy: input.vy, nitro: input.nitro == null ? -1 : input.nitro, from: m.bodies, goal: S.goal || null, touch: S.touch || null, d };
+  if (m.dm) { n.last.dm = m.dm.slice(); n.dm = dmgNext(m, S, S.goal); }
   if (S.goal) {
     const net = S.goal, t = S.touch;
     if (t && t !== net) { n.score[t] += 1; d[ix(t)] = 1; } else { n.score[net] -= 1; d[ix(net)] = -1; }
-    n.bodies = kickoffBodies(); n.turn = net;
+    n.bodies = kickoffBodies(rulesOf(m)); n.turn = net;
     for (const sd of SIDES4) if (d[ix(sd)] > 0 && n.score[sd] >= n.target) { n.status = 'over'; n.winner = sd; }
   } else {
     n.bodies = S.b.map(o => [r3(o.x), r3(o.y), r3(wrapA(o.h))]);
@@ -609,7 +688,9 @@ function validMatch(m) {
   const q = !!m && m.k === 4, sides = q ? SIDES4 : SIDES2, nb = q ? 13 : 7;
   return !!m && typeof m === 'object' && typeof m.id === 'string' && Array.isArray(m.bodies) && m.bodies.length === nb &&
     m.bodies.every(p => Array.isArray(p) && p.length >= 2 && p.every(Number.isFinite)) &&
-    !!m.score && sides.every(sd => Number.isFinite(m.score[sd])) && sides.includes(m.turn) && Number.isFinite(m.seq);
+    !!m.score && sides.every(sd => Number.isFinite(m.score[sd])) && sides.includes(m.turn) && Number.isFinite(m.seq) &&
+    (m.v == null || (m.v === 2 && Number.isInteger(m.o) && m.o >= 0 && m.o <= RULE_ALL)) &&
+    (m.dm == null || (Array.isArray(m.dm) && m.dm.length === nb - 1 && m.dm.every(x => Number.isInteger(x) && x >= 0 && x <= DMG_MAX)));
 }
 // shared-store wire format: flat number arrays (no arrays inside arrays)
 const flat = a => a.reduce((o, p) => (o.push(p[0], p[1], p[2] || 0), o), []);
@@ -653,7 +734,7 @@ function aiScore(S, side) {
   for (const i of mine) { const o = S.b[i]; if (Math.abs(o.y - ownY) < Math.abs(b.y - ownY) && Math.abs(o.x - 120) < 40) { sc += 45; break; } }
   return sc;
 }
-function aiChoose(bodies, side, cfg) {
+function aiChoose(bodies, side, cfg, dm) {
   return new Promise(resolve => {
     const mine = side === 'blue' ? [0, 1, 2] : [3, 4, 5];
     const bx = bodies[6][0], by = bodies[6][1];
@@ -668,11 +749,11 @@ function aiChoose(bodies, side, cfg) {
       for (let k = 0; k < cfg.A; k++) { const a = (k / cfg.A) * Math.PI * 2 + 0.13; dirs.push([Math.cos(a), Math.sin(a)]); }
       for (const gx of [120, GL + 9, GR - 9]) {
         let dx = gx - bx, dy = atkY - by; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-        const px = bx - dx * (t.r + BALL.r - 1.5), py = by - dy * (t.r + BALL.r - 1.5);
+        const px = bx - dx * (RU.carR[i % 3] + RU.ballR - 1.5), py = by - dy * (RU.carR[i % 3] + RU.ballR - 1.5);
         const ax = px - cx, ay = py - cy, l = Math.hypot(ax, ay) || 1; dirs.push([ax / l, ay / l]);
       }
       { const ax = bx - cx, ay = by - cy, l = Math.hypot(ax, ay) || 1; dirs.push([ax / l, ay / l]); }
-      for (const d of dirs) for (const p of cfg.P) { const sp = t.vmax * p; res.push(run({ car: i, vx: r3(d[0] * sp), vy: r3(d[1] * sp), nitro: -1 })); }
+      for (const d of dirs) for (const p of cfg.P) { const sp = t.vmax * p * capOf(dm, i); res.push(run({ car: i, vx: r3(d[0] * sp), vy: r3(d[1] * sp), nitro: -1 })); }
       setTimeout(nextCar, 0);
     };
     const finish = () => {
@@ -696,8 +777,9 @@ function aiChoose(bodies, side, cfg) {
 
 /* ================= local store ================= */
 const STORE_KEY = 'plfc.v1';
-let store = { names: { blue: 'DAD', red: 'SON' }, paint: { blue: 0, red: 1 }, target: 3, level: 'pro', sound: true, rec: { couch: { blue: 0, red: 0 }, cpu: { blue: 0, red: 0 } }, saves: {}, seen: '', tauntSeen: '' };
+let store = { names: { blue: 'DAD', red: 'SON' }, paint: { blue: 0, red: 1 }, rules: { v: 2, o: 1 }, target: 3, level: 'pro', sound: true, rec: { couch: { blue: 0, red: 0 }, cpu: { blue: 0, red: 0 } }, saves: {}, seen: '', tauntSeen: '' };
 try { const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (s && typeof s === 'object') store = Object.assign(store, s); } catch (e) {}
+store.rules = pickRules(store.rules);
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }
 const cleanName = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9 !?.'\-]/g, '').trim().slice(0, 8);
 
@@ -709,7 +791,7 @@ const G = {
   skid: new Array(12).fill(0), flame: new Array(12).fill(0), shake: 0, parts: [], frame: 0, over: null,
 };
 if (/[?&]debug\b/.test(location.search)) window.__G = G;
-if (/[?&]debug\b/.test(location.search)) window.__SIM = { makeSim, step, useArena, kickoffBodies, TYPES, SIDES4: SIDES4 };
+if (/[?&]debug\b/.test(location.search)) window.__SIM = { makeSim, step, useArena, useRules, makeRU, kickoffBodies, newMatch, newMatchQ, resolveShot, rulesOfMatch, validMatch, getRU: () => RU, TYPES, SIDES4: SIDES4, RULE_OPTS };
 function later(fn, ms) { const ep = G.epoch; return setTimeout(() => { if (ep === G.epoch) fn(); }, ms); }
 
 function nameOf(side) {
@@ -998,19 +1080,19 @@ function skidAt(o) {
 }
 const BALLMAP = ['...KKK...', '.KKWWWKK.', '.KWWWWWK.', 'KWWWWWWWK', 'KWWWWWWWK', 'KWWWWWWWK', '.KWWWWWK.', '.KKWWWKK.', '...KKK...'];
 function drawBall(o) {
-  const bx = Math.round(o.x) - 4, by = Math.round(o.y) - 4;
+  const z = RU.beach ? 2 : 1, bx = Math.round(o.x) - 4 * z, by = Math.round(o.y) - 4 * z;      // the beach ball is the same sprite drawn twice as big
   ctx.fillStyle = 'rgba(4,2,12,0.55)';
-  ctx.fillRect(bx + 2, by + 3, 7, 7);
-  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const ch = BALLMAP[y][x]; if (ch === '.') continue; ctx.fillStyle = ch === 'K' ? '#14111f' : '#f4f2fb'; ctx.fillRect(bx + x, by + y, 1, 1); }
+  ctx.fillRect(bx + 2 * z, by + 3 * z, 7 * z, 7 * z);
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const ch = BALLMAP[y][x]; if (ch === '.') continue; ctx.fillStyle = ch === 'K' ? '#14111f' : (RU.beach && (x + y) % 5 === 0 ? '#ff5fc8' : '#f4f2fb'); ctx.fillRect(bx + x * z, by + y * z, z, z); }
   const c = Math.cos(o.h), s = Math.sin(o.h);
   ctx.fillStyle = '#2b2740';
   for (let k = 0; k < 3; k++) {
-    const along = ((o.spin + k * 2.4) % 7.2) - 3.6, lat = (k - 1) * 2.2;
-    if (along * along + lat * lat > 9) continue;
+    const along = (((o.spin + k * 2.4) % 7.2) - 3.6) * z, lat = (k - 1) * 2.2 * z;
+    if (along * along + lat * lat > 9 * z * z) continue;
     const px = Math.round(o.x + c * along - s * lat), py = Math.round(o.y + s * along + c * lat);
-    ctx.fillRect(px - 1, py - 1, 2, 2);
+    ctx.fillRect(px - z, py - z, 2 * z, 2 * z);
   }
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(bx + 3, by + 2, 2, 1);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(bx + 3 * z, by + 2 * z, 2 * z, z);
 }
 function drawCar(i, o) {
   const sp = sprite(i);
@@ -1034,7 +1116,7 @@ function ring(x, y, r, col, phase, dashed) {
 }
 function powerCol(p) { return p < 0.4 ? '#7dff6a' : p < 0.75 ? '#ffd23f' : '#ff4a3d'; }
 function drawAim(i, dx, dy, p, col, alpha, fx, fy) {
-  const o = bodiesNow()[i], r = TYPES[i % 3].r, len = 12 + p * 64;
+  const o = bodiesNow()[i], r = RU.carR[i % 3], len = 12 + p * 64;
   ctx.globalAlpha = alpha;
   if (fx != null) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; const bl = Math.hypot(fx - o.x, fy - o.y); for (let s = r + 2; s < bl; s += 3) ctx.fillRect(Math.round(o.x - dx * s), Math.round(o.y - dy * s), 1, 1); }
   ctx.fillStyle = col;
@@ -1072,6 +1154,11 @@ function render() {
     for (let i = lo; i < lo + 3; i++) if (!G.aim || G.aim.car !== i) ring(B[i].x, B[i].y, 12, col, f >> 2, true);
   }
   for (let i = 0; i < NC; i++) drawCar(i, B[i]);
+  if (RU.dmg) for (let i = 0; i < BI; i++) {                                    // one pip per level of damage
+    const lv = damageOf(i); if (!lv) continue;
+    for (let k = 0; k < lv; k++) { ctx.fillStyle = '#10080a'; ctx.fillRect(Math.round(B[i].x) - 5 + k * 4, Math.round(B[i].y) - RU.carR[i % 3] - 6, 4, 4); ctx.fillStyle = lv === 3 ? '#ff4a2a' : '#ff9a3a'; ctx.fillRect(Math.round(B[i].x) - 4 + k * 4, Math.round(B[i].y) - RU.carR[i % 3] - 5, 2, 2); }
+  }
+  if (turboReady()) { const o = B[G.shotCtx.input.car]; ring(o.x, o.y, 13 + ((G.frame >> 2) & 1) * 2, '#ffb340', G.frame >> 1, false); }     // boost ready
   if (G.aim && G.aim.p > 0) { ring(B[G.aim.car].x, B[G.aim.car].y, 12, '#ffffff', 0, false); drawAim(G.aim.car, G.aim.dx, G.aim.dy, G.aim.p, powerCol(G.aim.p), 1, G.aim.fx, G.aim.fy); }
   else if (G.aim) ring(B[G.aim.car].x, B[G.aim.car].y, 12, '#ffffff', 0, false);
   if (G.cpuAim) drawAim(G.cpuAim.car, G.cpuAim.dx, G.cpuAim.dy, G.cpuAim.p, paintOf(sideOf(G.cpuAim.car)), 0.9);
@@ -1090,6 +1177,20 @@ function burst(x, y, n, cols, speed, life, size = 1, spread = Math.PI * 2, dir =
   }
   if (G.parts.length > 500) G.parts.splice(0, G.parts.length - 500);
 }
+function damageOf(i) {                          // levels now: what the match says, plus what this shot has done so far
+  const dm = G.match && G.match.dm; if (!RU.dmg || !dm) return 0;
+  return Math.min(DMG_MAX, (dm[i] || 0) + (G.sim && G.sim.dmg ? G.sim.dmg[i] || 0 : 0));
+}
+function emitSmoke() {
+  if (!RU.dmg || REDUCED) return;
+  const B = bodiesNow(); if (!B) return;
+  for (let i = 0; i < BI; i++) {
+    const lv = damageOf(i); if (!lv || (G.frame + i * 3) % (lv === 1 ? 16 : lv === 2 ? 8 : 4)) continue;
+    const o = B[i];
+    G.parts.push({ x: o.x + (Math.random() - 0.5) * 5, y: o.y + (Math.random() - 0.5) * 5, vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3, life: 30, max: 30, c: lv === 1 ? 'rgba(160,156,180,0.6)' : lv === 2 ? 'rgba(84,80,100,0.75)' : '#1c1828', s: lv === 3 ? 3 : 2, drag: 0.97 });
+    if (lv === 3 && Math.random() < 0.35) G.parts.push({ x: o.x, y: o.y, vx: (Math.random() - 0.5) * 1.2, vy: (Math.random() - 0.5) * 1.2, life: 14, max: 14, c: '#ff7a2a', s: 1, drag: 0.9 });
+  }
+}
 function updateFx(dt) {
   const k = dt * 60;
   for (const p of G.parts) { p.x += p.vx * k; p.y += p.vy * k; p.vx *= Math.pow(p.drag, k); p.vy *= Math.pow(p.drag, k); if (p.g) p.vy += p.g * k; p.life -= k; }
@@ -1101,6 +1202,7 @@ function handleEvents(S, replay) {
     if (e.k === 'kick') { sfx('kick', e.p, e.x); burst(e.x, e.y, 5, ['#ffffff', '#ffe9a8'], 1.2, 12); if (e.p > 3) G.shake += e.p * 0.12; }
     else if (e.k === 'crash') { sfx('crash', e.p, e.x); burst(e.x, e.y, 9, ['#ffb340', '#ff6a2a', '#fff3c9'], 1.6, 14); G.skid[e.i] = 14; G.skid[e.j] = 14; G.shake += e.p * 0.25; }
     else if (e.k === 'wall') { if (e.post) { sfx('post', e.x); burst(e.x, e.y, 6, ['#ffffff', '#ffe9a8'], 1.4, 12); G.shake += 2; } else sfx('wall', e.p, e.x, e.i === BI); burst(e.x, e.y, 3, ['#8b84b0'], 0.6, 10); if (e.i < BI && e.p > 1.5) G.skid[e.i] = 10; }
+    else if (e.k === 'dent') { burst(e.x, e.y, 12, ['#ff7a2a', '#ffd23a', '#ffffff'], 2.6, 22, 2); G.shake += e.p * 0.2; }
     else if (e.k === 'nitro') { sfx('nitro', S.b[e.i].x); G.flame[e.i] = 26; G.skid[e.i] = 18; G.shake += 1.5; if (!replay) setStatus('NITRO!', '', true); }
   }
   S.ev.length = 0;
@@ -1375,13 +1477,14 @@ function controller(side) {
   return side === NET.side ? 'human' : 'remote';
 }
 function loadMatch(m) {
-  useArena(m.k === 4 ? 'quad' : 'duel');
+  useMatch(m);
   const prev = G.match && G.match.id;
   G.match = JSON.parse(JSON.stringify(m));
   G.sim = null; G.simRunning = false; G.shotCtx = null; G.pendingAuth = null; G.aim = null; G.cpuAim = null;
   G.disp = makeSim(G.match.bodies).b;
   if (prev !== m.id) clearDecal(); else fadeDecal();
   hideFlash(); $('rtag').hidden = true;
+  if (prev !== m.id && m.seq === 0 && m.v === 2 && m.o && G.mode !== 'demo') later(() => toast('HOUSE RULES: ' + rulesLabel(rulesOfMatch(m)).slice(5)), 700);
   if (G.mode === 'couch' || G.mode === 'cpu') { store.saves[G.mode] = G.match; save(); }
   if (G.mode === 'online') { store.seen = m.id + ':' + m.seq; save(); }
   if (G.mode === 'text' && TXT.g) { TXT.g.match = G.match; textSave(TXT.g); }
@@ -1400,13 +1503,13 @@ function onTurnStart() {
     G.phase = 'aim';
     const me = G.mode === 'couch' ? nm + "'S SHOT" : 'YOUR SHOT';
     if (G.mode !== 'couch' && m.seq > 0) sfx('turn');
-    setStatus(me, 'Drag back from one of your cars, then let go.');
+    setStatus(me, 'Drag back from one of your cars, then let go. Tap TURBO once it\'s rolling.');
   } else if (ctl === 'ai') {
     G.phase = 'cpu';
     if (G.mode !== 'demo') setStatus('CPU IS LINING UP…', 'Running the numbers on every bank shot.');
     else setStatus('ATTRACT MODE', 'Pick a mode to play.');
     const cfg = G.mode === 'demo' ? AI.demo : AI[store.level] || AI.pro, mid = m.id, seq = m.seq, ep = G.epoch;
-    later(() => aiChoose(m.bodies, m.turn, cfg).then(inp => { if (ep !== G.epoch || G.match.id !== mid || G.match.seq !== seq || G.phase !== 'cpu') return; cpuAimThenShoot(inp); }), G.mode === 'demo' ? 700 : 450);
+    later(() => aiChoose(m.bodies, m.turn, cfg, m.dm).then(inp => { if (ep !== G.epoch || G.match.id !== mid || G.match.seq !== seq || G.phase !== 'cpu') return; cpuAimThenShoot(inp); }), G.mode === 'demo' ? 700 : 450);
   } else {
     G.phase = 'wait';
     waitStatus();
@@ -1439,13 +1542,15 @@ function startShot(input, opt) {
   G.shotCtx = { input: { ...input }, from, remote: false, human: !!opt.human, seq: m.seq + 1 };
   G.skid.fill(0); G.flame.fill(0);
   sfx('rev', Math.hypot(input.vx, input.vy) / TYPES[input.car % 3].vmax, from[input.car][0]);
-  if (opt.human) setStatus('TAP FOR NITRO!', 'One boost per shot. Timing is everything.', true);
+  if (opt.human) setStatus('TAP TURBO NOW!', 'One boost per shot. Tap the big button, or anywhere on the pitch.', true);
   else if (G.mode === 'cpu') setStatus('CPU SHOOTS', '');
   G.phase = 'roll';
   if (G.mode === 'text' && TXT.g && opt.human) livePub('shot', { mn: TXT.g.mn, seq: m.seq + 1, car: input.car, vx: input.vx, vy: input.vy });
   if (G.mode === 'online' && NET.room) NET.room.emit('shot', { mid: m.id, seq: m.seq + 1, car: input.car, vx: input.vx, vy: input.vy }).catch(() => {});
   runSim(S, 'shot', 1, finishShot);
 }
+function turboReady() { const S = G.sim, c = G.shotCtx; return G.phase === 'roll' && !!c && c.human && !c.remote && !!S && !S.nitroUsed && S.nitroTick < 0; }
+function turboUI() { const on = turboReady(); if ($('turbo').hidden === on) { $('turbo').hidden = !on; $('bar').classList.toggle('turboOn', on); } }
 function triggerNitro() {
   const S = G.sim; if (!S || S.nitroUsed || S.nitroTick >= 0) return;
   const t = S.tick + 1; S.nitroTick = t; G.shotCtx.input.nitro = t;
@@ -1462,7 +1567,7 @@ function finishShot() {
   const next = resolveShot(G.match, S, c.input);
   if (next.status === 'over' && (G.mode === 'couch' || G.mode === 'cpu')) { store.rec[G.mode][next.winner]++; save(); }
   if (G.mode === 'text' && TXT.g) {
-    TXT.g.shots.push({ from: G.match.bodies, input: { car: c.input.car, vx: c.input.vx, vy: c.input.vy, nitro: c.input.nitro == null ? -1 : c.input.nitro }, goal: S.goal || null, touch: S.touch || null });
+    TXT.g.shots.push({ dm: G.match.dm ? G.match.dm.slice() : undefined, from: G.match.bodies, input: { car: c.input.car, vx: c.input.vx, vy: c.input.vy, nitro: c.input.nitro == null ? -1 : c.input.nitro }, goal: S.goal || null, touch: S.touch || null });
     TXT.g.sent = false; TXT.g.link = ''; TXT.justShot = true;
     if (next.status === 'over') TXT.g.rec[next.winner] = (TXT.g.rec[next.winner] || 0) + 1;
     TXT.g.match = JSON.parse(JSON.stringify(next));          // final now: post it at once so the other phone isn't waiting on the send screen
@@ -1475,7 +1580,14 @@ function concludeRemote(m, touch) {
   const l = m.last;
   conclude(m, l && l.goal, { input: { car: l.car, vx: l.vx, vy: l.vy, nitro: l.nitro }, from: l.from }, l.touch || touch);
 }
+function dmgNote(next) {                         // one line about the car that took the biggest hit (or the repair after a goal)
+  const was = G.match && G.match.dm; if (!was || !next.dm || !RU.dmg) return;
+  let bi = -1, by = 0; for (let i = 0; i < BI; i++) { const d = next.dm[i] - was[i]; if (d > by) { by = d; bi = i; } }
+  if (bi >= 0) toast('SMASH! ' + nameOf(sideOf(bi)) + "'S " + TYPES[bi % 3].name + ' IS DOWN TO ' + Math.round(DMG_CAP[next.dm[bi]] * 100) + '% POWER.');
+  else if (was.some(x => x > 0) && next.dm.every(x => x === 0)) toast('GOAL! EVERY CAR IS REPAIRED.');
+}
 function conclude(next, goal, c, touch, after) {
+  dmgNote(next);
   const fin = () => { loadMatch(next); if (next.status === 'play') sfx('whistle', 1); if (after) after(); };
   if (goal) celebrate(goal, c, touch, fin);
   else { G.phase = 'settle'; later(fin, 380); }
@@ -1577,7 +1689,44 @@ function swatches(el, side, cur, blocked, onPick) {
     el.appendChild(b);
   });
 }
+function rulesLabel(R) {
+  if (R.v === 1) return 'CLASSIC (V1)';
+  const on = RULE_OPTS.filter((x, i) => (R.o >> i) & 1).map(x => x.name);
+  return 'V2 · ' + (on.length ? on.join(' · ') : 'NO EXTRAS');
+}
+/* House rules: a one-line summary with CHANGE, which opens the version pick and the toggles. onChange gets the new {v, o}; `locked` shows the summary only. */
+function renderRules(el, R, onChange, opts = {}) {
+  el.textContent = '';
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const head = mk('div', 'rh'), lab = mk('div'); lab.append(mk('div', 'rl', 'HOUSE RULES'), mk('div', 'rs', rulesLabel(R)));
+  head.appendChild(lab);
+  const open = el.dataset.open === '1' && !opts.locked;
+  if (!opts.locked) {
+    const b = mk('button', 'rc', open ? 'DONE' : 'CHANGE'); b.type = 'button';
+    b.addEventListener('click', () => { sfx('blip'); el.dataset.open = open ? '0' : '1'; renderRules(el, R, onChange, opts); });
+    head.appendChild(b);
+  }
+  el.appendChild(head);
+  if (!open) return;
+  const seg = mk('div', 'seg');
+  for (const [v, t] of [[2, 'NEW (V2)'], [1, 'CLASSIC (V1)']]) {
+    const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', String(R.v === v));
+    b.addEventListener('click', () => { sfx('blip'); if (R.v === v) return; const keep = R.v === 2 ? R.o : el._o; el._o = R.o; onChange(v === 1 ? { v: 1, o: 0 } : { v: 2, o: keep == null ? RULES_NEW.o : keep }); });
+    seg.appendChild(b);
+  }
+  el.appendChild(seg);
+  if (R.v === 1) { el.appendChild(mk('p', 'tiny', 'The original game: the open starting layout, full-size cars, no extras.')); return; }
+  RULE_OPTS.forEach((x, i) => {
+    const on = ((R.o >> i) & 1) === 1, b = mk('button', 'rt'); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+    const t = mk('div'); t.append(mk('b', '', x.name), mk('span', '', x.d)); b.append(t, mk('i', '', on ? 'ON' : 'OFF'));
+    b.addEventListener('click', () => { sfx('blip'); onChange({ v: 2, o: R.o ^ (1 << i) }); });
+    el.appendChild(b);
+  });
+  el.appendChild(mk('p', 'tiny', 'Everyone in the game plays by these. They can only change before the first shot.'));
+}
+function renderSetupRules() { renderRules($('suRules'), pickRules(store.rules), R => { store.rules = pickRules(R); save(); renderSetupRules(); }); }
 function renderSetup() {
+  renderSetupRules();
   const cpu = setupMode === 'cpu';
   swatches($('swBlue'), 'blue', store.paint.blue, cpu ? -1 : store.paint.red, i => { store.paint.blue = i; save(); renderSetup(); });
   swatches($('swRed'), 'red', store.paint.red, store.paint.blue, i => { store.paint.red = i; save(); renderSetup(); });
@@ -1600,14 +1749,15 @@ function beginLocal(mode, resume) {
 function restartMatch() {
   if (G.mode === 'online') { netNewMatch('blue'); return; }
   if (G.mode === 'text') { textNewMatch(TXT.g.me); return; }
-  G.epoch++; G.match = null; loadMatch(newMatch(store.target, 'blue'));
+  G.epoch++; G.match = null; loadMatch(newMatch(store.target, 'blue', rulesOfMatch(G.match)));
 }
 function rematch() {
   const loser = A_.kind === 'quad' ? nextSide((G.match && G.match.winner) || 'blue') : G.match ? other(G.match.winner || 'red') : 'blue';
   hideScreens();
   if (G.mode === 'online') { netNewMatch(loser); return; }
   if (G.mode === 'text') { textNewMatch(loser); return; }
-  G.epoch++; G.match = null; loadMatch(newMatch(store.target, loser));
+  const keep = rulesOfMatch(G.match);
+  G.epoch++; G.match = null; loadMatch(newMatch(store.target, loser, keep));
 }
 
 /* ================= play by text: the game state travels in the link (#m=...), no server ================= */
@@ -1637,21 +1787,25 @@ const unflat3 = a => { const o = []; for (let i = 0; i + 2 < a.length; i += 3) o
 function movePayload(g) {
   const m = g.match;
   return {
-    v: 1, g: g.gid, k: g.mn, by: g.me[0], n: [g.names.blue, g.names.red], p: [g.paint.blue, g.paint.red], r: [g.rec.blue || 0, g.rec.red || 0], e: Number.isInteger(g.taunt) ? g.taunt : -1,
-    m: { i: m.id, t: m.target, s: [m.score.blue, m.score.red], u: m.turn[0], q: m.seq, o: m.status === 'over' ? 1 : 0, w: m.winner ? m.winner[0] : '', b: flat3(m.bodies) },
-    L: g.shots.map(x => ({ f: flat3(x.from), c: x.input.car, x: q3(x.input.vx), y: q3(x.input.vy), n: x.input.nitro, g: x.goal ? x.goal[0] : '', h: x.touch ? x.touch[0] : '' })),
+    v: m.v === 2 ? 2 : 1, g: g.gid, k: g.mn, by: g.me[0], n: [g.names.blue, g.names.red], p: [g.paint.blue, g.paint.red], r: [g.rec.blue || 0, g.rec.red || 0], e: Number.isInteger(g.taunt) ? g.taunt : -1,
+    m: { i: m.id, t: m.target, s: [m.score.blue, m.score.red], u: m.turn[0], q: m.seq, o: m.status === 'over' ? 1 : 0, w: m.winner ? m.winner[0] : '', b: flat3(m.bodies), R: m.v === 2 ? [2, m.o | 0] : undefined, D: m.dm || undefined },
+    L: g.shots.map(x => ({ D: x.dm || undefined, f: flat3(x.from), c: x.input.car, x: q3(x.input.vx), y: q3(x.input.vy), n: x.input.nitro, g: x.goal ? x.goal[0] : '', h: x.touch ? x.touch[0] : '' })),
   };
 }
 function readPayload(P) {                   // validate everything: the link is typed-in data from someone else
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-  if (!P || P.v !== 1 || typeof P.g !== 'string' || !/^[a-z0-9]{6,24}$/.test(P.g) || !SIDE1[P.by] || !int(P.k, 1, 1e6)) throw new Error('bad');
+  if (!P || (P.v !== 1 && P.v !== 2) || typeof P.g !== 'string' || !/^[a-z0-9]{6,24}$/.test(P.g) || !SIDE1[P.by] || !int(P.k, 1, 1e6)) throw new Error('bad');
   const M = P.m; if (!M || !Array.isArray(M.b) || M.b.length !== 21 || !M.b.every(Number.isInteger) || !SIDE1[M.u] || !Array.isArray(M.s)) throw new Error('bad');
   const match = { id: String(M.i).slice(0, 24), target: M.t === 5 ? 5 : 3, score: { blue: int(M.s[0], 0, 9) ? M.s[0] : 0, red: int(M.s[1], 0, 9) ? M.s[1] : 0 }, turn: SIDE1[M.u], seq: int(M.q, 0, 1e6) ? M.q : 0, bodies: unflat3(M.b), status: M.o ? 'over' : 'play', winner: SIDE1[M.w] || null, last: null };
+  if (P.v === 2) {                          // version-2 rules ride in the link; an unknown ruleset is refused rather than played wrong
+    if (!Array.isArray(M.R) || M.R[0] !== 2 || !int(M.R[1], 0, RULE_ALL)) throw new Error('bad');
+    match.v = 2; match.o = M.R[1]; match.dm = Array.isArray(M.D) ? M.D : zeros(6);
+  }
   if (!validMatch(match) || (match.status === 'over' && !match.winner)) throw new Error('bad');
   const by = SIDE1[P.by], shots = [];
   for (const L of Array.isArray(P.L) ? P.L.slice(0, 6) : []) {
     if (!L || !Array.isArray(L.f) || L.f.length !== 21 || !L.f.every(Number.isInteger)) throw new Error('bad');
-    const sh = { from: unflat3(L.f), input: { car: L.c, vx: L.x / 1000, vy: L.y / 1000, nitro: int(L.n, -1, 2000) ? L.n : -1 }, goal: SIDE1[L.g] || null, touch: SIDE1[L.h] || null };
+    const sh = { dm: P.v === 2 && Array.isArray(L.D) ? L.D : undefined, from: unflat3(L.f), input: { car: L.c, vx: L.x / 1000, vy: L.y / 1000, nitro: int(L.n, -1, 2000) ? L.n : -1 }, goal: SIDE1[L.g] || null, touch: SIDE1[L.h] || null };
     if (!validLast({ car: sh.input.car, vx: sh.input.vx, vy: sh.input.vy, from: sh.from }, by)) throw new Error('bad');
     shots.push(sh);
   }
@@ -1711,7 +1865,7 @@ function showTextHome() {
   $('txBack').onclick = () => startDemo();
 }
 function textEnter(g, m) {
-  useArena('duel');
+  useMatch(m);
   G.epoch++; TXT.g = g; G.mode = 'text'; G.view = g.me; G.match = null; G.parts = [];
   hideScreens(); loadMatch(m); liveKick();
 }
@@ -1726,7 +1880,7 @@ function beginText() {
 function textNewMatch(first) {
   const g = TXT.g; if (!g) return;
   g.mn++; g.shots = []; g.sent = false; g.link = ''; g.taunt = -1; g.lastIn = null; TXT.justShot = true;
-  hideScreens(); G.epoch++; G.match = null; loadMatch(newMatch(g.match ? g.match.target : store.target, first));
+  hideScreens(); G.epoch++; G.match = null; loadMatch(newMatch(g.match ? g.match.target : store.target, first, g.match ? rulesOfMatch(g.match) : undefined));
   sfx('whistle', 1);
 }
 function showTextSend() {
@@ -1847,12 +2001,13 @@ const VID = { on: false, skip: null, count: 0 };
 function moveStart(end, by, shots) {          // the board just before a move: where its first shot began, goals taken back
   const st = JSON.parse(JSON.stringify(end));
   st.bodies = shots[0].from; st.turn = by; st.status = 'play'; st.winner = null;
+  if (end.dm) st.dm = shots[0].dm ? shots[0].dm.slice() : zeros(end.dm.length);
   st.seq = Math.max(0, end.seq - shots.length);
   for (const x of shots) if (x.goal) st.score[x.goal] = Math.max(0, st.score[x.goal] - 1);
   return st;
 }
 function playVideo(g, by, shots, end, kind, done) {
-  useArena('duel');
+  useMatch(end);
   const start = moveStart(end, by, shots);
   G.epoch++; TXT.g = g; G.mode = 'text'; G.view = g.me; G.parts = []; hideScreens();
   G.match = start; G.disp = makeSim(start.bodies).b; G.sim = null; G.simRunning = false; G.aim = null; G.cpuAim = null; NET.ghost = null; clearDecal(); updateHUD();
@@ -1873,7 +2028,7 @@ function playVideo(g, by, shots, end, kind, done) {
     if (over) return;
     if (k >= shots.length) { later(finish, 400); return; }
     const sh = shots[k++]; info();
-    G.match.bodies = sh.from; G.disp = makeSim(sh.from).b;
+    G.match.bodies = sh.from; if (sh.dm) G.match.dm = sh.dm.slice(); G.disp = makeSim(sh.from).b;
     G.shotCtx = { input: sh.input, from: sh.from, remote: true, human: false, seq: -1 };
     G.phase = 'roll'; G.skid.fill(0); G.flame.fill(0);
     const S = makeSim(sh.from, sh.input); G.sim = S;
@@ -2124,7 +2279,7 @@ if (/[?&]debug\b/.test(location.search)) { window.__LIVE = LIVE; window.__NET = 
 const netQuad = () => !!(NET.doc && NET.doc.match ? NET.doc.match.k === 4 : HOST.q4);   // the stored game decides; the link's ?p=4 covers the moment before it exists
 const netSides = () => netQuad() ? SIDES4 : SIDES2;
 const CAP = { blue: 'Blue', red: 'Red', green: 'Green', gold: 'Gold' };
-const newMatchFor = (quad, first) => quad ? newMatchQ(3, first) : newMatch(store.target, first);
+const newMatchFor = (quad, first, rules) => quad ? newMatchQ(3, first, rules) : newMatch(store.target, first, rules);
 async function netStart() {
   renderOnline();
   if (NET.st !== 'off') return;
@@ -2185,6 +2340,7 @@ function onNetDoc(snap) {
 function prevOf(m) {
   const p = JSON.parse(JSON.stringify(m));
   p.seq = m.seq - 1; p.bodies = m.last.from; p.turn = m.last.side; p.status = 'play'; p.winner = null; p.last = null;
+  if (m.dm && Array.isArray(m.last.dm)) p.dm = m.last.dm.slice();
   if (m.k === 4) { const d = Array.isArray(m.last.d) ? m.last.d : []; SIDES4.forEach((sd, i) => { p.score[sd] -= Number(d[i]) || 0; }); }
   else if (m.last.goal) p.score[m.last.goal] = Math.max(0, p.score[m.last.goal] - 1);
   return p;
@@ -2200,7 +2356,7 @@ function playRemote(m, delay) {
   later(() => { sfx('rev', Math.hypot(l.vx, l.vy) / TYPES[l.car % 3].vmax, l.from[l.car][0]); runSim(S, 'shot', 1, finishShot); }, delay);
 }
 function netApplyMatch(m) {
-  useArena(m.k === 4 ? 'quad' : 'duel');
+  useMatch(m);
   const cur = G.match;
   if (!cur || cur.id !== m.id) {
     G.epoch++; G.parts = [];
@@ -2213,7 +2369,7 @@ function netApplyMatch(m) {
     return;
   }
   if (m.seq <= cur.seq) {
-    if (m.seq === cur.seq && m.status !== cur.status) loadMatch(m);
+    if (m.seq === cur.seq && (m.status !== cur.status || (m.v || 0) !== (cur.v || 0) || (m.o || 0) !== (cur.o || 0))) loadMatch(m);       // a status change, or new house rules before the first shot
     return;
   }
   if (G.shotCtx && G.shotCtx.remote && G.shotCtx.seq === m.seq) {
@@ -2299,7 +2455,14 @@ async function netWriteShot(next) {
 async function netRetryUnsaved() { if (NET.unsaved && NET.ref) { const p = NET.unsaved; try { await NET.ref.update(p); NET.unsaved = null; toast('SAVED.'); } catch (e) { toast('STILL OFFLINE.'); } } }
 async function netNewMatch(first) {
   if (!NET.ref) return;
-  try { await NET.ref.update({ match: toWire(newMatchFor(netQuad(), first)) }); } catch (e) { toast("COULDN'T START A NEW MATCH."); }
+  try { await NET.ref.update({ match: toWire(newMatchFor(netQuad(), first, rulesOfMatch((NET.doc && NET.doc.match) || G.match))) }); } catch (e) { toast("COULDN'T START A NEW MATCH."); }
+}
+async function netSetRules(R) {                 // same game, new rules, a fresh opening for them: only before the first shot
+  const old = NET.doc && NET.doc.match && fromWire(NET.doc.match);
+  if (!NET.ref || !old || old.seq !== 0 || old.status !== 'play') return;
+  const m = newMatchFor(netQuad(), old.turn, R); m.id = old.id;
+  if (m.v === undefined) { m.v = null; m.o = null; m.dm = null; }            // the server merges objects, so a key can only be cleared by setting it empty
+  try { await NET.ref.update({ match: toWire(m) }); } catch (e) { toast("COULDN'T CHANGE THE RULES."); }
 }
 async function netSkipTurn() {                  // four-player: someone who isn't on the page can be passed over so the game keeps moving
   const m = G.match;
@@ -2364,6 +2527,9 @@ function renderOnline() {
   $('onShare').hidden = !(HOSTED && HOST.gid && seatUI && (NET.side || quad));    // a four-player game has a link from the moment it exists
   $('onCard').classList.toggle('lobby4', quad && !full);
   $('onShareLab').textContent = quad ? 'SEND THIS LINK TO THE OTHER THREE' : 'YOUR RIVALRY LINK';
+  const dm0 = d && fromWire(d.match), canEdit = !dm0 ? st === 'ready' : !!NET.side && dm0.seq === 0 && dm0.status === 'play';
+  $('onRules').hidden = !(HOSTED && seatUI && (dm0 || st === 'ready'));
+  if (!$('onRules').hidden) renderRules($('onRules'), dm0 ? rulesOfMatch(dm0) : pickRules(store.rules), R => { if (dm0) netSetRules(R); else { store.rules = pickRules(R); save(); renderOnline(); } }, { locked: !canEdit });
   $('onHow').textContent = quad
     ? 'Everyone takes a seat from the same link; the game starts the moment all four are filled. You shoot in turn. Knock the ball into anyone else\'s goal and, if your car touched it last, you score. Put it in your own and you lose a point. First to 3.'
     : 'Take a seat, then text this page\'s link to the other player. Shots save here, so you can each play a move whenever. When you both have it open, it goes live and you\'ll see each other aim.';
@@ -2546,8 +2712,9 @@ cv.addEventListener('pointermove', e => {
   const vx = o.x - p.x, vy = o.y - p.y, l = Math.hypot(vx, vy);
   a.fx = p.x; a.fy = p.y;
   if (l > 0.5) { a.dx = vx / l; a.dy = vy / l; }
-  a.p = clamp((l - 6) / 56, 0, 1);
-  setStatus(a.p < 0.1 ? 'PULL BACK FURTHER' : 'POWER ' + Math.round(a.p * 100) + '%', a.p < 0.1 ? 'Let go here to cancel.' : TYPES[a.car % 3].name + ' · let go to launch', false);
+  const cap = capOf(G.match.dm, a.car);
+  a.p = Math.min(cap, clamp((l - 6) / 56, 0, 1));
+  setStatus(a.p < 0.1 ? 'PULL BACK FURTHER' : 'POWER ' + Math.round(a.p * 100) + '%' + (cap < 1 ? ' · DAMAGED, MAX ' + Math.round(cap * 100) + '%' : ''), a.p < 0.1 ? 'Let go here to cancel.' : TYPES[a.car % 3].name + ' · let go to launch', false);
   presenceAim(a);
   if (G.mode === 'text') liveAimChanged();
 });
@@ -2566,7 +2733,8 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); if (VID.on && VID.skip) VID.skip(); else if (G.phase === 'replay') skipReplay(); else if (G.phase === 'roll' && G.shotCtx && G.shotCtx.human) triggerNitro(); }
   if (e.code === 'Escape' && G.mode !== 'demo') openMenu();
 });
-$('stage').addEventListener('pointerdown', e => { if (e.target !== cv && VID.on && VID.skip) { VID.skip(); return; } if (e.target !== cv && G.phase === 'replay') skipReplay(); });
+$('turbo').addEventListener('pointerdown', e => { e.preventDefault(); auInit(); if (turboReady()) triggerNitro(); turboUI(); });
+$('stage').addEventListener('pointerdown', e => { if (e.target !== cv && turboReady()) { triggerNitro(); return; } if (e.target !== cv && VID.on && VID.skip) { VID.skip(); return; } if (e.target !== cv && G.phase === 'replay') skipReplay(); });
 
 /* ================= wiring ================= */
 document.querySelectorAll('[data-emo]').forEach(b => b.addEventListener('click', () => {
@@ -2587,6 +2755,7 @@ document.querySelectorAll('[data-emo]').forEach(b => b.addEventListener('click',
 function openMenu() {
   $('mConfirm').hidden = true; $('mNew').hidden = false;
   $('mSeats').hidden = G.mode !== 'online';
+  $('mRules').textContent = G.match ? 'HOUSE RULES: ' + rulesLabel(rulesOfMatch(G.match)) : '';
   const mm = G.match, skip = G.mode === 'online' && A_.kind === 'quad' && NET.side && mm && mm.status === 'play' && mm.turn !== NET.side && !NET.here[mm.turn] && quadFull();
   $('mSkip').hidden = !skip; if (skip) $('mSkip').textContent = 'SKIP ' + nameOf(mm.turn) + "'S TURN";
   $('mShare').hidden = !(HOSTED && (G.mode === 'online' || G.mode === 'text'));
@@ -2682,6 +2851,8 @@ function frame(now) {
     const lo = teamLo(G.match.winner);
     for (let i = lo; i < lo + 3; i++) { const o = G.disp[i]; o.h += 0.13; skidAt(o); if (G.frame % 6 === i) G.parts.push({ x: o.x, y: o.y, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, life: 26, max: 26, c: 'rgba(170,160,200,0.45)', s: 2, drag: 0.95 }); }
   }
+  emitSmoke();
+  turboUI();
   updateFx(dt);
   audioFrame();
   render();
