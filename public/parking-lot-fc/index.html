@@ -100,6 +100,15 @@ body.quad #hud4{display:grid}
 .row{display:flex;gap:6px;align-items:stretch}
 .invite{display:block;width:100%;padding:13px 8px;border:0;background:#5fd4ff;color:#06222e;font-family:var(--f-display);font-size:11px;line-height:1.3;box-shadow:0 4px 0 #1f6a85;animation:turboPulse .9s steps(2) infinite}
 .invite:active{transform:translateY(3px);box-shadow:0 1px 0 #1f6a85}
+#nudge{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px;background:#110c22;border:2px solid #5fd4ff;box-shadow:0 3px 0 #06040d}
+#nudge[hidden]{display:none}
+#nudge span{flex:1;font-size:12px;line-height:1.3;min-width:0}
+#nudge button{font-family:var(--f-display);font-size:8px;line-height:1.3;padding:9px 8px;border:0;background:#5fd4ff;color:#06222e;white-space:nowrap}
+#nudge button.x{background:transparent;color:var(--dim);border:2px solid var(--edge);padding:7px 9px}
+.codebox{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border:2px dashed var(--sodium);background:#110c22}
+.codebox[hidden]{display:none}
+.codebox b{font-family:var(--f-display);font-size:20px;letter-spacing:.14em;color:var(--sodium);-webkit-user-select:text;user-select:text}
+.how[hidden]{display:none}
 .turbo{display:block;width:100%;padding:15px 8px 13px;border:0;background:linear-gradient(#ffc24a,#ff7a2a);color:#2a1100;font-family:var(--f-display);font-size:17px;line-height:1.2;letter-spacing:.12em;text-align:center;box-shadow:0 5px 0 #8a3a0a,0 0 20px rgba(255,140,40,.7);animation:turboPulse .55s steps(2) infinite;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .turbo small{display:block;margin-top:6px;font-family:var(--f-display);font-size:7px;letter-spacing:.08em;opacity:.8}
 .turbo:active{transform:translateY(3px);box-shadow:0 2px 0 #8a3a0a}
@@ -229,6 +238,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div id="toast" hidden></div>
   </main>
   <footer id="bar">
+    <div id="nudge" hidden><span>Want a buzz when it's your turn?</span><button id="nudgeGo" type="button">TURN ON ALERTS</button><button class="x" id="nudgeNo" type="button" aria-label="Not now">×</button></div>
     <div id="status"><div id="stT">KICK OFF</div><div id="stS">Pick a mode to start.</div></div>
     <button class="invite" id="invite" type="button" hidden>SEND YOUR FRIEND THE LINK</button>
     <button class="turbo" id="turbo" type="button" hidden><span>TURBO!</span><small>TAP NOW FOR A SPEED BOOST</small></button>
@@ -260,6 +270,8 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <li><b>Tap TURBO</b> once while it's rolling for a speed boost.</li>
       <li>First to <b>3</b> wins. Own goals count.</li>
     </ol>
+    <p class="tiny"><button class="linkbtn" id="goApp" type="button" hidden>GET THE APP · TURN ALERTS</button></p>
+    <p class="tiny"><button class="linkbtn" id="goPaste" type="button" hidden>GOT A GAME LINK? PASTE IT</button></p>
     <p class="tiny" id="soundLine">SOUND ON · TAP ANYWHERE TO SKIP REPLAYS</p>
   </div>
 </section>
@@ -360,6 +372,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="btn alt" id="mNew" type="button">RESTART MATCH</button>
       <div class="confirm" id="mConfirm" hidden><button class="btn" id="mYes" type="button">YES, RESTART</button><button class="btn alt" id="mNo" type="button">KEEP PLAYING</button></div>
       <button class="btn alt" id="mCam" type="button" hidden>CAMERA: ON</button>
+      <button class="btn alt" id="mAlerts" type="button" hidden>TURN ALERTS</button>
       <button class="btn alt" id="mSound" type="button">SOUND: ON</button>
       <button class="btn alt" id="mQuit" type="button">MAIN MENU</button>
     </div>
@@ -378,6 +391,24 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="btn alt" id="txAlt" type="button" hidden>MY GAMES</button>
       <button class="btn alt" id="txBack" type="button">MAIN MENU</button>
     </div>
+  </div>
+</section>
+
+<!-- THE APP: install + turn alerts -->
+<section class="screen" id="scrApp" hidden>
+  <div class="card">
+    <h2 id="apTitle">GET THE APP</h2>
+    <p id="apBody"></p>
+    <ol class="how" id="apSteps" hidden></ol>
+    <div class="codebox" id="apCode" hidden><span class="lab">YOUR CODE FOR THE APP (30 MIN)</span><b id="apCodeV"></b></div>
+    <div class="btns">
+      <button class="btn" id="apInstall" type="button" hidden>INSTALL THE APP</button>
+      <button class="btn" id="apAlerts" type="button" hidden>TURN ON ALERTS</button>
+      <button class="btn alt" id="apTest" type="button" hidden>SEND ME A TEST ALERT</button>
+    </div>
+    <div class="field" id="apXf" hidden><label for="apXfIn">ALREADY PLAYING IN YOUR BROWSER? BRING YOUR GAMES HERE</label><input type="text" id="apXfIn" maxlength="9" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn alt" id="apXfGo" type="button">MOVE MY GAMES</button></div>
+    <p class="tiny" id="apNote"></p>
+    <div class="btns"><button class="btn alt" id="apBack" type="button">BACK</button></div>
   </div>
 </section>
 
@@ -1761,7 +1792,7 @@ function showOver() {
 }
 
 /* ================= screens ================= */
-const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText'];
+const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText', 'scrApp'];
 function showScreen(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
 function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
 
@@ -2631,7 +2662,7 @@ async function netWriteShot(next) {
   if (next.status === 'over') { const rec = Object.assign(netQuad() ? { blue: 0, red: 0, green: 0, gold: 0 } : { blue: 0, red: 0 }, (NET.doc && NET.doc.record) || {}); rec[next.winner] = (Number(rec[next.winner]) || 0) + 1; patch.record = rec; }
   NET.unsaved = patch;
   for (let k = 0; k < 3; k++) {
-    try { await NET.ref.update(patch); if (NET.unsaved === patch) NET.unsaved = null; return; }
+    try { await NET.ref.update(patch); if (NET.unsaved === patch) NET.unsaved = null; if (next.last && next.last.side === NET.side) alertNudge('shot'); return; }
     catch (e) { await new Promise(r => setTimeout(r, 700 + Math.random() * 600 + k * 800)); }
   }
   toast("YOUR SHOT DIDN'T SAVE. CHECK YOUR SIGNAL, THEN TAP MENU › RESUME TO RETRY.");
@@ -2787,8 +2818,8 @@ function newQuadGame() {
 }
 async function shareLink(btn) {
   const url = rivalryLink(), text = netQuad() ? 'Join my 4-player Parking Lot FC game. Tap a seat to get in:' : 'Play me at Parking Lot FC. Tap the link to join:';
-  try { if (navigator.share) { await navigator.share({ title: 'Parking Lot FC', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(url); toast('LINK COPIED. PASTE IT IN A TEXT.'); }
+  try { if (navigator.share) { await navigator.share({ title: 'Parking Lot FC', text, url }); setTimeout(() => alertNudge('invite'), 600); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); toast('LINK COPIED. PASTE IT IN A TEXT.'); setTimeout(() => alertNudge('invite'), 2500); }
   catch (e) { const i = $('onLink'); i.focus(); i.select(); toast('COPY THE LINK ABOVE AND TEXT IT.'); }
   void btn;
 }
@@ -2867,7 +2898,7 @@ function hostedCaps(gid) {
     S.busy = false;
     schedule(cadence());
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) closeSse(); else { clearTimeout(S.timer); S.timer = 0; schedule(0); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closeSse(); else { clearTimeout(S.timer); S.timer = 0; schedule(0); } room.presence({ vis: document.hidden ? 0 : 1 }).catch(() => {}); });
   const ref = {
     id: 'main', path: 'games/main',
     onSnapshot(next, err) { S.docL.push(next); if (err) S.errL.push(err); if (S.v >= 0) setTimeout(() => next(snap()), 0); schedule(0); return () => {}; },
@@ -2886,6 +2917,167 @@ function hostedCaps(gid) {
   const user = { id: async () => pid, isOwner: async () => false, canEdit: async () => true, can: async () => true };
   return { db: { doc: () => ref }, room, user, sse: () => S.sse };
 }
+/* ================= the app: install it, and get an alert when it's your turn =================
+   Turn alerts are Web Push: the server sends a message through the phone's own push service when a game becomes your move
+   (and you aren't looking at it). Everything is keyed by this browser's random id, so there is still no account.
+   Android and computers: one tap installs it. iPhone: Apple only allows "Add to Home Screen" by hand, and alerts only work from
+   the Home Screen app, so this screen walks through it. The Home Screen app has its own storage on iPhone, so a short code
+   (or the link itself) carries your id and games across. */
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function isStandalone() { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } }
+const pushOK = () => HOSTED && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const APP = { deferred: null, code: '', codeAt: 0, busy: false };
+async function appCall(body) {
+  const r = await fetch(window.PLFC_API || '/api/game', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', body: JSON.stringify(Object.assign({ id: 'appservice', pid: hostedPid() }, body)) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || 'http ' + r.status); e.status = r.status; throw e; }
+  return j;
+}
+function b64u(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); const p = atob(s + '='.repeat((4 - s.length % 4) % 4)), u = new Uint8Array(p.length); for (let i = 0; i < p.length; i++) u[i] = p.charCodeAt(i); return u; }
+let swReg = null;
+async function swRegister() {
+  if (!swReg) swReg = navigator.serviceWorker.register('/parking-lot-fc-sw.js', { scope: '/parking-lot-fc' });
+  const reg = await swReg, sw = reg.installing || reg.waiting || reg.active;
+  if (sw && sw.state !== 'activated') await new Promise(res => { const f = () => { if (sw.state === 'activated') { sw.removeEventListener('statechange', f); res(); } }; sw.addEventListener('statechange', f); setTimeout(res, 8000); });
+  return reg;
+}
+async function alertsOn() {                              // from a tap: the browser only asks about notifications then
+  if (!pushOK()) throw new Error('unsupported');
+  let perm = Notification.permission;
+  if (perm === 'default') perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('denied');
+  const reg = await swRegister(), { key } = await appCall({ op: 'push_key' }), want = b64u(key);
+  let sub = await reg.pushManager.getSubscription();
+  if (sub) { try { const have = new Uint8Array(sub.options.applicationServerKey); if (have.length !== want.length || have.some((x, i) => x !== want[i])) { await sub.unsubscribe(); sub = null; } } catch (e) {} }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+  await appCall({ op: 'push_sub', sub: sub.toJSON() });
+  store.alerts = true; store.alertsAt = Date.now(); save();
+}
+async function alertsOff() {
+  store.alerts = false; save();
+  try { await appCall({ op: 'push_off' }); } catch (e) {}
+  try { const reg = await navigator.serviceWorker.getRegistration('/parking-lot-fc'); const sub = reg && await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+}
+function alertsKeep() {                                   // when the page opens: refresh the server's copy (and mend a rotated subscription) at most once a day
+  if (!HOSTED || !store.alerts || !pushOK()) return;
+  if (Notification.permission !== 'granted') { store.alerts = false; save(); return; }
+  if (Date.now() - (store.alertsAt || 0) < 20 * 3600 * 1000) return;
+  alertsOn().catch(() => {});
+}
+if (HOSTED && 'serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.t === 'resub' && store.alerts) alertsOn().catch(() => {}); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); APP.deferred = e; appRefresh(); });
+window.addEventListener('appinstalled', () => { APP.deferred = null; store.installed = true; save(); toast('INSTALLED! OPEN IT FROM YOUR APPS.'); appRefresh(); });
+async function installNow() {
+  const d = APP.deferred; if (!d) return false;
+  APP.deferred = null; d.prompt();
+  let ok = false; try { ok = (await d.userChoice).outcome === 'accepted'; } catch (e) {}
+  appRefresh(); return ok;
+}
+/* iPhone: what this browser has to hand to the Home Screen app */
+function xferBundle() { return { games: store.games || {}, names: store.names, nameSet: !!store.nameSet, paint: store.paint, lastGame: store.lastGame || '', lastGameQ: store.lastGameQ || '' }; }
+async function xferMake() {
+  if (APP.code && Date.now() - APP.codeAt < 20 * 60 * 1000) return APP.code;
+  const j = await appCall({ op: 'xfer_new', bundle: xferBundle() });
+  APP.code = String(j.code || ''); APP.codeAt = Date.now();
+  if (APP.code && !isStandalone()) { try { const u = new URL(location.href); u.searchParams.set('x', APP.code); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} }   // if the iPhone adds this exact address, the app arrives with the code
+  return APP.code;
+}
+async function xferAdopt(code) {
+  const j = await appCall({ op: 'xfer_use', code });
+  const pid = String(j.pid || ''), b = j.bundle && typeof j.bundle === 'object' ? j.bundle : {};
+  if (!/^[a-z0-9]{12,32}$/.test(pid)) throw new Error('bad');
+  try { localStorage.setItem('plfc.pid', pid); } catch (e) {}
+  const g = b.games && typeof b.games === 'object' ? b.games : {}, mine = store.games = store.games || {};
+  for (const [id, v] of Object.entries(g)) if (okId(id) && v && typeof v === 'object' && !mine[id]) mine[id] = { q: v.q ? 1 : 0, at: Number(v.at) || Date.now(), st: String(v.st || '').slice(0, 40), opp: String(v.opp || '').slice(0, 10), go: !!v.go };
+  if (b.nameSet && b.names && typeof b.names === 'object') { const n = cleanName(b.names.blue); if (n) { store.names.blue = n; store.nameSet = true; } }
+  if (b.paint && typeof b.paint === 'object') { const p = Number(b.paint.blue); if (Number.isInteger(p) && p >= 0 && p < 12) store.paint.blue = p; }
+  if (okId(b.lastGame) && !store.lastGame) store.lastGame = b.lastGame;
+  if (okId(b.lastGameQ) && !store.lastGameQ) store.lastGameQ = b.lastGameQ;
+  store.alerts = false; save();                            // the subscription belongs to the old id: ask again under the new one
+  toast('YOUR GAMES ARE HERE.');
+}
+function appKind() { return isStandalone() ? 'app' : IS_IOS ? 'ios' : APP.deferred ? 'prompt' : 'browser'; }
+function stepList(items) { const ol = $('apSteps'); ol.textContent = ''; for (const t of items) { const li = document.createElement('li'); const parts = t.split('**'); parts.forEach((p, i) => { if (i % 2) { const b = document.createElement('b'); b.textContent = p; li.appendChild(b); } else li.appendChild(document.createTextNode(p)); }); ol.appendChild(li); } ol.hidden = !items.length; }
+function appRefresh() {
+  if ($('scrApp').hidden) return;
+  const kind = appKind(), canPush = pushOK(), perm = canPush ? Notification.permission : 'denied', on = !!store.alerts && perm === 'granted';
+  const body = $('apBody'), note = $('apNote');
+  $('apInstall').hidden = !APP.deferred; $('apAlerts').hidden = true; $('apTest').hidden = true; $('apCode').hidden = true; $('apXf').hidden = !(IS_IOS || isStandalone()); stepList([]); note.textContent = '';
+  $('apTitle').textContent = canPush ? 'TURN ALERTS' : 'GET THE APP';
+  if (kind === 'ios' && !canPush) {
+    $('apTitle').textContent = 'ADD IT TO YOUR HOME SCREEN';
+    body.textContent = 'On iPhone the game works like an app once it is on your Home Screen, and that is also how it can buzz you the moment it is your turn.';
+    stepList(['Tap the **Share** button in Safari (the square with an arrow).', 'Scroll down and tap **Add to Home Screen**, then **Add**.', 'Open **Parking Lot** from your Home Screen, then tap **TURN ON ALERTS**.']);
+    note.textContent = /\bSafari\b/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent) ? 'Needs iOS 16.4 or newer.' : 'Opened this from inside another app? Open the link in Safari first.';
+    if (SERVER_STORE !== false && store.games && Object.keys(store.games).length) {
+      xferMake().then(c => { if (!c || $('scrApp').hidden) return; $('apCodeV').textContent = c.slice(0, 4) + '-' + c.slice(4); $('apCode').hidden = false; const ol = $('apSteps'); if (ol.children.length === 3) { const li = document.createElement('li'); li.textContent = 'Your games are in this browser. In the app tap MOVE MY GAMES and type the code below.'; ol.appendChild(li); } }).catch(() => {});
+    }
+  } else if (!canPush) {
+    body.textContent = kind === 'app' && IS_IOS ? 'Turn alerts need iOS 16.4 or newer on this iPhone.' : "This browser can't send alerts. Chrome on Android, or Chrome, Edge, Firefox or Safari on a computer, can.";
+    if (APP.deferred) body.textContent = 'Install it and it opens like an app, full screen, from your apps.';
+  } else if (perm === 'denied') {
+    body.textContent = "Alerts are blocked for this site. Turn notifications back on in your phone's or browser's settings for it, then come back here.";
+  } else if (on) {
+    body.textContent = "ALERTS ARE ON. You'll get a buzz when it's your move, when a friend joins, and when a game ends, and not while you're looking at it.";
+    $('apAlerts').hidden = false; $('apAlerts').textContent = 'TURN ALERTS OFF'; $('apTest').hidden = false;
+  } else {
+    body.textContent = kind === 'prompt' ? "Get a buzz when it's your turn, even with the game closed. You can install it as an app too." : "Get a buzz when it's your turn, even with the game closed. No account, nothing to sign in to.";
+    $('apAlerts').hidden = false; $('apAlerts').textContent = 'TURN ON ALERTS';
+  }
+}
+function openApp(from) { APP.from = from || 'title'; showScreen('scrApp'); appRefresh(); }
+const appErr = e => (e && e.message === 'denied') ? "ALERTS WERE BLOCKED. CHANGE IT IN YOUR SETTINGS." : "COULDN'T TURN ALERTS ON. TRY AGAIN.";
+$('goApp').addEventListener('click', () => { auInit(); sfx('blip'); openApp('title'); });
+$('mAlerts').addEventListener('click', () => { auInit(); sfx('blip'); openApp('menu'); });
+$('apBack').addEventListener('click', () => { if (APP.from === 'menu') showScreen('scrMenu'); else if (APP.from === 'nudge') hideScreens(); else startDemo(); });
+$('apInstall').addEventListener('click', async () => { auInit(); sfx('blip'); await installNow(); appRefresh(); });
+$('apAlerts').addEventListener('click', async () => {
+  auInit(); sfx('blip'); if (APP.busy) return; APP.busy = true;
+  try { if (store.alerts) { await alertsOff(); toast('ALERTS OFF.'); } else { await alertsOn(); toast('ALERTS ON.'); } } catch (e) { toast(appErr(e)); }
+  APP.busy = false; appRefresh();
+});
+$('apTest').addEventListener('click', async () => {
+  auInit(); sfx('blip'); if (APP.busy) return; APP.busy = true;
+  try { const j = await appCall({ op: 'push_test' }); toast(j.sent ? 'SENT. IT SHOULD BUZZ IN A SECOND.' : "THE SERVER HAS NO ALERT FOR YOU. TURN ALERTS OFF AND ON AGAIN."); if (j.sent && j.still === false) { store.alerts = false; save(); } }
+  catch (e) { toast(e.status === 429 ? 'ONE AT A TIME.' : "COULDN'T SEND IT."); }
+  APP.busy = false; appRefresh();
+});
+$('apXfGo').addEventListener('click', async () => {
+  auInit(); sfx('blip'); const code = $('apXfIn').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 8) { toast('THE CODE IS 8 LETTERS AND NUMBERS.'); return; }
+  try { await xferAdopt(code); $('apXfIn').value = ''; appRefresh(); } catch (e) { toast(e.status === 404 ? 'THAT CODE DIDN\'T WORK. IT LASTS 30 MINUTES.' : "COULDN'T REACH THE SERVER."); }
+});
+/* the nudge: right after your first shot in a game, once in a while, offer alerts (or the install guide) */
+function alertNudge(why) {                               // after you send the link (the best moment: you're about to wait), or after a shot once the game has everyone in it
+  if (!HOSTED || G.mode !== 'online' || store.alerts) return;
+  const sd = (NET.doc && NET.doc.seats) || {}, full = (netQuad() ? SIDES4 : SIDES2).every(x => sd[x]);
+  if (why === 'shot' && !full) return;                  // the send-the-link button has the stage until a friend is in
+  const can = pushOK() ? Notification.permission !== 'denied' : (IS_IOS && !isStandalone()) || !!APP.deferred;
+  if (!can) return;
+  const n = store.nudges || 0, last = store.nudgeAt || 0;
+  if (n >= 4 || Date.now() - last < 2 * 24 * 3600 * 1000) return;
+  store.nudges = n + 1; store.nudgeAt = Date.now(); save();
+  $('nudge').firstElementChild.textContent = why === 'invite' ? "Buzz me when they join and when it's my turn?" : "Want a buzz when it's your turn?";
+  $('nudge').hidden = false; $('nudgeGo').textContent = pushOK() ? 'TURN ON ALERTS' : 'HOW';
+  clearTimeout(alertNudge.t); alertNudge.t = setTimeout(() => { $('nudge').hidden = true; }, 20000);
+}
+$('nudgeNo').addEventListener('click', () => { $('nudge').hidden = true; store.nudges = 9; save(); });
+$('nudgeGo').addEventListener('click', async () => {
+  auInit(); sfx('blip'); $('nudge').hidden = true;
+  if (!pushOK()) { openApp('nudge'); return; }
+  try { await alertsOn(); toast('ALERTS ON. WE\'LL BUZZ YOU.'); } catch (e) { toast(appErr(e)); }
+});
+/* iPhone opens every link in Safari, never in the Home Screen app, so the app gets its own way in: paste the link you were texted */
+function gameFromText(t) { const m = /[?&]g=([a-z0-9]{6,24})\b/.exec(String(t || '')); return m ? { gid: m[1], q4: /[?&]p=4\b/.test(t) } : null; }
+async function pasteLink() {
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {}
+  let g = gameFromText(t);
+  if (!g) { const a = window.prompt('Paste the game link you were sent:', ''); g = gameFromText(a); if (a && !g) toast("THAT DOESN'T LOOK LIKE A GAME LINK."); }
+  if (g) { rememberGame(g.gid, { q: g.q4 ? 1 : 0, touch: false }); openGame(g.gid, g.q4); }
+}
+$('goPaste').addEventListener('click', () => { auInit(); sfx('blip'); pasteLink(); });
+if (HOSTED) { $('goApp').hidden = false; $('goPaste').hidden = !isStandalone(); alertsKeep(); }
+if (/[?&]debug\b/.test(location.search)) window.__APP = APP;
 function saveOnlineName(side) {
   const S = CAP[side], v = cleanName($('onNm' + S).value);
   if (!v || !NET.ref || NET.side !== side) return;
@@ -2975,6 +3167,7 @@ function openMenu() {
   $('mSkip').hidden = !skip; if (skip) $('mSkip').textContent = 'SKIP ' + nameOf(mm.turn) + "'S TURN";
   const ds = driverSide(); $('mDrive').hidden = !(quadOn && botsOn() && !iDrive() && (!ds || (NET.peersKnown && !NET.here[ds])));
   $('mShare').hidden = !(HOSTED && (G.mode === 'online' || G.mode === 'text'));
+  $('mAlerts').hidden = !(HOSTED && G.mode === 'online'); $('mAlerts').textContent = store.alerts ? 'TURN ALERTS: ON' : 'TURN ALERTS';
   $('mSound').textContent = 'SOUND: ' + (store.sound ? 'ON' : 'OFF');
   $('mCam').hidden = !(A_.kind === 'quad' && !REDUCED); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON');
   showScreen('scrMenu');
@@ -3075,6 +3268,11 @@ function frame(now) {
 let booted = false;
 function boot(data) {
   if (booted) return; booted = true;
+  const xc = HOSTED && isStandalone() ? new URLSearchParams(location.search).get('x') : null;      // the Home Screen app opened with a transfer code
+  if (xc) xferAdopt(xc).catch(() => {}).then(() => { try { const u = new URL(location.href); u.searchParams.delete('x'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} bootGo(data); });
+  else bootGo(data);
+}
+function bootGo(data) {
   arenaReady = true; BG = bgFor(A_.kind);
   fit();
   if (!store.sound) $('soundLine').textContent = 'SOUND OFF';

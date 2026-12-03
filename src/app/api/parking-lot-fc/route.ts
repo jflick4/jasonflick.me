@@ -19,6 +19,9 @@ import { createClient } from "redis";
 import { tcpUrl } from "./redis-url";
 import { get as blobGet, put as blobPut, del as blobDel } from "@vercel/blob";
 import { promises as fs } from "fs";
+import { after } from "next/server";
+import { randomInt } from "crypto";
+import { planNotes, sendJobs, getVapid, cleanSub, SUB_KEY, SUB_TTL, type PushJob } from "./push";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 type Obj = { [k: string]: Json };
@@ -188,7 +191,7 @@ function docOf(h: Record<string, string>): Obj | null {
 const reply = (code: number, body: Obj) =>
   Response.json(body, { status: code, headers: { "Cache-Control": "no-store" } });
 
-async function run(R: Store, b: Obj): Promise<Result> {
+async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
   const id = String(b.id), pid = String(b.pid), K = "plfc:g:" + id, now = Date.now();
   switch (b.op) {
     case "poll": {
@@ -226,11 +229,14 @@ async function run(R: Store, b: Obj): Promise<Result> {
       if (!isObj(src) || JSON.stringify(src).length > 24000) return [400, { error: "bad document" }];
       const keys = Object.keys(src).filter((k) => DOC_KEYS.includes(k));
       const next: Obj = {};
+      let before: { match: Json; seats: Json } | null = null;
       if (b.op === "update") {
         if (!keys.length) return [400, { error: "empty patch" }];
-        const out = await pipe(R, [["HEXISTS", K, "v"], ["HMGET", K, ...keys.map((k) => "d:" + k)]]);
+        const out = await pipe(R, [["HEXISTS", K, "v"], ["HMGET", K, ...keys.map((k) => "d:" + k)], ["HMGET", K, "d:match", "d:seats"]]);
         if (!Number(out[0])) return [400, { error: "no such game" }];
         const cur = Array.isArray(out[1]) ? out[1] : [];
+        const was = Array.isArray(out[2]) ? out[2] : [];
+        before = { match: parse(was[0] == null ? null : String(was[0])), seats: parse(was[1] == null ? null : String(was[1])) };
         keys.forEach((k, i) => {
           const c = parse(cur[i] == null ? null : String(cur[i]));
           next[k] = isObj(c) && isObj(src[k]) ? merge(c, src[k] as Obj) : src[k];
@@ -240,7 +246,50 @@ async function run(R: Store, b: Obj): Promise<Result> {
       for (const k of Object.keys(next)) fields.push("d:" + k, JSON.stringify(next[k]));
       const out = await pipe(R, [["HSET", K, ...fields], ["HINCRBY", K, "v", 1], ["EXPIRE", K, TTL], ["HGETALL", K], pubCmd(id, { t: "doc", pid })]);
       const h = toObj(out[3]);
-      return [200, { v: Number(h.v || 0), doc: docOf(h) }];
+      const doc = docOf(h);
+      if (before && doc && jobs) jobs.push(...planNotes({ gid: id, writer: pid, oldMatch: isObj(before.match) ? before.match : null, oldSeats: isObj(before.seats) ? before.seats : null, doc, hash: h, now }));
+      return [200, { v: Number(h.v || 0), doc }];
+    }
+    case "push_key": {
+      return [200, { key: (await getVapid((c) => pipe(R, c))).pub }];
+    }
+    case "push_sub": {
+      const sub = cleanSub(b.sub);
+      if (!sub) return [400, { error: "bad subscription" }];
+      await pipe(R, [["SET", SUB_KEY(pid), JSON.stringify(sub), "EX", SUB_TTL]]);
+      return [200, { ok: true }];
+    }
+    case "push_off": {
+      await pipe(R, [["DEL", SUB_KEY(pid)]]);
+      return [200, { ok: true }];
+    }
+    case "push_has": {
+      return [200, { on: Number((await pipe(R, [["EXISTS", SUB_KEY(pid)]]))[0]) === 1 }];
+    }
+    case "push_test": {
+      const lim = await pipe(R, [["SET", "plfc:pt:" + pid, "1", "NX", "EX", 8]]);
+      if (lim[0] !== "OK") return [429, { error: "too fast" }];
+      const has = Number((await pipe(R, [["EXISTS", SUB_KEY(pid)]]))[0]) === 1;
+      if (!has) return [200, { sent: false, why: "no-sub" }];
+      await sendJobs((c) => pipe(R, c), [{ pid, gid: id, payload: { t: "Parking Lot FC", b: "Alerts are on. You'll hear about it here when it's your move.", u: "/parking-lot-fc", g: "test" } }]);
+      return [200, { sent: true, still: Number((await pipe(R, [["EXISTS", SUB_KEY(pid)]]))[0]) === 1 }];
+    }
+    case "xfer_new": {
+      // iPhone Home Screen apps keep their own storage: a short code carries "who I am and which games I have" across (30 minutes, single use).
+      const bundle = b.bundle;
+      if (!isObj(bundle) || JSON.stringify(bundle).length > 12000) return [400, { error: "bad bundle" }];
+      const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = ""; for (let i = 0; i < 8; i++) code += A[randomInt(A.length)];
+      await pipe(R, [["SET", "plfc:x:" + code, JSON.stringify({ pid, bundle }), "EX", 1800]]);
+      return [200, { code }];
+    }
+    case "xfer_use": {
+      const code = String(b.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (!/^[A-Z2-9]{8}$/.test(code)) return [400, { error: "bad code" }];
+      const out = await pipe(R, [["GET", "plfc:x:" + code], ["DEL", "plfc:x:" + code]]);
+      const v = parse(out[0] == null ? null : String(out[0]));
+      if (!isObj(v) || typeof v.pid !== "string" || !PID_RE.test(v.pid) && !/^[a-z0-9]{12,32}$/.test(v.pid)) return [404, { error: "no such code" }];
+      return [200, { pid: v.pid, bundle: isObj(v.bundle) ? v.bundle : {} }];
     }
     case "emit": {
       if (typeof b.topic !== "string" || !TOPICS.includes(b.topic)) return [400, { error: "bad topic" }];
@@ -406,6 +455,7 @@ export async function GET(request: Request) {
     const out: Obj = { ok: true, mail };
     if (R) { try { const t = await selftest(R); out.redis = t; out.ok = out.ok && t.ok === true; } catch (e) { out.ok = false; out.redis = { ok: false, error: String((e as Error).message || e) }; } }
     // Live streaming is an extra: if it can't run the game falls back to polling, so it doesn't fail the self-test, it's reported as `live`.
+    if (R) { try { const v = await getVapid((c) => pipe(R, c)); out.push = { ok: v.pub.length > 60 }; } catch (e) { out.push = { ok: false, error: String((e as Error).message || e).slice(0, 200) }; } }   // turn alerts: reported, not required
     if (R) { out.stream = await pubsubTest(R); }
     if (R && (out.stream as Obj).ok === true) { out.streamHttp = await streamHttpTest(request, R); }
     out.live = !!R && (out.stream as Obj | undefined)?.ok === true && (out.streamHttp as Obj | undefined)?.ok === true;
@@ -444,7 +494,9 @@ export async function POST(request: Request) {
     const isMail = typeof b.op === "string" && b.op.startsWith("mail_");
     if (!R && b.op === "tx_live") return reply(200, { live: false });        // live view needs Redis; say so quietly
     if (!R && !isMail) return reply(503, { error: "no-store" });             // live rivalries need Redis
-    const [code, body] = R ? await run(R, b) : await mailBlob(B!, b);
+    const jobs: PushJob[] = [];
+    const [code, body] = R ? await run(R, b, jobs) : await mailBlob(B!, b);
+    if (R && jobs.length) after(() => sendJobs((c) => pipe(R, c), jobs).catch(() => {}));     // alerts go out after the shot has been answered
     return reply(code, body);
   }
   catch { return reply(502, { error: "store unavailable" }); }
