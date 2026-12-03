@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A Bayesian estimate of the probability that we live in a simulation, tracked as evidence arrives.">
+<title>Simulation Odds Meter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one instrument-panel column. Three readouts first (anthropic, empirical, irreducible), then knobs, evidence log, derivation. */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --ink:#14202b; --muted:#5a6b7a; --line:#d5dde4;
+  --accent:#0b7a75; --accent-soft:#d7efed; --warn:#b5651d; --hot:#b3261e; --cool:#3a5fae; --ig-lo:#3a5fae; --ig-hi:#c2622d;
+  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c1217; --panel:#131c23; --ink:#e3ebf1; --muted:#8fa1b0; --line:#25323d;
+  --accent:#3fd0c4; --accent-soft:#123634; --warn:#e3a25d; --hot:#ff7a6e; --cool:#8aa9ff; --ig-lo:#6a8be6; --ig-hi:#d97a3f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1217; --panel:#131c23; --ink:#e3ebf1; --muted:#8fa1b0; --line:#25323d;
+  --accent:#3fd0c4; --accent-soft:#123634; --warn:#e3a25d; --hot:#ff7a6e; --cool:#8aa9ff; --ig-lo:#6a8be6; --ig-hi:#d97a3f; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--f-body)}
+.wrap{max-width:1000px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:30px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:clamp(1.7rem,4vw,2.4rem)} h3{font-size:1rem}
+p{margin:0;max-width:70ch} .muted{color:var(--muted)}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.eyebrow{font:600 .72rem/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+section{display:grid;gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.eq{font-family:var(--f-mono);font-size:clamp(.82rem,2.2vw,1rem);overflow-x:auto;padding:14px 16px;background:var(--accent-soft);border-radius:8px;white-space:pre;line-height:1.75}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:760px){.three{grid-template-columns:1fr}}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+.big{font:700 clamp(2.4rem,7vw,3.4rem)/1 var(--f-display);font-variant-numeric:tabular-nums}
+.c-acc{color:var(--accent)} .c-cool{color:var(--cool)} .c-warn{color:var(--warn)}
+.card{display:grid;gap:8px;align-content:start}
+.card p{font-size:.86rem}
+.headline{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+.headline .big{font-size:clamp(3rem,10vw,4.4rem);color:var(--accent)}
+svg text{fill:var(--muted);font:11px var(--f-mono)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 .7rem var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tbl{overflow-x:auto}
+input[type=number],input[type=text],input[type=url],input[type=date],select{font:inherit;font-family:var(--f-mono);font-size:.84rem;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;width:100%;min-width:0;box-sizing:border-box}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{font:600 .85rem var(--f-body);background:var(--accent);color:var(--panel);border:0;border-radius:6px;padding:8px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{background:transparent;color:var(--muted);border-radius:0;padding:6px 12px;font-size:.8rem}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--panel)}
+.pill{display:inline-block;font:600 .7rem var(--f-mono);padding:2px 8px;border-radius:99px;white-space:nowrap}
+.obs-yes{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.obs-part{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.obs-no{background:color-mix(in srgb,var(--hot) 16%,transparent);color:var(--hot)}
+.range{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:150px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.ctl{display:grid;gap:6px;align-content:start}
+.ctl label,.lbl{font:600 .78rem var(--f-body)}
+.ctl small{color:var(--muted);font-size:.8rem;line-height:1.45}
+.toggle{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px dashed var(--line);border-radius:8px}
+.toggle input{margin-top:5px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.form label{display:grid;gap:3px;font-size:.78rem;color:var(--muted)}
+.status{font:.8rem var(--f-mono);color:var(--muted)}
+a{color:var(--accent)}
+ol.refs{margin:0;padding-left:1.3em;display:grid;gap:6px;font-size:.9rem}
+.callout{border-left:3px solid var(--warn);padding:10px 14px;background:color-mix(in srgb,var(--warn) 8%,transparent);border-radius:0 8px 8px 0;display:grid;gap:8px}
+.del{background:transparent;color:var(--hot);padding:2px 6px;font-size:.8rem}
+.gauge{position:relative;height:18px;border-radius:9px;background:var(--line);overflow:hidden}
+.gband{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.gmark{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:var(--accent);border-radius:2px}
+.ig{--ig-ink:var(--ink);--ig-muted:var(--muted);--ig-line:var(--line);--ig-bg:var(--panel);--ig-acc:var(--accent);--ig-soft:var(--bg)}
+.ig svg{width:100%;height:auto;display:block}
+.archbar{display:flex;height:12px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header style="display:grid;gap:10px"><a href="/experiment/simulation-clock" style="font-size:.85rem;color:var(--muted)">← jasonflick.me</a>
+    <div class="eyebrow">Math Lab · side project · version 5 · Simulation Clock, audited and validated</div>
+    <h1>Simulation Odds Meter</h1>
+    <p class="muted">A Bayesian estimate of the probability that we live in a simulation, built in three layers: can simulated observers exist, how many observers like us would be simulated, and what our physics experiments say. Each layer is reported on its own, because the first two rest on philosophy and only the third rests on data.</p>
+<p class="muted" style="font-size:.82rem">This is a public snapshot of the clock as of 3 December 2026: you can move every dial, but the evidence log and readings are frozen here and updated when new results land.</p>
+  </header>
+
+  <section>
+    <div class="panel" style="display:grid;gap:14px">
+      <div class="eyebrow">Clock reading · pre-registered reference settings unless you move a dial</div>
+      <div class="headline"><div class="big mono" id="pNow">…</div><p class="muted" id="pNote" style="font-size:.88rem;flex:1 1 280px">Computing…</p></div>
+      <div style="display:grid;gap:4px">
+        <div class="gauge" role="img" id="gauge" aria-label="Clock reading with its uncertainty band"><div class="gband" id="gband"></div><div class="gmark" id="gmark"></div></div>
+        <div class="row mono muted" style="justify-content:space-between;font-size:.72rem"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+        <p class="muted" style="font-size:.8rem">Shaded band: 5–95% over the parameter ranges, weighted by the evidence. It does not include the choice of self-locating rule, which can move the reading further than the whole band.</p>
+      </div>
+      <div class="three">
+        <div class="card"><div class="lbl">1 · Anthropic probability</div><div class="big c-cool mono" id="oAnth">…</div><p class="muted">Layers 1 and 2 only: consciousness, feasibility, civilizations and observer counting. No experiments. This is where nearly all of the number comes from.</p></div>
+        <div class="card"><div class="lbl">2 · Empirical Bayes factor</div><div class="big c-acc mono" id="oBF">…</div><p class="muted">How much the evidence log has shifted the odds, simulation against base reality. 1.00× means no movement. Below 1 favours base reality.</p></div>
+        <div class="card"><div class="lbl">3 · Irreducible share</div><div class="big c-warn mono" id="oIrr">…</div><p class="muted">Of the simulation probability that remains, the part that sits in architecture H4, which no internal experiment can ever test.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">What would it take to change the odds?</div>
+    <div class="panel tbl ig" style="padding:8px"><div style="min-width:640px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1494" role="img" aria-label="Infographic: how each assumption and scenario changes the simulation reading"><rect width="1200" height="1494" style="fill:var(--ig-bg,#ffffff)"/><text x="56" y="70" style="fill:var(--ig-ink,#14202b);font:700 38px 'Space Grotesk',system-ui,sans-serif" text-anchor="start">What would it take to change the odds?</text><text x="56" y="104" style="fill:var(--ig-muted,#5a6b7a);font:400 16px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="start">Simulation Clock · today's reading 7.3% · the model's own numbers, computed 3 Dec 2026</text><text x="56" y="160" style="fill:var(--ig-ink,#14202b);font:700 20px 'Space Grotesk',system-ui,sans-serif" text-anchor="start">1  If this turned out to be true, the reading would be…</text><line x1="560" x2="560" y1="200" y2="568" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="560" y="588" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">0.5%</text><line x1="631.9532113562971" x2="631.9532113562971" y1="200" y2="568" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="631.9532113562971" y="588" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">1.0%</text><line x1="703.9064227125941" x2="703.9064227125941" y1="200" y2="568" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="703.9064227125941" y="588" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">2.0%</text><line x1="799.0233943218515" x2="799.0233943218515" y1="200" y2="568" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="799.0233943218515" y="588" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">5.0%</text><line x1="870.9766056781485" x2="870.9766056781485" y1="200" y2="568" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="870.9766056781485" y="588" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">10%</text><line x1="942.9298170344455" x2="942.9298170344455" y1="200" y2="568" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="942.9298170344455" y="588" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">20%</text><line x1="1038.046788643703" x2="1038.046788643703" y1="200" y2="568" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="1038.046788643703" y="588" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">50%</text><line x1="1110" x2="1110" y1="200" y2="568" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="1110" y="588" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">100%</text><text x="835" y="608" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="middle">reading (log scale)</text><line x1="837.6258043185667" x2="837.6258043185667" y1="194" y2="568" style="stroke:var(--ig-acc,#0b7a75);stroke-width:2"/><text x="410" y="220" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">You fully adopt the many-observers rule (SIA)</text><text x="410" y="237" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">credence in SIA set to 1</text><text x="540" y="228" style="fill:var(--ig-hi,#c2622d);font:700 17px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">98%</text><rect x="560" y="201" width="550" height="44" style="fill:var(--ig-soft,#eef3f6);opacity:.55"/><line x1="837.6258043185667" x2="1108.3426352553267" y1="223" y2="223" style="stroke:var(--ig-hi,#c2622d);stroke-width:2"/><circle cx="1108.3426352553267" cy="223" r="7" style="fill:var(--ig-hi,#c2622d);stroke:var(--ig-bg,#ffffff);stroke-width:2"><title>You fully adopt the many-observers rule (SIA): 98%</title></circle><text x="410" y="266" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">A lattice cutoff is found in physics data</text><text x="410" y="283" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">half the lattice range tested, 1-in-1,000 false-alarm rate</text><text x="540" y="274" style="fill:var(--ig-hi,#c2622d);font:700 17px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">69%</text><line x1="837.6258043185667" x2="1071.3903142703323" y1="269" y2="269" style="stroke:var(--ig-hi,#c2622d);stroke-width:2"/><circle cx="1071.3903142703323" cy="269" r="7" style="fill:var(--ig-hi,#c2622d);stroke:var(--ig-bg,#ffffff);stroke-width:2"><title>A lattice cutoff is found in physics data: 69%</title></circle><text x="410" y="312" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">We build simulations with conscious minds</text><text x="410" y="329" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">Kipping's flip</text><text x="540" y="320" style="fill:var(--ig-hi,#c2622d);font:700 17px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">54%</text><rect x="560" y="293" width="550" height="44" style="fill:var(--ig-soft,#eef3f6);opacity:.55"/><line x1="837.6258043185667" x2="1046.441497809711" y1="315" y2="315" style="stroke:var(--ig-hi,#c2622d);stroke-width:2"/><circle cx="1046.441497809711" cy="315" r="7" style="fill:var(--ig-hi,#c2622d);stroke:var(--ig-bg,#ffffff);stroke-width:2"><title>We build simulations with conscious minds: 54%</title></circle><text x="410" y="358" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">You give the many-observers rule 5% weight</text><text x="410" y="375" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">credence in SIA set to 0.05</text><text x="540" y="366" style="fill:var(--ig-hi,#c2622d);font:700 17px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">11%</text><line x1="837.6258043185667" x2="882.7218312847093" y1="361" y2="361" style="stroke:var(--ig-hi,#c2622d);stroke-width:2"/><circle cx="882.7218312847093" cy="361" r="7" style="fill:var(--ig-hi,#c2622d);stroke:var(--ig-bg,#ffffff);stroke-width:2"><title>You give the many-observers rule 5% weight: 11%</title></circle><text x="410" y="404" style="fill:var(--ig-ink,#14202b);font:700 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">Today</text><text x="410" y="421" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">8 null searches, reference settings</text><text x="540" y="412" style="fill:var(--ig-acc,#0b7a75);font:700 17px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">7.3%</text><rect x="560" y="385" width="550" height="44" style="fill:var(--ig-soft,#eef3f6);opacity:.55"/><line x1="837.6258043185667" x2="837.6258043185667" y1="407" y2="407" style="stroke:var(--ig-acc,#0b7a75);stroke-width:2"/><circle cx="837.6258043185667" cy="407" r="9" style="fill:var(--ig-acc,#0b7a75);stroke:var(--ig-bg,#ffffff);stroke-width:2"><title>Today: 7.3%</title></circle><text x="410" y="450" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">Every testable search comes up empty</text><text x="410" y="467" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">the floor: only sealed simulations survive</text><text x="540" y="458" style="fill:var(--ig-lo,#3a5fae);font:700 17px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">4.4%</text><line x1="837.6258043185667" x2="786.2883907868186" y1="453" y2="453" style="stroke:var(--ig-lo,#3a5fae);stroke-width:2"/><circle cx="786.2883907868186" cy="453" r="7" style="fill:var(--ig-lo,#3a5fae);stroke:var(--ig-bg,#ffffff);stroke-width:2"><title>Every testable search comes up empty: 4.4%</title></circle><text x="410" y="496" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">Civilizations almost never run them</text><text x="410" y="513" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">f_I set to 0.01–0.1%</text><text x="540" y="504" style="fill:var(--ig-lo,#3a5fae);font:700 17px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">2.3%</text><rect x="560" y="477" width="550" height="44" style="fill:var(--ig-soft,#eef3f6);opacity:.55"/><line x1="837.6258043185667" x2="717.489435584167" y1="499" y2="499" style="stroke:var(--ig-lo,#3a5fae);stroke-width:2"/><circle cx="717.489435584167" cy="499" r="7" style="fill:var(--ig-lo,#3a5fae);stroke:var(--ig-bg,#ffffff);stroke-width:2"><title>Civilizations almost never run them: 2.3%</title></circle><text x="410" y="542" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">Simulated minds can't be conscious</text><text x="410" y="559" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">or physics can't run a world like ours</text><text x="540" y="550" style="fill:var(--ig-lo,#3a5fae);font:700 17px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">0%</text><line x1="837.6258043185667" x2="566" y1="545" y2="545" style="stroke:var(--ig-lo,#3a5fae);stroke-width:2"/><path d="M 560 545 l 10 -7 v 14 z" style="fill:var(--ig-lo,#3a5fae)"><title>Simulated minds can't be conscious: 0%</title></path><text x="576" y="537" style="fill:var(--ig-muted,#5a6b7a);font:400 11px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">off the scale: 0%</text><text x="56" y="648" style="fill:var(--ig-ink,#14202b);font:700 20px 'Space Grotesk',system-ui,sans-serif" text-anchor="start">2  Which dial matters most? Each bar sweeps one input from low to high, others held at reference</text><line x1="430" x2="430" y1="700" y2="1194" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="430" y="1214" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">0.5%</text><line x1="555.894222555102" x2="555.894222555102" y1="700" y2="1194" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="555.894222555102" y="1214" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">1.0%</text><line x1="681.7884451102042" x2="681.7884451102042" y1="700" y2="1194" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="681.7884451102042" y="1214" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">2.0%</text><line x1="848.2115548897958" x2="848.2115548897958" y1="700" y2="1194" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="848.2115548897958" y="1214" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">5.0%</text><line x1="974.105777444898" x2="974.105777444898" y1="700" y2="1194" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="974.105777444898" y="1214" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">10%</text><line x1="1100" x2="1100" y1="700" y2="1194" style="stroke:var(--ig-line,#d5dde4);stroke-width:1"/><text x="1100" y="1214" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'JetBrains Mono',ui-monospace,monospace" text-anchor="middle">20%</text><text x="765" y="1236" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="middle">reading (log scale)</text><text x="414" y="736" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">C: simulated minds conscious</text><rect x="512.7310588533007" y="718" width="402.0218927814569" height="24" rx="4" style="fill:var(--ig-lo,#3a5fae)"><title>C: simulated minds conscious = 1–10%: 0.8%</title></rect><text x="520.7310588533007" y="735" style="fill:#ffffff;font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">1–10% → 0.8%</text><rect x="916.7529516347577" y="718" width="106.86022777745552" height="24" rx="4" style="fill:var(--ig-hi,#c2622d)"><title>C: simulated minds conscious = 80–99%: 13%</title></rect><text x="1029.6131794122132" y="735" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">80–99% → 13%</text><text x="414" y="790" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">F: physics allows it</text><rect x="479.6271735030042" y="772" width="435.12577813175346" height="24" rx="4" style="fill:var(--ig-lo,#3a5fae)"><title>F: physics allows it = 1–10%: 0.7%</title></rect><text x="487.6271735030042" y="789" style="fill:#ffffff;font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">1–10% → 0.7%</text><rect x="916.7529516347577" y="772" width="73.66528630804748" height="24" rx="4" style="fill:var(--ig-hi,#c2622d)"><title>F: physics allows it = 80–100%: 11%</title></rect><text x="996.4182379428051" y="789" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">80–100% → 11%</text><text x="414" y="844" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">Upper cap on N</text><rect x="639.3446954856086" y="826" width="275.4082561491491" height="24" rx="4" style="fill:var(--ig-lo,#3a5fae)"><title>Upper cap on N = 10³: 1.6%</title></rect><text x="647.3446954856086" y="843" style="fill:#ffffff;font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">10³ → 1.6%</text><rect x="916.7529516347577" y="826" width="147.40642004732422" height="24" rx="4" style="fill:var(--ig-hi,#c2622d)"><title>Upper cap on N = 10¹²: 16%</title></rect><text x="1070.1593716820819" y="843" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">10¹² → 16%</text><text x="414" y="898" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">f_I: civilizations that run them</text><rect x="705.5542064040949" y="880" width="209.19874523066278" height="24" rx="4" style="fill:var(--ig-lo,#3a5fae)"><title>f_I: civilizations that run them = 0.01–0.1%: 2.3%</title></rect><text x="713.5542064040949" y="897" style="fill:#ffffff;font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">0.01–0.1% → 2.3%</text><rect x="916.7529516347577" y="880" width="105.38597363387964" height="24" rx="4" style="fill:var(--ig-hi,#c2622d)"><title>f_I: civilizations that run them = 10–100%: 13%</title></rect><text x="1028.1389252686372" y="897" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">10–100% → 13%</text><text x="414" y="952" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">f_p: civilizations that get there</text><rect x="801.427804636836" y="934" width="113.3251469979217" height="24" rx="4" style="fill:var(--ig-lo,#3a5fae)"><title>f_p: civilizations that get there = 0.1–1%: 3.9%</title></rect><text x="795.427804636836" y="951" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">0.1–1% → 3.9%</text><rect x="916.7529516347577" y="934" width="73.52702054171527" height="24" rx="4" style="fill:var(--ig-hi,#c2622d)"><title>f_p: civilizations that get there = 10–100%: 11%</title></rect><text x="996.2799721764729" y="951" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">10–100% → 11%</text><text x="414" y="1006" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">Experiments so far</text><rect x="916.7529516347577" y="988" width="26.918986579823468" height="24" rx="4" style="fill:var(--ig-hi,#c2622d)"><title>Experiments so far = none: 8.5%</title></rect><text x="949.6719382145811" y="1005" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">none → 8.5%</text><rect x="825.9295282914218" y="988" width="88.82342334333589" height="24" rx="4" style="fill:var(--ig-lo,#3a5fae)"><title>Experiments so far = every test empty: 4.4%</title></rect><text x="819.9295282914218" y="1005" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">every test empty → 4.4%</text><text x="414" y="1060" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">r: observers per run</text><rect x="865.8051005741211" y="1042" width="48.947851060636594" height="24" rx="4" style="fill:var(--ig-lo,#3a5fae)"><title>r: observers per run = 1–10%: 5.5%</title></rect><text x="859.8051005741211" y="1059" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">1–10% → 5.5%</text><rect x="916.7529516347577" y="1042" width="38.447004418177926" height="24" rx="4" style="fill:var(--ig-hi,#c2622d)"><title>r: observers per run = 10–100%: 9.0%</title></rect><text x="961.1999560529356" y="1059" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">10–100% → 9.0%</text><text x="414" y="1114" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">SIA credence</text><text x="907.7529516347577" y="1113" style="fill:var(--ig-muted,#5a6b7a);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">0 (reference)</text><rect x="916.7529516347577" y="1096" width="77.90306976173065" height="24" rx="4" style="fill:var(--ig-hi,#c2622d)"><title>SIA credence = 0.05: 11%</title></rect><text x="1000.6560213964883" y="1113" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">0.05 → 11%</text><text x="414" y="1168" style="fill:var(--ig-ink,#14202b);font:600 15px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="end">H4 share (untestable sims)</text><rect x="896.3463804074738" y="1150" width="18.406571227283848" height="24" rx="4" style="fill:var(--ig-lo,#3a5fae)"><title>H4 share (untestable sims) = 20%: 6.5%</title></rect><text x="890.3463804074738" y="1167" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="end">20% → 6.5%</text><rect x="916.7529516347577" y="1150" width="16.338365357955354" height="24" rx="4" style="fill:var(--ig-hi,#c2622d)"><title>H4 share (untestable sims) = 80%: 8.0%</title></rect><text x="939.091316992713" y="1167" style="fill:var(--ig-ink,#14202b);font:400 12.5px 'JetBrains Mono',ui-monospace,monospace" text-anchor="start">80% → 8.0%</text><line x1="915.7529516347577" x2="915.7529516347577" y1="694" y2="1194" style="stroke:var(--ig-acc,#0b7a75);stroke-width:2.5"/><text x="915.7529516347577" y="688" style="fill:var(--ig-acc,#0b7a75);font:600 13px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="middle">today 7.3%</text><rect x="430" y="1250" width="14" height="14" rx="3" style="fill:var(--ig-lo,#3a5fae)"/><text x="452" y="1262" style="fill:var(--ig-muted,#5a6b7a);font:400 13px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="start">lowers the reading</text><rect x="610" y="1250" width="14" height="14" rx="3" style="fill:var(--ig-hi,#c2622d)"/><text x="632" y="1262" style="fill:var(--ig-muted,#5a6b7a);font:400 13px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="start">raises the reading</text><rect x="40" y="1290" width="1120" height="150" rx="10" style="fill:var(--ig-soft,#eef3f6)"/><text x="64" y="1324" style="fill:var(--ig-ink,#14202b);font:400 16px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="start">•  Philosophy outweighs physics: consciousness, the cap on N and the counting rule each move it more than every experiment so far.</text><text x="64" y="1362" style="fill:var(--ig-ink,#14202b);font:400 16px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="start">•  Failed searches only ever push it down a little. Even if every testable design were ruled out, it would sit at 4.4%, not 0%.</text><text x="64" y="1400" style="fill:var(--ig-ink,#14202b);font:400 16px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="start">•  Only three things push it past 50%: building conscious simulations, finding a real glitch, or fully adopting SIA.</text><text x="56" y="1464" style="fill:var(--ig-muted,#5a6b7a);font:400 12px 'IBM Plex Sans',system-ui,sans-serif" text-anchor="start">Model: Simulation Odds Meter v5. Ranges and coverage values are documented judgments, not measurements.</text></svg></div></div>
+    <p class="muted" style="font-size:.82rem">Every number here comes from running this page's model at its reference settings, one change at a time. Hover a dot or bar for its value. The same graphic is available as a <a href="/simulation-clock/simulation-odds-infographic.png">PNG</a> and an <a href="/simulation-clock/simulation-odds-infographic.svg">SVG</a>.</p>
+  </section>
+
+  <section>
+    <div class="two">
+      <div class="panel" style="display:grid;gap:8px">
+        <div class="eyebrow">Where the estimate can go</div>
+        <svg id="traj" viewBox="0 0 360 220" role="img" aria-label="Posterior as the testable architectures are searched" style="width:100%;height:auto"></svg>
+        <p class="muted" style="font-size:.8rem">Horizontal axis: how much of H1–H3 future experiments cover, on top of today's log. Solid line: every search keeps coming back empty, so the posterior falls to the H4 floor. Dashed line: a signature turns up with a 1-in-1000 chance of having another explanation. The dot is today.</p>
+      </div>
+      <div class="panel" style="display:grid;gap:8px">
+        <div class="eyebrow">Spread of the estimate</div>
+        <div class="row" style="gap:22px">
+          <div><div class="mono" style="font:600 1.2rem var(--f-mono)" id="sMed">…</div><span class="muted" style="font-size:.8rem">median per-draw value (robustness, not a credence)</span></div>
+          <div><div class="mono" style="font:600 1.2rem var(--f-mono)" id="sCI">…</div><span class="muted" style="font-size:.8rem">5–95%, weighted by the evidence</span></div>
+          <div><div class="mono" style="font:600 1.2rem var(--f-mono)" id="sFloor">…</div><span class="muted" style="font-size:.8rem">floor if H1–H3 are all excluded</span></div>
+        </div>
+        <div class="mono" style="font-size:.8rem" id="capSens">N-cap sensitivity: computing…</div>
+        <svg id="sens" viewBox="0 0 360 150" role="img" aria-label="Which inputs drive the estimate" style="width:100%;height:auto"></svg>
+        <p class="muted" style="font-size:.8rem">Rank correlation of each input with the per-draw posterior. Colour shows whether the input could ever be measured. The long bars are the ones nobody can observe.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">The equation</div>
+    <div class="eq">Layer 1   q = C · F                              can simulated observers exist at all?
+Layer 2   Y = f_p · f_I · N · r                  simulated observers per real one, if so
+          SSA, gates outside:  P = q·Y/(1+Y)
+          SIA (or gates inside): P = q·Y/(1+q·Y), with each draw weighted by (1+q·Y)
+Layer 3   P(D | sim)  = Σ_a w_a · Π_channels (1 − s_a,ch) · Π_signals P(sig | a)
+          P(D | base) = Π_signals ε
+          P(sig | a) = d + (1 − d)·ε for the tagged architecture, ε otherwise
+          a ∈ {H1 lattice, H2 finite compute, H3 adaptive rendering, H4 indistinguishable}
+Posterior P(sim | D) = Σ_draws ω·P·P(D|sim) / Σ_draws ω·[P·P(D|sim) + (1−P)·P(D|base)]</div>
+    <p>The last line is the fix for the review's strongest point. Version 1 averaged each draw's posterior. The right posterior weights each draw by how well it predicted the evidence, which means summing numerator and denominator separately. With today's evidence the difference is small, but it would grow once a signal arrives.</p>
+    <p>One result came out of the rebuild. The review's "gates inside or outside the ratio" question turns out to be the SSA versus SIA question in disguise. If <span class="mono">C</span> and <span class="mono">F</span> are credences about single global facts, then counting observers across the open-gate and closed-gate worlds (SIA) gives exactly <span class="mono">qY/(1+qY)</span>, the "inside" formula. The SSA reading gives the "outside" one. So the toggle below has one switch for both.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Assumptions · switch them and watch the three readouts</div>
+    <div class="controls">
+      <div class="panel ctl">
+        <label for="lam">Credence in SIA over SSA <span class="mono" id="lamV"></span></label>
+        <input type="range" id="lam" min="0" max="1" step="0.01">
+        <small>Model averaging over the two self-locating rules. λ is your credence in SIA before the evidence. The evidence updates it, λ′ = λ·Z_SIA / (λ·Z_SIA + (1 − λ)·Z_SSA), where Z is how well each rule predicted the log, and the reading is (1 − λ′)·SSA + λ′·SIA. SSA (Bostrom, Kipping) weighs each possible world by its prior. SIA also weighs it by how many observers like us it holds, and alone returns about 98%. The reference setting is λ = 0. SIA's answer is set almost entirely by the top of the N range, the least-known number in the model, so a reading built on it would mostly report where we chose to cap N. Even λ = 0.05 lifts the reading to about 12%, so this dial matters more than any experiment.</small>
+      </div>
+      <div class="panel ctl">
+        <label for="rhoRes">Resource coupling: f_p ↔ N <span class="mono" id="rhoResV"></span></label>
+        <input type="range" id="rhoRes" min="-0.9" max="0.9" step="0.1">
+        <label for="rhoEth">Ethics coupling: C ↔ f_I <span class="mono" id="rhoEthV"></span></label>
+        <input type="range" id="rhoEth" min="-0.9" max="0.9" step="0.1">
+        <small>Correlations through a Gaussian copula. A positive resource coupling means civilizations that get far also run more simulations. A negative ethics coupling means that knowing simulated minds are conscious makes civilizations less willing to run them. No data exists for either, so both default to 0.</small>
+      </div>
+      <div class="panel ctl">
+        <span class="lbl">Simulation architectures, prior weights</span>
+        <div class="archbar" id="archbar" aria-hidden="true"></div>
+        <div id="archInputs" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px"></div>
+        <small>Weights are drawn from a Dirichlet around these means with concentration <span class="mono" id="concV"></span>, so they are uncertain too. H4 is the sealed case.</small>
+      </div>
+    </div>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>Factor</th><th>Meaning</th><th>Low / high</th><th>Observable?</th><th>What would move it</th></tr></thead>
+        <tbody id="params"></tbody>
+      </table>
+    </div>
+    <div class="toggle">
+      <input type="checkbox" id="mBuilt">
+      <label for="mBuilt"><b>Milestone: we have built simulations with minds we judge conscious.</b><br><span class="muted" style="font-size:.88rem">Kipping's flip, done as a parameter update rather than a separate Bayes factor. Seeing it ourselves sets <span class="mono">C = F = 1</span> and raises the floors of <span class="mono">f_p</span> to 0.1 and <span class="mono">f_I</span> to 0.01. It does not settle the question: we could be the first civilization to do it, and <span class="mono">N</span> stays unknown.</span></label>
+    </div>
+    <div class="row"><button id="saveCfg" hidden style="display:none">Save assumptions</button><button class="ghost" id="resetCfg">Restore defaults</button><span class="status" id="cfgStatus"></span></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Evidence log</div>
+    <p>Each experiment is tagged with the architecture it could catch and the channel it probes. Within one channel only the strongest result counts, so Fermi and LHAASO no longer stack. Across channels, results combine as independent. The coverage <span class="mono">s</span> is the share of that architecture's prior parameter space the result rules out, and the note on each entry gives the prior it was computed against. For a positive signal, <span class="mono">ε</span> must include the chance that ordinary new physics explains it.</p>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>Date</th><th>Result</th><th>Arch · channel</th><th class="mono">s or d / ε</th><th></th></tr></thead>
+        <tbody id="evid"><tr><td colspan="5" class="muted">Loading the log…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="panel tbl">
+      <table><thead><tr><th>Architecture</th><th>Combined coverage so far</th><th>What it predicts</th></tr></thead><tbody id="archTbl"></tbody></table>
+    </div>
+    <form class="panel form" id="addForm" hidden style="display:none">
+      <label>Date<input type="date" id="fDate" required></label>
+      <label style="grid-column:span 2">What was observed<input type="text" id="fTitle" required placeholder="e.g. Auger 2027: no lattice-aligned anisotropy above 50 EeV"></label>
+      <label>Kind<select id="fKind"><option value="null">Null search</option><option value="signal">Positive signal</option></select></label>
+      <label>Architecture<select id="fArch"><option>H1</option><option>H2</option><option>H3</option></select></label>
+      <label>Channel<input type="text" id="fCh" placeholder="lattice-scale" required></label>
+      <label>Coverage s or detection d<input type="number" id="fS" min="0" max="1" step="0.001" value="0.05" required></label>
+      <label>ε, signals only<input type="number" id="fE" min="0.0000001" max="1" step="any" value="0.001"></label>
+      <label style="grid-column:span 2">Source link<input type="url" id="fSrc" placeholder="https://arxiv.org/abs/…"></label>
+      <label style="grid-column:span 2">How s was computed<input type="text" id="fNote" placeholder="prior range and the bound it was compared with"></label>
+      <div class="row" style="align-self:end"><button type="submit">Add to log</button><span class="status" id="addStatus"></span></div>
+    </form>
+  </section>
+
+  <section>
+    <div class="eyebrow">Readings history</div>
+    <p>Like the Doomsday Clock, a reading only means something next to the earlier ones. Each recorded reading freezes the headline, band, settings and evidence count on that date. Past readings are never edited; a model change gets a new reading with a new version label.</p>
+    <div class="panel tbl"><table>
+      <thead><tr><th>Date</th><th>Version</th><th class="mono">Reading</th><th class="mono">Band</th><th class="mono">Anthropic · BF · irreducible</th><th>Note</th></tr></thead>
+      <tbody id="readings"><tr><td colspan="6" class="muted">Loading readings…</td></tr></tbody>
+    </table></div>
+    <div class="row" hidden style="display:none"><button id="recBtn" type="button">Record today's reading</button><span class="status" id="recStatus">Records the reading as shown, with the current dial settings.</span></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Indicators to watch, and what each would do to the reading</div>
+    <p>The effect column comes from running this model, not from the reviewer's illustrative likelihood ratios. Indicators about our own technology (compute efficiency, brain simulation) are not likelihood ratios at all. They tell us about the parameters <span class="mono">F</span>, <span class="mono">C</span> and <span class="mono">f_p</span>, so they move the anthropic layer, not the evidence layer.</p>
+    <div class="panel tbl"><table>
+      <thead><tr><th>Indicator</th><th>Source · cadence</th><th>Updates</th><th>Effect in this model (reference settings, from 7.3%)</th></tr></thead>
+      <tbody>
+        <tr><td>Lorentz-violation and lattice bounds</td><td>Fermi-LAT, LHAASO, MAGIC, Auger · per major burst, yearly reviews</td><td>H1 coverage</td><td>Lattice-scale coverage 0.5 → 0.75: about −0.2 points</td></tr>
+        <tr><td>Complexity-dependent quantum errors</td><td>Random circuit sampling, error-correction papers · yearly</td><td>H2 coverage</td><td>Coverage 0.3 → 0.6: about −0.5 points</td></tr>
+        <tr><td>First direct test of render-on-demand</td><td>Delayed-choice proposals (Campbell et al.) · event-driven</td><td>H3 coverage</td><td>A null covering 0.3 of H3: about −0.4 points</td></tr>
+        <tr><td>Drift of constants, spacetime noise, neutrino decoherence</td><td>Clock comparisons, interferometers, IceCube · continuous</td><td>H1, H2 coverage</td><td>Small each; together they set the floor approach</td></tr>
+        <tr><td>Compute efficiency toward the Landauer limit (kT ln 2 ≈ 2.9 × 10⁻²¹ J per bit at 300 K)</td><td>Green500, Koomey-style surveys · twice yearly</td><td>F</td><td>F's range shifting from 0.2–1 to 0.5–1: about +1.8 points</td></tr>
+        <tr><td>Whole-brain emulation scale</td><td>FlyWire connectome (2024), MICrONS mouse cortex (2025), emulation reports · yearly</td><td>C, f_p</td><td>C's range narrowing to 0.5–0.9: about +3 points</td></tr>
+        <tr><td>We run conscious-seeming simulated minds</td><td>Event-driven</td><td>Milestone</td><td>Toggle: about 54%</td></tr>
+        <tr><td>A positive artifact with a stated false-alarm rate</td><td>Any peer-reviewed detection · event-driven</td><td>Signal entry</td><td>H1 signal, d = 0.5: ε = 10⁻¹ gives 9%, ε = 10⁻³ gives 69%, ε = 10⁻⁶ gives ~100%</td></tr>
+      </tbody></table></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Which experiment would move the clock most</div>
+    <p>For each candidate, the model is asked two questions: how far the reading is expected to move, averaged over a null and a detection, and how many bits of information the outcome carries about "simulated or not". The coverage gains are judgment calls, listed so they can be argued with. ε is 10⁻³, the chance that ordinary new physics would produce the same signal.</p>
+    <div class="panel tbl"><table>
+      <thead><tr><th>Experiment</th><th>Architecture · coverage gain</th><th>Effort</th><th class="mono">If null</th><th class="mono">If signal</th><th class="mono">Expected move</th><th class="mono">Information</th></tr></thead>
+      <tbody>
+        <tr><td><b>Error scaling in larger quantum processors</b></td><td>H2 · 0.30 → 0.50</td><td>Analysis of industry data, ~$1M</td><td class="mono">6.9%</td><td class="mono">80%</td><td class="mono">0.68 pt</td><td class="mono">11.0 mbit</td></tr>
+        <tr><td><b>Render-on-demand tabletop test</b> (Campbell et al.)</td><td>H3 · 0 → 0.20</td><td>Tabletop, ~$1M</td><td class="mono">7.0%</td><td class="mono">74%</td><td class="mono">0.48 pt</td><td class="mono">7.2 mbit</td></tr>
+        <tr><td>Neutrino decoherence (IceCube-Gen2, KM3NeT)</td><td>H2 · 0.10 → 0.20</td><td>Flagship, already planned</td><td class="mono">7.1%</td><td class="mono">62%</td><td class="mono">0.26 pt</td><td class="mono">3.4 mbit</td></tr>
+        <tr><td>Thorium-229 nuclear clock, drift of α</td><td>H2 · 0.05 → 0.15</td><td>Lab, ~$10M</td><td class="mono">7.1%</td><td class="mono">60%</td><td class="mono">0.25 pt</td><td class="mono">3.2 mbit</td></tr>
+        <tr><td>Holographic-noise interferometers (GQuEST-class)</td><td>H1 · 0.05 → 0.25</td><td>Lab, ~$10M</td><td class="mono">7.15%</td><td class="mono">50%</td><td class="mono">0.16 pt</td><td class="mono">1.7 mbit</td></tr>
+        <tr><td>Gamma-ray Lorentz-violation bounds 10× tighter (CTAO, LHAASO)</td><td>H1 · 0.50 → 0.56</td><td>Existing facilities</td><td class="mono">7.19%</td><td class="mono">38%</td><td class="mono">0.09 pt</td><td class="mono">0.8 mbit</td></tr>
+        <tr><td>Cosmic-ray lattice-axis anisotropy (AugerPrime)</td><td>H1 · 0.50 → 0.55</td><td>Existing facility</td><td class="mono">7.19%</td><td class="mono">34%</td><td class="mono">0.07 pt</td><td class="mono">0.6 mbit</td></tr>
+        <tr><td>Gravitational-wave dispersion (LISA, Einstein Telescope)</td><td>H1 · 0.02 → 0.04</td><td>Flagship, &gt;$1B</td><td class="mono">7.22%</td><td class="mono">14%</td><td class="mono">0.02 pt</td><td class="mono">0.04 mbit</td></tr>
+      </tbody></table></div>
+    <p>Three things stand out. The cheapest tests win: no test has yet targeted H3, and nobody has yet looked at quantum-processor error data for this purpose. The well-funded physics bounds come last, because they keep tightening a lattice channel that is already half covered. And every experiment's expected move is under one point, because a null is by far the likeliest outcome and moves little. Setting the SIA credence to 0.05 moves the reading about 4 points, more than all eight experiments combined. If ε rises to 10⁻², information roughly halves, so ruling out ordinary new-physics explanations is worth as much as raw sensitivity. Code: <span class="mono">simulation-odds/voi.js</span> in the lab's project files.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Does the search rule work on a real case? AF447</div>
+    <p>The clock's evidence layer is the update rule of Bayesian search theory. In 2011 that rule pointed searchers to the wreck of Air France 447 after two years of failed searches (<a href="https://arxiv.org/abs/1405.4720">Stone et al. 2014</a>; <a href="https://www.metsci.com/wp-content/uploads/2019/08/Search-Analysis-for-the-Underwater-Wreckage-of-Air-France-Flight-447.pdf">Metron report</a>). I rebuilt as much of that analysis as the published text allows and ran the same null-update rule cell by cell on 1-NM cells inside the 40-NM circle.</p>
+    <div class="panel tbl"><table>
+      <thead><tr><th>Map</th><th class="mono">Wreck cell rank</th><th class="mono">Probability ranked above it</th><th class="mono">Density vs uniform</th></tr></thead>
+      <tbody>
+        <tr><td>Uniform over the circle</td><td class="mono">all tied</td><td class="mono">50% on average</td><td class="mono">1.0×</td></tr>
+        <tr><td>Prior only (impact model plus uniform)</td><td class="mono">97 of 5,024 (top 1.9%)</td><td class="mono">11.6%</td><td class="mono">5.3×</td></tr>
+        <tr><td>After 2009–10 searches, beacons assumed working</td><td class="mono">492 (top 9.8%)</td><td class="mono">44.8%</td><td class="mono">2.3×</td></tr>
+        <tr><td><b>After 2009–10 searches, beacons assumed failed</b></td><td class="mono"><b>97 (top 1.9%)</b></td><td class="mono"><b>13.8%</b></td><td class="mono"><b>6.4×</b></td></tr>
+      </tbody></table></div>
+    <div class="callout">
+      <p><b>What this shows.</b> The rule is implemented consistently, and it reproduces the paper's central lesson. If you trust a detector that had in fact failed (the pingers), null searches wrongly clear the right spot and push the wreck down to the top 10%. If you allow for the failure, the wreck sits in the top 2% of cells.</p>
+      <p><b>What it does not show.</b> This is a weak validation. The wreck ranks high mainly because of the impact-model prior, which was centred on the last known position, not because of anything the searches added. The reverse-drift part of the original prior (30% weight) needs ocean-current data that isn't published, so I left it out. The 2009 sonar and 2010 search areas appear only in figures, so I approximated them; three different approximations give the same rank. The wreck position is the crash-site coordinate listed on Wikipedia, 5.4 NM north-north-east of the last known position, which agrees with the paper's "near the center".</p>
+      <p><b>Why it matters for the clock.</b> AF447 is the failure mode to watch for. Coverage values <span class="mono">s</span> assume our instruments would have seen a leak. If a simulator patches the places we look, our nulls clear ground that was never really searched, exactly as the failed pingers did. That is why the clock keeps H4 and adaptive simulators outside the reach of evidence.</p>
+    </div>
+    <p class="muted" style="font-size:.85rem">Code: <a class="mono" href="/simulation-clock/af447_retrodiction.js">af447_retrodiction.js</a>.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">In plain words</div>
+    <div class="panel" style="display:grid;gap:10px">
+      <p>Some philosophers argue that if future civilizations can build computer worlds with conscious people in them, and they build many, then most people with lives like ours would be living inside those worlds. Whether that is true depends on things nobody can check: whether computers can be conscious, whether civilizations survive long enough, whether they would want to, and even how you count "people like us".</p>
+      <p>Physics experiments can check one narrow part of it. If our world ran on a simple computer grid or a tight budget, we might see tiny glitches, such as light of different energies travelling at slightly different speeds. We have looked hard and found none. That nudges the number down a little.</p>
+      <p>The number can jump up a lot only if someone finds a real glitch that ordinary physics cannot explain. It can never fall to zero just because we keep not finding one, because a well-made simulation might never glitch at all. Today's reading is low, and the band around it is wide.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Integrity rules</div>
+    <div class="panel tbl"><table>
+      <thead><tr><th>Where the number could be tuned</th><th>How much it can move</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td>Self-locating rule (SSA, SIA or a mix)</td><td>7% to 98%</td><td>Reference is SSA, λ = 0. Any other λ must be shown next to the reading.</td></tr>
+        <tr><td>Upper cap on N</td><td>Caps of 10³, 10⁶ and 10¹² give 1.6%, 7.3% and 16%</td><td>The cap is pre-registered at 10⁶ and changed only with a new version label.</td></tr>
+        <tr><td>Architecture weights, especially H4</td><td>Sets the floor and how far experiments can move the reading</td><td>Weights are fixed per version and published with each reading.</td></tr>
+        <tr><td>Coverage values s</td><td>Each entry is a judgment</td><td>Every entry records the prior it was computed against. Entries are added, never quietly edited.</td></tr>
+        <tr><td>Signal threshold ε</td><td>Decides whether a claim moves the reading at all</td><td>ε must include ordinary new-physics explanations and be set before the result is weighed.</td></tr>
+        <tr><td>Counting one fact twice</td><td>A shared hardware trend applied through two indicators, or a level re-applied every year, compounds silently</td><td>Each datum feeds exactly one block: experiments feed coverage only, technology indicators feed parameter ranges only. Ranges move only on surprises relative to trend, not on the level each year.</td></tr>
+        <tr><td>Selective evidence</td><td>Leaving out inconvenient nulls inflates the reading</td><td>Every search for a channel goes in, including ones that found nothing.</td></tr>
+      </tbody></table></div>
+    <p class="muted" style="font-size:.88rem">The page source is the full pipeline, so anyone can rerun a reading. An independent review panel with fixed terms, as the second review suggests, would be the next step if this ever went public. It cannot be set up from here.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Can it ever reach 100%?</div>
+    <div class="callout">
+      <p><b>If we are not simulated</b>, experiments keep coming back empty. H1 to H3 get squeezed out and the posterior falls to the floor set by H4. It never reaches zero.</p>
+      <p><b>If we are simulated in a testable way</b> (H1 to H3), one clean signature can push the posterior high. How high depends on <span class="mono">ε</span>, and so on how well "new physics" can be ruled out as the explanation.</p>
+      <p><b>If we are simulated in a sealed way</b> (H4), the evidence layer never moves. Its Bayes factor is exactly 1 by definition.</p>
+      <p><b>If the simulators patch the places we look</b>, coverage never really accumulates and the reading stays at the anthropic value. The floor assumes they don't, so an adaptive simulator belongs in H4.</p>
+    </div>
+    <p>So the meter tracks the truth only in the testable cases. The anthropic layer sets the starting point and cannot be measured from inside. Switching SSA to SIA moves the answer from single digits to above 90%. No experiment can do that, which says more about how fragile the number is than any experiment so far.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">What the three reviews changed</div>
+    <div class="panel tbl"><table>
+      <thead><tr><th>Review point</th><th>Verdict</th><th>What changed</th></tr></thead>
+      <tbody>
+        <tr><td>Averaging per-draw posteriors is not the Bayesian posterior</td><td><span class="pill obs-yes">Correct</span></td><td>Draws are now weighted by their marginal likelihood.</td></tr>
+        <tr><td>One global S = 14% has no defined denominator</td><td><span class="pill obs-yes">Correct</span></td><td>Coverage is per architecture and per channel, each against a stated parameter prior. H4 has none by definition.</td></tr>
+        <tr><td>Fermi and LHAASO were double-counted</td><td><span class="pill obs-yes">Correct</span></td><td>Only the best result in each channel counts.</td></tr>
+        <tr><td>Report anthropic, empirical and irreducible outputs separately</td><td><span class="pill obs-yes">Correct</span></td><td>These are now the three readouts.</td></tr>
+        <tr><td>Gate placement swings the result 10% to 91%</td><td><span class="pill obs-part">Right, but deeper</span></td><td>It is the SSA versus SIA choice. One toggle now covers both. The 91% figure in the review came from a single point with Y = 100. Over the full ranges, SSA gives single digits and SIA gives above 90%.</td></tr>
+        <tr><td>The inputs are correlated</td><td><span class="pill obs-part">Plausible, no data</span></td><td>Two copula sliders, defaulting to 0. At ±0.5 the posterior moves by about 0.1 point.</td></tr>
+        <tr><td>Kipping's flip needs a separate B_tech</td><td><span class="pill obs-part">Same thing</span></td><td>The milestone is the same update applied to the parameters it informs. It now also raises the floor of f_I.</td></tr>
+        <tr><td>A null result is not guaranteed under base reality</td><td><span class="pill obs-no">Negligible</span></td><td>A false alarm under base reality multiplies a null result by 1 − ε ≈ 0.999. Left out.</td></tr>
+        <tr><td>The prior double-counts experiments</td><td><span class="pill obs-no">Not here</span></td><td>No experiment feeds the prior. Vazza's budget argument informs F only.</td></tr>
+        <tr><td>Review 2: show contested inputs as visible dials beside a headline with a band</td><td><span class="pill obs-yes">Correct</span></td><td>Gauge with band, SIA credence dial, readings history.</td></tr>
+        <tr><td>Review 2: a "consensus-core" headline from measurable inputs only</td><td><span class="pill obs-no">Not possible</span></td><td>f_p, f_I and N are needed for any number and the review itself lists them as contested. The headline is a pre-registered reference setting instead, and says so.</td></tr>
+        <tr><td>Review 2: a "neutral" anthropic stance avoids the SSA/SIA split</td><td><span class="pill obs-no">No neutral exists</span></td><td>Explicit mixture λ with a declared default of 0 and the reason for it.</td></tr>
+        <tr><td>Review 2: compute and brain-emulation progress as likelihood ratios</td><td><span class="pill obs-no">Wrong category</span></td><td>They update F, C and f_p. Effects in the indicator table come from the model.</td></tr>
+        <tr><td>Review 2: v2 double-counts physics in prior and update</td><td><span class="pill obs-no">Already separate</span></td><td>No experiment feeds the prior in v2.</td></tr>
+        <tr><td>Review 2: Koomey doubling slowed to about 2.3 years</td><td><span class="pill obs-part">Close</span></td><td>Koomey and Naffziger put the post-2000 doubling at about 2.6 years.</td></tr>
+        <tr><td>Review 2: band of 1–25% and a reading of 7–9%</td><td><span class="pill obs-part">Reading right, band invented</span></td><td>The model's band is computed: about &lt;0.1% to 37%.</td></tr>
+        <tr><td>Audit (a): the anthropic step is applied twice, after f_sim</td><td><span class="pill obs-no">Not in this code</span></td><td>That was review 2's proposed pipeline. Since v2 the meter weighs worlds by π (SSA) or π·N (SIA) and takes E[p_s]. The audit's own counterexample gives 0.4995 and 0.998 in this code, matching its answers.</td></tr>
+        <tr><td>Audit (a): a fixed SSA/SIA mixture weight must update with the evidence</td><td><span class="pill obs-yes">Correct</span></td><td>λ now updates by the evidence ratio Z_SIA / Z_SSA. The SIA effective sample size is shown.</td></tr>
+        <tr><td>Audit (c): Λ = (1 − LS)·B multiplies null and signal together</td><td><span class="pill obs-part">True of v1 only</span></td><td>Gone since v2. One small leftover fixed: a false alarm can also happen under simulation, so P(sig | a) = d + (1 − d)·ε.</td></tr>
+        <tr><td>Audit (d): the floor must use E[L | θ, sim]</td><td><span class="pill obs-no">Already so</span></td><td>The floor is computed draw by draw and marginalized. The audit's counterexample gives 0.099 here. Architecture weights are drawn independently of θ, which is a modelling choice the audit's example shows matters.</td></tr>
+        <tr><td>Audit (f): averaging per-draw posteriors overstates after nulls</td><td><span class="pill obs-part">True of v1 only</span></td><td>Fixed in v2. The audit's 25-fold example gives 0.0099 here.</td></tr>
+        <tr><td>Audit (e): the N cap is cosmetic</td><td><span class="pill obs-yes">Agreed</span></td><td>It was never claimed as a physical bound. Cap sensitivity is now computed live beside the reading.</td></tr>
+        <tr><td>Audit (b): indicators can double count</td><td><span class="pill obs-yes">Correct as a rule</span></td><td>Added to the integrity rules: one block per datum, trend surprises only.</td></tr>
+        <tr><td>"Base Reality Check" and similar websites as evidence inventories</td><td><span class="pill obs-no">Unverified</span></td><td>I could not find baserealitycheck.com. Neither site is a source here.</td></tr>
+      </tbody></table></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">References</div>
+    <ol class="refs">
+      <li>Bostrom (2003), <a href="https://simulation-argument.com/simulation.pdf">Are You Living in a Computer Simulation?</a></li>
+      <li>Bibeau-Delisle & Brassard (2020), <a href="https://arxiv.org/abs/2008.09275">Probability and consequences of living inside a computer simulation</a>. An earlier Drake-style equation.</li>
+      <li>Kipping (2020), <a href="https://arxiv.org/abs/2008.12254">A Bayesian Approach to the Simulation Argument</a>.</li>
+      <li>Sandberg, Drexler & Ord (2018), <a href="https://arxiv.org/abs/1806.02404">Dissolving the Fermi Paradox</a>. The method of putting full uncertainty distributions on Drake factors.</li>
+      <li>Beane, Davoudi & Savage (2014), <a href="https://arxiv.org/abs/1210.1847">Constraints on the Universe as a Numerical Simulation</a>.</li>
+      <li>Chou et al. (2016), <a href="https://arxiv.org/abs/1512.01216">First measurements of high-frequency cross-spectra from a pair of large Michelson interferometers</a> (the Holometer), and the <a href="https://arxiv.org/abs/1703.08503">2017 shear-noise follow-up</a>.</li>
+      <li>IceCube (2024), <a href="https://icecube.wisc.edu/news/research/2024/03/icecube-search-for-neutrino-decoherence-from-quantum-gravity/">Search for decoherence from quantum gravity with atmospheric neutrinos</a>, Nature Physics.</li>
+      <li>LIGO-Virgo-KAGRA (2026), <a href="https://arxiv.org/abs/2603.19020">GWTC-4.0: Tests of General Relativity II, parameterized tests</a>, including modified dispersion.</li>
+      <li>LHAASO (2024), <a href="https://arxiv.org/abs/2402.06009">Stringent tests of Lorentz invariance violation from GRB 221009A</a>.</li>
+      <li>Kostelecký & Russell, <a href="https://arxiv.org/abs/0801.0287">Data Tables for Lorentz and CPT Violation</a>, updated yearly. The natural backbone for a fuller evidence log.</li>
+      <li>Morvan et al. (2024), <a href="https://arxiv.org/abs/2304.11119">Phase transitions in random circuit sampling</a>, Nature. Circuit fidelity follows the error model built from individual gates as states get classically harder. That bears on H2.</li>
+      <li>Vazza (2025), <a href="https://www.frontiersin.org/journals/physics/articles/10.3389/fphy.2025.1561873/full">Astrophysical constraints on the simulation hypothesis</a>. Feeds F, and assumes the simulator's physics resembles ours.</li>
+      <li>Wolpert, <a href="https://arxiv.org/abs/2404.16050">Implications of computer science theory for the simulation hypothesis</a>. Formal limits, relevant to H4.</li>
+      <li>Wright, Kanodia & Lubar (2018), <a href="https://arxiv.org/abs/1809.07252">How Much SETI Has Been Done?</a> The search-volume method behind per-channel coverage, which is also standard Bayesian search theory (Koopman, Stone).</li>
+    </ol>
+    <p class="muted" style="font-size:.88rem">Novelty, as of Dec 2026: no published simulation-hypothesis work I could find updates the probability from a running log of null searches. The update itself is standard Bayesian search theory. The SSA/SIA reading of gate placement is a small clarifying observation, not a theorem.</p>
+  </section>
+
+  <footer class="muted" style="font-size:.8rem">Monte Carlo of 200,000 draws, recomputed in your browser on every change. Default ranges and coverage values are the lab's judgment as of 3 Dec 2026, not measurements.</footer>
+</div>
+
+<script id="model">
+const DEFAULTS = {
+  fp:{lo:1e-3,hi:1,log:true}, fi:{lo:1e-4,hi:1,log:true}, N:{lo:1,hi:1e6,log:true}, r:{lo:1e-2,hi:1,log:true},
+  C:{lo:0.1,hi:0.9,log:false}, F:{lo:0.2,hi:1,log:false},
+  arch:{H1:0.10,H2:0.25,H3:0.15,H4:0.50}, conc:4,
+  rhoRes:0, rhoEth:0, lam:0, selfloc:"SSA", gates:"outside", built:false
+};
+const ARCH=["H1","H2","H3","H4"];
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(rand){let u=0;while(u===0)u=rand();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rand())}
+function Phi(x){const t=1/(1+0.2316419*Math.abs(x)),d=0.3989423*Math.exp(-x*x/2),p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p}
+function gamma(rand,k){if(k<1){return gamma(rand,k+1)*Math.pow(rand()||1e-12,1/k)}const d=k-1/3,c=1/Math.sqrt(9*d);for(;;){let x,v;do{x=gauss(rand);v=1+c*x}while(v<=0);v=v*v*v;const u=rand();if(u<1-0.0331*x*x*x*x)return d*v;if(Math.log(u)<0.5*x*x+d*(1-v+Math.log(v)))return d*v}}
+function fromU(u,p){return p.log?Math.pow(10,Math.log10(p.lo)+u*(Math.log10(p.hi)-Math.log10(p.lo))):p.lo+u*(p.hi-p.lo)}
+function effective(cfg){const c=JSON.parse(JSON.stringify(cfg));if(c.built){c.C={lo:1,hi:1,log:false};c.F={lo:1,hi:1,log:false};c.fp.lo=Math.max(c.fp.lo,0.1);c.fi.lo=Math.max(c.fi.lo,0.01);for(const k of["fp","fi"])if(c[k].hi<c[k].lo)c[k].hi=c[k].lo}return c}
+// Coverage per architecture: within one channel keep the best (max) result, across channels combine as independent.
+function archMiss(ev){const best={};for(const e of ev){if(e.kind!=="null")continue;const a=e.arch,ch=e.channel||e.title;if(!ARCH.includes(a)||a==="H4")continue;best[a]=best[a]||{};best[a][ch]=Math.max(best[a][ch]||0,Math.min(Math.max(+e.s||0,0),1))}
+  const miss={H1:1,H2:1,H3:1,H4:1};for(const a in best)for(const ch in best[a])miss[a]*=1-best[a][ch];return miss}
+function simulate(cfg,ev,n,seed){
+  const c=effective(cfg),rand=mulberry(seed||7),miss=archMiss(ev);
+  const sig=ev.filter(e=>e.kind==="signal").map(e=>({a:e.arch,d:Math.min(Math.max(+e.s||0,0),1),eps:Math.max(+e.eps||1e-3,1e-12)}));
+  const keys=["fp","fi","N","r","C","F"],X={};keys.forEach(k=>X[k]=new Float64Array(n));
+  const prior=new Float64Array(n),post=new Float64Array(n),w=new Float64Array(n),wp=new Float64Array(n),bf=new Float64Array(n),h4=new Float64Array(n);
+  const rr=Math.max(-0.95,Math.min(0.95,+c.rhoRes||0)),re=Math.max(-0.95,Math.min(0.95,+c.rhoEth||0));
+  const wm=ARCH.map(a=>Math.max(+c.arch[a]||0,0)),ws=wm.reduce((x,y)=>x+y,0)||1,conc=Math.max(+c.conc||4,0.1);
+  let sNum=0,sDen=0,aNum=0,aDen=0,irr=0;
+  for(let i=0;i<n;i++){
+    const z={};for(const k of keys)z[k]=gauss(rand);
+    z.N=rr*z.fp+Math.sqrt(1-rr*rr)*z.N; z.fi=re*z.C+Math.sqrt(1-re*re)*z.fi;
+    const v={};for(const k of keys){v[k]=fromU(Phi(z[k]),c[k]);X[k][i]=v[k]}
+    const g=ARCH.map((a,j)=>wm[j]>0?gamma(rand,conc*wm[j]/ws):0),gs=g.reduce((x,y)=>x+y,0)||1,W=g.map(x=>x/gs);
+    const Y=v.fp*v.fi*v.N*v.r,q=v.C*v.F;
+    let ps,wt;
+    if(c.gates==="inside"){ps=q*Y/(1+q*Y);wt=c.selfloc==="SIA"?1+q*Y:1}
+    else if(c.selfloc==="SIA"){ps=q*Y/(1+q*Y);wt=1+q*Y}
+    else{ps=q*Y/(1+Y);wt=1}
+    // likelihood of the evidence under each architecture and under base reality
+    let Ls=0,Lh4=0;const Lb=sig.reduce((m,s)=>m*s.eps,1);
+    ARCH.forEach((a,j)=>{let l=miss[a];for(const s of sig)l*=(s.a===a?s.d+(1-s.d)*s.eps:s.eps);Ls+=W[j]*l;if(a==="H4")Lh4=W[j]*l});
+    prior[i]=ps;w[i]=wt;bf[i]=Ls/Lb;
+    const num=ps*Ls,den=ps*Ls+(1-ps)*Lb;post[i]=num/den;wp[i]=wt*den;h4[i]=Ls>0?Lh4/Ls:0;
+    aNum+=wt*ps;aDen+=wt;sNum+=wt*num;sDen+=wt*den;irr+=wt*num*h4[i];
+  }
+  const pa=aNum/aDen,pp=sNum/sDen;let w1=0,w2=0;for(let i=0;i<n;i++){w1+=wp[i];w2+=wp[i]*wp[i]}
+  return {Z:sDen/aDen,ess:w1*w1/(w2||1),bfEff:(pp/(1-pp))/(pa/(1-pa)),X,keys,prior,post,w,wp,bf,h4,miss,anthropic:aNum/aDen,posterior:sNum/sDen,irreducible:irr/(sNum||1)};
+}
+function wquant(a,w,q){const idx=Array.from(a.keys()).sort((i,j)=>a[i]-a[j]);let tot=0;for(const x of w)tot+=x;let acc=0;for(const i of idx){acc+=w[i];if(acc>=q*tot)return a[i]}return a[idx[idx.length-1]]}
+function wmean(a,w){let s=0,t=0;for(let i=0;i<a.length;i++){s+=a[i]*w[i];t+=w[i]}return s/t}
+function geomean(a){let s=0;for(const x of a)s+=Math.log(x);return Math.exp(s/a.length)}
+
+
+</script>
+
+<script>
+const META={
+  fp:["f_p","Share of civilizations at our stage that reach simulation-capable technology","part","Our own trajectory, which is a single sample."],
+  fi:["f_I","Share of those that choose to run ancestor-style simulations","no","Only our own eventual choice."],
+  N:["N","Runs per interested civilization","no","Nothing from inside."],
+  r:["r","Observers like us per run, relative to one real history. This is where the review's 'inside the ratio' fractions belong.","no","The choice of reference class: minds, observer-moments, or near-copies of us."],
+  C:["C","Credence that computed minds can be conscious at all","part","A consciousness theory that wins on evidence."],
+  F:["F","Credence that a world like ours can be computed in the parent universe","part","Limits on computation in our physics (Lloyd, Vazza), which may not apply to the parent universe."]
+};
+const ARCHMETA={H1:["Lattice / discretized spacetime","Grid-aligned cutoffs, energy-dependent light speed, spacetime pixel noise"],H2:["Finite compute, approximating","Errors that grow with computational hardness, drift or rounding of constants, lossy decoherence"],H3:["Adaptive rendering","Physics computed only where observed. No test yet separates it from standard quantum mechanics."],H4:["Indistinguishable","Nothing, by definition. Bayes factor exactly 1."]};
+const $=id=>document.getElementById(id);
+let cfg=JSON.parse(JSON.stringify(DEFAULTS)), evidence=[], db=null, timer=null;
+const fmtP=x=>!isFinite(x)?"–":x>=0.995?(x*100).toFixed(1)+"%":x>=0.1?(x*100).toFixed(0)+"%":x>=0.001?(x*100).toFixed(1)+"%":x>0?"<0.1%":"0%";
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ARCHCOL={H1:"var(--cool)",H2:"var(--accent)",H3:"var(--warn)",H4:"var(--muted)"};
+
+function renderParams(){
+  const tb=$("params");tb.textContent="";
+  for(const k of Object.keys(META)){
+    const [sym,desc,obs,move]=META[k],p=cfg[k];
+    const lab=obs==="yes"?["obs-yes","Measurable"]:obs==="part"?["obs-part","Partly"]:["obs-no","Never"];
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td class="mono"><b>${sym}</b><br><span class="muted" style="font-size:.75rem">${p.log?"log-uniform":"uniform"}</span></td><td>${desc}</td>
+      <td><div class="range"><input type="number" step="any" id="lo_${k}" aria-label="${sym} low" value="${p.lo}"><input type="number" step="any" id="hi_${k}" aria-label="${sym} high" value="${p.hi}"></div></td>
+      <td><span class="pill ${lab[0]}">${lab[1]}</span></td><td class="muted" style="font-size:.84rem">${move}</td>`;
+    tb.appendChild(tr);
+    for(const side of ["lo","hi"])$(side+"_"+k).addEventListener("input",e=>{const v=parseFloat(e.target.value);if(isFinite(v)&&v>=0&&(!p.log||v>0)){cfg[k][side]=v;schedule()}});
+  }
+  const ai=$("archInputs");ai.textContent="";
+  for(const a of ARCH){const l=document.createElement("label");l.style.cssText="display:grid;gap:2px;font-size:.75rem;color:var(--muted)";l.innerHTML=`<span><b style="color:${ARCHCOL[a]}">${a}</b> ${esc(ARCHMETA[a][0])}</span>`;const inp=document.createElement("input");inp.type="number";inp.min="0";inp.max="1";inp.step="0.05";inp.id="w_"+a;inp.value=cfg.arch[a];inp.addEventListener("input",()=>{const v=parseFloat(inp.value);if(isFinite(v)&&v>=0){cfg.arch[a]=v;schedule()}});l.appendChild(inp);ai.appendChild(l)}
+  $("mBuilt").checked=!!cfg.built;$("rhoRes").value=cfg.rhoRes;$("rhoEth").value=cfg.rhoEth;$("concV").textContent=cfg.conc;
+  $("lam").value=+cfg.lam||0;
+}
+function renderEvidence(){
+  const tb=$("evid");tb.textContent="";
+  if(!evidence.length){tb.innerHTML=`<tr><td colspan="5" class="muted">${db?"No entries yet. Add the first experiment below.":"The shared log is unavailable in this view, so entries you add here last only until you reload."}</td></tr>`}
+  for(const e of evidence.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))){
+    const tr=document.createElement("tr");
+    const src=typeof e.src==="string"&&e.src.startsWith("https://")?` <a href="${esc(e.src)}" target="_blank" rel="noopener">source</a>`:"";
+    tr.innerHTML=`<td class="mono">${esc(e.date||"")}</td><td>${esc(e.title||"")}${src}${e.note?`<br><span class="muted" style="font-size:.8rem">${esc(e.note)}</span>`:""}</td>
+      <td class="mono" style="white-space:nowrap">${esc(e.arch||"?")} · ${esc(e.channel||"")}<br><span class="pill ${e.kind==="signal"?"obs-no":"obs-yes"}">${e.kind==="signal"?"signal":"null"}</span></td>
+      <td class="mono">${e.kind==="signal"?`d ${esc(e.s)} / ε ${esc(e.eps)}`:`s ${esc(e.s)}`}</td><td></td>`;
+    if(db&&e._id){const b=document.createElement("button");b.className="del";b.textContent="Remove";b.addEventListener("click",async()=>{b.disabled=true;try{await db.collection("evidence").doc(e._id).delete()}catch(err){b.disabled=false;b.textContent="Not removed"}});tr.lastElementChild.appendChild(b)}
+    tb.appendChild(tr);
+  }
+  const miss=archMiss(evidence),at=$("archTbl");at.textContent="";
+  for(const a of ARCH){const tr=document.createElement("tr");tr.innerHTML=`<td><b style="color:${ARCHCOL[a]}">${a}</b> ${esc(ARCHMETA[a][0])}</td><td class="mono">${a==="H4"?"untestable":((1-miss[a])*100).toFixed(1)+"%"}</td><td class="muted" style="font-size:.84rem">${esc(ARCHMETA[a][1])}</td>`;at.appendChild(tr)}
+}
+function schedule(){clearTimeout(timer);timer=setTimeout(run,140)}
+function evalMix(c,ev,n,seed){
+  const lam=Math.min(1,Math.max(0,+c.lam||0));
+  const a=lam<1?simulate(Object.assign({},c,{selfloc:"SSA",gates:"outside"}),ev,n,seed):null;
+  const b=lam>0?simulate(Object.assign({},c,{selfloc:"SIA",gates:"inside"}),ev,n,seed):null;
+  if(!b)return a; if(!a)return b;
+  const lamD=lam*b.Z/(lam*b.Z+(1-lam)*a.Z);
+  const post=(1-lamD)*a.posterior+lamD*b.posterior,anth=(1-lam)*a.anthropic+lam*b.anthropic;
+  const sa=a.wp.reduce((x,y)=>x+y,0)||1,sb=b.wp.reduce((x,y)=>x+y,0)||1,m=a.post.length;
+  const P=new Float64Array(2*m),W=new Float64Array(2*m);
+  for(let i=0;i<m;i++){P[i]=a.post[i];W[i]=(1-lamD)*a.wp[i]/sa;P[m+i]=b.post[i];W[m+i]=lamD*b.wp[i]/sb}
+  const base=lam>0.5?b:a;
+  return {posterior:post,anthropic:anth,bfEff:(post/(1-post))/(anth/(1-anth)),irreducible:((1-lamD)*a.posterior*a.irreducible+lamD*b.posterior*b.irreducible)/(post||1),lamD,essSIA:b.ess,post:P,wp:W,X:base.X,keys:base.keys,postS:base.post};
+}
+let last=null;
+function run(){
+  const R=evalMix(cfg,evidence,(+cfg.lam>0&&+cfg.lam<1)?120000:200000,11);last=R;
+  $("pNow").textContent=fmtP(R.posterior);
+  $("oAnth").textContent=fmtP(R.anthropic);
+  $("oBF").textContent=(R.bfEff>=10?R.bfEff.toFixed(0):R.bfEff.toFixed(2))+"×";
+  $("oIrr").textContent=fmtP(R.irreducible);
+  const lo=wquant(R.post,R.wp,.05),hi=wquant(R.post,R.wp,.95);R.lo=lo;R.hi=hi;
+  $("pNote").textContent=`${+cfg.lam>0?"SIA credence λ = "+(+cfg.lam).toFixed(2)+" before evidence, "+(R.lamD!==undefined?R.lamD.toFixed(3):(+cfg.lam).toFixed(2))+" after (reference is 0)"+(R.essSIA?", SIA effective sample "+Math.round(R.essSIA).toLocaleString():""):"Reference setting: SSA"}, ${evidence.length} logged experiments. The band runs ${fmtP(lo)} to ${fmtP(hi)}. This number is only as good as the assumptions under it, so read it next to the three parts below.`;
+  $("gband").style.left=(lo*100)+"%";$("gband").style.width=Math.max(0.5,(hi-lo)*100)+"%";$("gmark").style.left=(R.posterior*100)+"%";
+  $("sMed").textContent=fmtP(wquant(R.post,R.wp,.5));
+  $("sCI").textContent=fmtP(lo)+" – "+fmtP(hi);
+  const fl=evalMix(cfg,evidence.concat(["H1","H2","H3"].map(a=>({kind:"null",arch:a,channel:"__all",s:1}))),60000,11);
+  $("sFloor").textContent=fmtP(fl.posterior);
+  drawTraj(R);drawSens(R);
+  const caps=[1e3,1e6,1e12].map(h=>{const c=JSON.parse(JSON.stringify(cfg));c.N.hi=h;return evalMix(c,evidence,40000,11).posterior});
+  $("capSens").textContent=`N-cap sensitivity at these settings: cap 10³ → ${fmtP(caps[0])}, 10⁶ → ${fmtP(caps[1])}, 10¹² → ${fmtP(caps[2])}. The cap is a pre-registered choice, not a physical bound.`;
+  const bar=$("archbar");bar.textContent="";const tot=ARCH.reduce((s,a)=>s+(+cfg.arch[a]||0),0)||1;for(const a of ARCH){const d=document.createElement("div");d.style.cssText=`width:${(+cfg.arch[a]||0)/tot*100}%;background:${ARCHCOL[a]}`;bar.appendChild(d)}
+  $("lamV").textContent=(+cfg.lam||0).toFixed(2);$("rhoResV").textContent=(+cfg.rhoRes).toFixed(1);$("rhoEthV").textContent=(+cfg.rhoEth).toFixed(1);
+}
+function drawTraj(R){
+  const svg=$("traj"),W=360,H=220,l=40,r=12,t=12,b=30,pw=W-l-r,ph=H-t-b,n=(+cfg.lam>0&&+cfg.lam<1)?8000:15000,pts=[[],[]];
+  for(let j=0;j<=10;j++){const x=j/10,extra=["H1","H2","H3"].map(a=>({kind:"null",arch:a,channel:"__future",s:x}));
+    pts[0].push([x,evalMix(cfg,evidence.concat(extra),n,5).posterior]);
+    pts[1].push([x,evalMix(cfg,evidence.concat(extra.slice(1),[{kind:"signal",arch:"H1",s:Math.max(x,0.02),eps:1e-3}]),n,5).posterior]);}
+  const ymax=Math.min(1,Math.max(0.05,...pts[0].map(p=>p[1]),...pts[1].map(p=>p[1]))*1.08),y=v=>t+ph-(v/ymax)*ph,x=v=>l+v*pw;
+  const path=p=>p.map((q,i)=>(i?"L":"M")+x(q[0]).toFixed(1)+","+y(q[1]).toFixed(1)).join("");
+  let g=`<rect x="${l}" y="${t}" width="${pw}" height="${ph}" fill="none" stroke="var(--line)"/>`;
+  for(let k=0;k<=4;k++){const v=ymax*k/4;g+=`<line x1="${l}" x2="${l+pw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${l-5}" y="${y(v)+4}" text-anchor="end">${(v*100).toFixed(0)}%</text>`}
+  for(const s of [0,.25,.5,.75,1])g+=`<text x="${x(s)}" y="${H-12}" text-anchor="middle">${s*100}%</text>`;
+  g+=`<text x="${l+pw/2}" y="${H}" text-anchor="middle">further coverage of H1–H3</text>`;
+  g+=`<path d="${path(pts[0])}" fill="none" stroke="var(--accent)" stroke-width="2.2"/><path d="${path(pts[1])}" fill="none" stroke="var(--hot)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  g+=`<circle cx="${x(0)}" cy="${y(R.posterior)}" r="5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>`;
+  g+=`<text x="${x(.98)}" y="${y(pts[1][10][1])+(pts[1][10][1]>ymax*0.85?16:-6)}" text-anchor="end" style="fill:var(--hot)">signature found</text><text x="${x(.98)}" y="${y(pts[0][10][1])-6}" text-anchor="end" style="fill:var(--accent)">all searches empty</text>`;
+  svg.innerHTML=g;
+}
+function ranks(a){const idx=Array.from(a.keys()).sort((i,j)=>a[i]-a[j]);const r=new Float64Array(a.length);idx.forEach((k,i)=>r[k]=i);return r}
+function spearman(a,b){let mn=Infinity,mx=-Infinity;for(const v of a){if(v<mn)mn=v;if(v>mx)mx=v}if(mn===mx)return NaN;const ra=ranks(a),rb=ranks(b),n=a.length;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=ra[i];mb+=rb[i]}ma/=n;mb/=n;let sab=0,saa=0,sbb=0;for(let i=0;i<n;i++){const x=ra[i]-ma,y=rb[i]-mb;sab+=x*y;saa+=x*x;sbb+=y*y}return sab/Math.sqrt(saa*sbb||1)}
+function drawSens(R){
+  const svg=$("sens"),n=20000,W=360,rowH=22,l=40,pw=W-l-50,out=(R.postS||R.post).subarray(0,n);
+  const vals=R.keys.map(k=>[k,spearman(R.X[k].subarray(0,n),out)]).sort((a,b)=>Math.abs(isFinite(b[1])?b[1]:0)-Math.abs(isFinite(a[1])?a[1]:0));
+  let g="";vals.forEach(([k,v],i)=>{const yy=6+i*rowH,w=Math.abs(isFinite(v)?v:0)*pw,obs=META[k][2],col=obs==="yes"?"var(--accent)":obs==="part"?"var(--warn)":"var(--hot)";
+    g+=`<text x="${l-6}" y="${yy+13}" text-anchor="end">${META[k][0]}</text><rect x="${l}" y="${yy+2}" width="${w.toFixed(1)}" height="14" rx="2" fill="${col}"/><text x="${l+w+5}" y="${yy+13}">${isFinite(v)?(v>=0?"+":"")+v.toFixed(2):"fixed"}</text>`});
+  svg.setAttribute("viewBox",`0 0 ${W} ${8+R.keys.length*rowH}`);svg.innerHTML=g;
+}
+$("lam").addEventListener("input",e=>{cfg.lam=+e.target.value;$("lamV").textContent=(+cfg.lam).toFixed(2);schedule()});
+$("rhoRes").addEventListener("input",e=>{cfg.rhoRes=+e.target.value;schedule()});
+$("rhoEth").addEventListener("input",e=>{cfg.rhoEth=+e.target.value;schedule()});
+$("mBuilt").addEventListener("change",e=>{cfg.built=e.target.checked;schedule()});
+$("resetCfg").addEventListener("click",()=>{cfg=JSON.parse(JSON.stringify(DEFAULTS));renderParams();schedule();$("cfgStatus").textContent="Defaults restored. Save to keep them."});
+$("saveCfg").addEventListener("click",async()=>{
+  if(!db){$("cfgStatus").textContent="Saving needs the shared store, which this view can't reach. Your settings stay until you reload.";return}
+  $("cfgStatus").textContent="Saving…";
+  try{await db.doc("config/main").set(JSON.parse(JSON.stringify(cfg)));$("cfgStatus").textContent="Saved."}catch(e){$("cfgStatus").textContent="Not saved: "+(e&&e.code==="permission_denied"?"you can view this page but not change it.":"the store refused the write.")}
+});
+$("fDate").value=new Date().toISOString().slice(0,10);
+$("addForm").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  const e={date:$("fDate").value,title:$("fTitle").value.trim(),kind:$("fKind").value,arch:$("fArch").value,channel:$("fCh").value.trim(),s:Math.min(1,Math.max(0,parseFloat($("fS").value)||0)),eps:parseFloat($("fE").value)||0.001,src:$("fSrc").value.trim(),note:$("fNote").value.trim()};
+  if(!e.title||!e.channel)return;
+  if(db){$("addStatus").textContent="Adding…";try{await db.collection("evidence").add(e);$("addStatus").textContent="Added.";for(const id of["fTitle","fSrc","fNote"])$(id).value=""}catch(err){$("addStatus").textContent="Not added: the store refused the write."}}
+  else{evidence.push(e);renderEvidence();schedule();$("addStatus").textContent="Added for this session only."}
+});
+
+let readings=[];
+function renderReadings(){
+  const tb=$("readings");tb.textContent="";
+  if(!readings.length){tb.innerHTML=`<tr><td colspan="6" class="muted">${db?"No readings recorded yet.":"Readings need the shared store, which this view can't reach."}</td></tr>`;return}
+  for(const r of readings.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))){const tr=document.createElement("tr");
+    tr.innerHTML=`<td class="mono">${esc(r.date||"")}</td><td class="mono">${esc(r.version||"")}</td><td class="mono"><b>${fmtP(+r.reading)}</b></td><td class="mono">${isFinite(+r.lo)?fmtP(+r.lo)+" – "+fmtP(+r.hi):"–"}</td><td class="mono">${isFinite(+r.anthropic)?fmtP(+r.anthropic):"–"} · ${isFinite(+r.bf)?(+r.bf).toFixed(2)+"×":"–"} · ${isFinite(+r.irreducible)?fmtP(+r.irreducible):"–"}</td><td class="muted" style="font-size:.82rem">${esc(r.note||"")}</td>`;tb.appendChild(tr)}
+}
+$("recBtn").addEventListener("click",async()=>{
+  if(!db||!last){$("recStatus").textContent="Recording needs the shared store, which this view can't reach.";return}
+  const d=new Date(),id=d.toISOString().replace(/[:.]/g,"-");
+  const rec={date:d.toISOString().slice(0,10),version:"v3",reading:last.posterior,lo:last.lo,hi:last.hi,anthropic:last.anthropic,bf:last.bfEff,irreducible:last.irreducible,lam:+cfg.lam||0,n_evidence:evidence.length,note:+cfg.lam>0?"SIA credence "+(+cfg.lam).toFixed(2):"Reference settings",cfg:JSON.parse(JSON.stringify(cfg))};
+  $("recStatus").textContent="Recording…";
+  try{await db.collection("readings").doc(id).set(rec);$("recStatus").textContent="Recorded."}catch(e){$("recStatus").textContent="Not recorded: the store refused the write."}
+});
+renderParams();renderEvidence();renderReadings();run();
+evidence=[{"arch": "H1", "channel": "lattice-scale", "date": "2014-10-01", "eps": 0.001, "kind": "null", "note": "Against a log-uniform prior on inverse lattice spacing from 10^3 to 10^19 GeV, the bound b\u207b\u00b9 \u2273 10\u00b9\u00b9 GeV rules out the lower half. The prior endpoints are a choice and move this number.", "s": 0.5, "src": "https://arxiv.org/abs/1210.1847", "title": "Cosmic-ray lattice bound: no grid-aligned cutoff, spacing b\u207b\u00b9 \u2273 10\u00b9\u00b9 GeV (Beane, Davoudi & Savage)", "_id": "beane-lattice"}, {"arch": "H2", "channel": "constant-drift", "date": "2023-06-01", "eps": 0.001, "kind": "null", "note": "Rules out budget-driven retuning or rounding of \u03b1 above ~10\u207b\u00b9\u2078 per year. A careful simulator never needs to drift, so coverage is small.", "s": 0.05, "src": "https://arxiv.org/abs/2301.03433", "title": "Optical atomic clocks: fine-structure constant drift below ~10\u207b\u00b9\u2078 per year", "_id": "clocks-alpha"}, {"arch": "H1", "channel": "lattice-scale", "date": "2009-10-28", "eps": 0.001, "kind": "null", "note": "Same parameter as the cosmic-ray bound. For a lattice action with O(a\u00b2) Lorentz violation it adds about the same coverage, so the per-channel max keeps it from stacking. With O(a) violation it would exclude nearly the whole prior, which is not assumed.", "s": 0.5, "src": "https://arxiv.org/abs/0908.1832", "title": "Fermi-LAT GRB 090510: no linear energy-dependent light speed up to ~1.2 E_Planck", "_id": "fermi-grb090510"}, {"arch": "H1", "channel": "gw-dispersion", "date": "2026-03-19", "eps": 0.001, "kind": "null", "note": "Probes much lower energies than the photon bounds, so it says little about Planck-scale grids.", "s": 0.02, "src": "https://arxiv.org/abs/2603.19020", "title": "LIGO-Virgo-KAGRA GWTC-4.0: no modified dispersion of gravitational waves", "_id": "gwtc4-dispersion"}, {"arch": "H1", "channel": "spacetime-noise", "date": "2016-03-01", "eps": 0.001, "kind": "null", "note": "Excludes Hogan's specific holographic-noise model at Planck amplitude (2017 follow-up adds shear noise). Other pixel-noise models survive, hence a small s.", "s": 0.05, "src": "https://arxiv.org/abs/1512.01216", "title": "Fermilab Holometer: no correlated high-frequency position noise between two 40 m interferometers", "_id": "holometer"}, {"arch": "H2", "channel": "decoherence", "date": "2024-03-01", "eps": 0.001, "kind": "null", "note": "Constrains lossy state compression that would show up as extra decoherence at high energy and long baseline. Judgment value.", "s": 0.1, "src": "https://icecube.wisc.edu/news/research/2024/03/icecube-search-for-neutrino-decoherence-from-quantum-gravity/", "title": "IceCube: no anomalous decoherence of atmospheric neutrinos over Earth-crossing baselines", "_id": "icecube-decoherence"}, {"arch": "H1", "channel": "lattice-scale", "date": "2024-02-01", "eps": 0.001, "kind": "null", "note": "Tightens the Fermi channel; counted once through the per-channel max.", "s": 0.5, "src": "https://arxiv.org/abs/2402.06009", "title": "LHAASO GRB 221009A: Lorentz-violation scale pushed to ~10 E_Planck", "_id": "lhaaso-grb221009a"}, {"arch": "H2", "channel": "complexity-errors", "date": "2024-10-09", "eps": 0.001, "kind": "null", "note": "This is the review's proposed complexity-dependent error test, already partly run. A simulator approximating quantum states under a fixed budget would add errors that grow with hardness; none seen. 0.3 is a judgment against a log-uniform prior on the simulator's budget. A simulator built on quantum hardware escapes this test entirely.", "s": 0.3, "src": "https://arxiv.org/abs/2304.11119", "title": "Google random circuit sampling: fidelity follows the gate-level error model as states become classically intractable", "_id": "rcs-complexity"}];readings=[{"anthropic": 0.0844, "bf": 0.995, "date": "2026-12-03", "hi": 0.418, "lam": 0, "lo": 1e-06, "n_evidence": 4, "note": "First model. Averaged per-draw posteriors (later found to be a bug) and used one global coverage S = 14%.", "reading": 0.084, "version": "v1"}, {"anthropic": 0.0843, "bf": 0.846, "date": "2026-12-03", "hi": 0.367, "irreducible": 0.59, "lam": 0, "lo": 1e-06, "n_evidence": 8, "note": "After review 1: architectures H1\u2013H4, per-channel coverage, likelihood-weighted posterior. Four new null searches logged.", "reading": 0.0723, "version": "v2"}, {"anthropic": 0.0843, "bf": 0.846, "date": "2026-12-03", "hi": 0.367, "irreducible": 0.59, "lam": 0, "lo": 1e-06, "n_evidence": 8, "note": "After review 2: SIA credence dial, pre-registered reference settings. Same number as v2, because v3 changes how the reading is presented, not the model.", "reading": 0.0723, "version": "v3"}, {"anthropic": 0.0843, "bf": 0.846, "date": "2026-12-03", "hi": 0.367, "irreducible": 0.591, "lam": 0, "lo": 8.5e-07, "n_evidence": 8, "note": "After the math audit. Unchanged: its counterexamples already pass since v2. New: the SIA weight updates with evidence, false alarms are allowed under simulation, and N-cap sensitivity is shown live.", "reading": 0.0723, "version": "v4"}];renderEvidence();renderReadings();schedule();
+</script>
+
+</body>
+</html>

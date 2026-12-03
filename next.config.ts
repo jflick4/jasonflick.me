@@ -7,9 +7,12 @@ const nextConfig: NextConfig = {
       { source: "/experiment/dobot-magician-python", destination: "/experiment/robot-arm", permanent: true },
     ];
   },
-  // Parking Lot FC is a single static page in public/parking-lot-fc/; serve it at the clean URL.
+  // Parking Lot FC and the Simulation Clock are single static pages in public/; serve them at clean URLs.
   async rewrites() {
-    return [{ source: "/parking-lot-fc", destination: "/parking-lot-fc/index.html" }];
+    return [
+      { source: "/parking-lot-fc", destination: "/parking-lot-fc/index.html" },
+      { source: "/simulation-clock", destination: "/simulation-clock/index.html" },
+    ];
   },
   images: { remotePatterns: [{ protocol: "https", hostname: "i.ytimg.com" }] },
   /* config options here */
