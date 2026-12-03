@@ -6,6 +6,7 @@ import { getProject, getProjects } from "@/lib/content";
 import { Container, Eyebrow } from "@/components/ui";
 import { Markdown } from "@/components/Markdown";
 import { statusLabel } from "@/components/ProjectCard";
+import site from "../../../../content/site.json";
 
 export function generateStaticParams() {
   return getProjects().map((p) => ({ slug: p.meta.slug }));
@@ -14,7 +15,21 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const p = getProject(slug);
-  return p ? { title: p.meta.title, description: p.meta.summary } : {};
+  if (!p) return {};
+  const url = `/experiment/${p.meta.slug}`;
+  return {
+    title: p.meta.title,
+    description: p.meta.summary,
+    alternates: { canonical: url },
+    openGraph: {
+      siteName: site.name,
+      type: "website",
+      title: p.meta.title,
+      description: p.meta.summary,
+      url,
+      ...(p.meta.image ? { images: [{ url: p.meta.image, alt: p.meta.imageAlt ?? p.meta.title }] } : {}),
+    },
+  };
 }
 
 export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
