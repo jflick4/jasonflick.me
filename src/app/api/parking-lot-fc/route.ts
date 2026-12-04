@@ -446,6 +446,56 @@ async function streamHttpTest(request: Request, R: Store): Promise<Obj> {
   }
 }
 
+// ?stats=1 : how many games have been started and finished. Counts only, no ids. Never answers in production (a preview-deployment peek).
+async function statsReport(R: Store): Promise<Obj> {
+  const now = Date.now(), keys: string[] = [];
+  let cur = "0";
+  do {
+    const r = (await pipe(R, [["SCAN", cur, "MATCH", "plfc:g:*", "COUNT", 500]]))[0];
+    if (!Array.isArray(r)) break;
+    cur = String(r[0]);
+    for (const k of (Array.isArray(r[1]) ? r[1] : [])) if (!String(k).startsWith("plfc:g:selftest")) keys.push(String(k));
+  } while (cur !== "0" && keys.length < 20000);
+  const S = { games: 0, withMatch: 0, shotTaken: 0, friendJoined: 0, withComputer: 0, matchesStarted: 0, matchesFinished: 0, gamesFinishedAtLeastOne: 0, rematches: 0 };
+  const by = { duel: { games: 0, shotTaken: 0, friendJoined: 0, matchesFinished: 0 }, quad: { games: 0, shotTaken: 0, friendJoined: 0, matchesFinished: 0 } };
+  const players = new Set<string>(), finishers = new Set<string>(), days: Record<string, number> = {}, perGame: Record<string, number> = {};
+  for (let i = 0; i < keys.length; i += 150) {
+    const batch = keys.slice(i, i + 150);
+    const out = await pipe(R, batch.flatMap((k) => [["HMGET", k, "d:match", "d:seats", "d:record"], ["TTL", k]]));
+    batch.forEach((_, j) => {
+      const h = out[2 * j], ttl = Number(out[2 * j + 1]);
+      if (!Array.isArray(h)) return;
+      const m = parse(h[0] == null ? null : String(h[0])), seats = parse(h[1] == null ? null : String(h[1])), rec = parse(h[2] == null ? null : String(h[2]));
+      S.games++;
+      if (!isObj(m)) return;
+      S.withMatch++;
+      const quad = m.k === 4, B = quad ? by.quad : by.duel; B.games++;
+      const humans = isObj(seats) ? [...new Set(Object.values(seats).filter((v): v is string => typeof v === "string" && v !== "cpu" && v.length > 0))] : [];
+      for (const p of humans) players.add(p);
+      if (isObj(seats) && Object.values(seats).includes("cpu")) S.withComputer++;
+      let finished = isObj(rec) ? Object.values(rec).reduce<number>((a, v) => a + (typeof v === "number" && v > 0 ? v : 0), 0) : 0;
+      if (m.status === "over" && finished === 0) finished = 1;
+      const playing = m.status === "play" && Number(m.seq) > 0 ? 1 : 0;
+      const started = finished + playing;
+      if (started > 0 || Number(m.seq) > 0) { S.shotTaken++; B.shotTaken++; }
+      if (humans.length >= 2) { S.friendJoined++; B.friendJoined++; }
+      S.matchesStarted += started; S.matchesFinished += finished; B.matchesFinished += finished;
+      if (finished > 0) { S.gamesFinishedAtLeastOne++; for (const p of humans) finishers.add(p); }
+      if (finished > 1) S.rematches += finished - 1;
+      const bucket = finished >= 3 ? "3+" : String(finished); perGame[bucket] = (perGame[bucket] || 0) + 1;
+      if (ttl > 0) { const day = new Date(now - (TTL - ttl) * 1000).toISOString().slice(0, 10); days[day] = (days[day] || 0) + 1; }
+    });
+  }
+  // old-style "play by text" games leave one small mailbox record each once they have used the server
+  let mail = 0; cur = "0";
+  do {
+    const r = (await pipe(R, [["SCAN", cur, "MATCH", "plfc:m:*", "COUNT", 500]]))[0];
+    if (!Array.isArray(r)) break;
+    cur = String(r[0]); for (const k of (Array.isArray(r[1]) ? r[1] : [])) if (!String(k).startsWith("plfc:m:selftest")) mail++;
+  } while (cur !== "0" && mail < 20000);
+  return { ok: true, note: "games still on the server (each is kept 60 days after its last move); play on one phone is not counted", ...S, uniquePlayers: players.size, playersWhoFinishedAMatch: finishers.size, matchesFinishedPerGame: perGame, byType: by, textGamesWithMailbox: mail, gamesByDayOfLastMove: Object.fromEntries(Object.entries(days).sort()) };
+}
+
 // GET: health check (?selftest=1 runs a write/read round trip against the store).
 export async function GET(request: Request) {
   const R = store(), B = blobCfg();
@@ -470,6 +520,10 @@ export async function GET(request: Request) {
       } catch (e) { out.ok = false; out.blob = { ok: false, error: String((e as Error).message || e).slice(0, 300) }; }
     }
     return reply(out.ok ? 200 : 502, out);
+  }
+  if (q.get("stats") && R) {
+    if (process.env.VERCEL_ENV === "production") return reply(404, { error: "not here" });
+    try { return reply(200, await statsReport(R)); } catch (e) { return reply(502, { ok: false, error: String((e as Error).message || e).slice(0, 200) }); }
   }
   if (q.get("diag")) {
     // Names only, never values: which settings look like a Redis/Upstash connection?
