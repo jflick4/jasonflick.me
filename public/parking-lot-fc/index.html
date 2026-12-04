@@ -137,7 +137,11 @@ body.quad #hud4{display:grid}
 #bar.turboOn #emotes{display:none}
 .chip{flex:1;min-width:0;padding:10px 2px;background:var(--panel);border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;font-family:var(--f-display);font-size:7px;line-height:1.3;white-space:nowrap}
 .chip:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
-#menuBtn{flex:0 0 auto;padding:10px 12px;color:var(--sodium)}
+#menuBtn{flex:0 0 auto;padding:10px 9px;background:var(--sodium);border-color:var(--sodium);color:#1d1300}
+.trow{display:flex;justify-content:flex-end;margin:-6px 0 -10px}
+.gearbtn{display:inline-flex;align-items:center;gap:7px;padding:9px 11px;background:#261d45;color:var(--sodium);border:2px solid var(--sodium);box-shadow:0 3px 0 #06040d;font-family:var(--f-display);font-size:8px;letter-spacing:.05em;--hole:#261d45}
+.gearbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
+.gi{width:14px;height:14px;flex:none}.gi .h{fill:var(--hole)}
 @keyframes blink{50%{opacity:.25}}
 
 /* screens */
@@ -270,7 +274,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="chip" data-emo="1" type="button">NICE</button>
       <button class="chip" data-emo="2" type="button">LUCKY</button>
       <button class="chip" data-emo="3" type="button">TOO EASY</button>
-      <button class="chip" id="menuBtn" type="button" aria-label="Menu">MENU</button>
+      <button class="chip" id="menuBtn" type="button" aria-label="Settings">SETTINGS</button>
     </div>
   </footer>
 </div>
@@ -278,6 +282,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 <!-- TITLE -->
 <section class="screen" id="scrTitle">
   <div class="card">
+    <div class="trow"><button class="gearbtn" id="goSettings" type="button"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3.4" stroke-dasharray="3.5 3.5"/><circle cx="12" cy="12" r="6.3" fill="currentColor"/><circle class="h" cx="12" cy="12" r="2.5"/></svg>SETTINGS</button></div>
     <div class="logo">
       <div class="l1">PARKING LOT</div>
       <div class="l2">F.C.<span class="v2">V2</span></div>
@@ -388,19 +393,20 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 <!-- MENU -->
 <section class="screen" id="scrMenu" hidden>
   <div class="card">
-    <h2>PAUSED</h2>
-    <p class="tiny" id="mRules"></p>
+    <h2 id="mTitle">SETTINGS</h2>
+    <div class="btns"><button class="btn" id="mResume" type="button">RESUME</button></div>
+    <div class="rules" id="mRulesBox"></div>
+    <p class="tiny" id="mRulesNote"></p>
     <div class="btns">
-      <button class="btn" id="mResume" type="button">RESUME</button>
+      <button class="btn alt" id="mSound" type="button">SOUND: ON</button>
+      <button class="btn alt" id="mCam" type="button" hidden>CAMERA: ON</button>
+      <button class="btn alt" id="mAlerts" type="button" hidden>TURN ALERTS</button>
       <button class="btn alt" id="mSeats" type="button" hidden>SEATS &amp; NAMES</button>
       <button class="btn alt" id="mSkip" type="button" hidden>SKIP THEIR TURN</button>
       <button class="btn alt" id="mDrive" type="button" hidden>RUN THE COMPUTERS ON THIS PHONE</button>
       <button class="btn alt" id="mShare" type="button" hidden>SEND THE LINK</button>
       <button class="btn alt" id="mNew" type="button">RESTART MATCH</button>
       <div class="confirm" id="mConfirm" hidden><button class="btn" id="mYes" type="button">YES, RESTART</button><button class="btn alt" id="mNo" type="button">KEEP PLAYING</button></div>
-      <button class="btn alt" id="mCam" type="button" hidden>CAMERA: ON</button>
-      <button class="btn alt" id="mAlerts" type="button" hidden>TURN ALERTS</button>
-      <button class="btn alt" id="mSound" type="button">SOUND: ON</button>
       <button class="btn alt" id="mQuit" type="button">MAIN MENU</button>
     </div>
   </div>
@@ -553,7 +559,7 @@ const ARENAS = {
       }
     },
     post: (cx, cy) => (cx === GL || cx === GR) && (cy === FT || cy === FB),
-    net(ball) { return ball.y < FT - ball.r ? 'blue' : ball.y > FB + ball.r ? 'red' : null; },   // duel: names the side that SCORED
+    net(ball) { const q = goalReach(ball.r); return ball.y < FT - q ? 'blue' : ball.y > FB + q ? 'red' : null; },   // duel: names the side that SCORED
     kick: ru => duelKick(ru),
   },
   quad: {
@@ -575,14 +581,15 @@ const ARENAS = {
       } else if (o.x < FL || o.x > FR) {    // centre past the left/right line: inside that net
         if (o.y < GL + r) o.y = GL + r; else if (o.y > GR - r) o.y = GR - r;
         if (o.x < FL - GD + r) o.x = FL - GD + r; else if (o.x > FR + GD - r) o.x = FR + GD - r;
-      } else {
-        if (o.x < FL + r) o.x = FL + r; else if (o.x > FR - r) o.x = FR - r;
-        if (o.y < FT + r) o.y = FT + r; else if (o.y > FB - r) o.y = FB - r;
+      } else {                              // centre inside the field: stay in, except across a goal mouth, where a slow ball has to be able to roll into the net
+        const inX = o.x > GL && o.x < GR, inY = o.y > GL && o.y < GR;
+        if (!inY) { if (o.x < FL + r) o.x = FL + r; else if (o.x > FR - r) o.x = FR - r; }
+        if (!inX) { if (o.y < FT + r) o.y = FT + r; else if (o.y > FB - r) o.y = FB - r; }
       }
     },
     post: (cx, cy) => ((cx === GL || cx === GR) && (cy === FT || cy === FB)) || ((cy === GL || cy === GR) && (cx === FL || cx === FR)),
     net(ball) {                          // quad: names the OWNER of the net the ball is in
-      const r = ball.r;
+      const r = goalReach(ball.r);
       if (ball.y > FB + r) return 'blue'; if (ball.x < FL - r) return 'red'; if (ball.y < FT - r) return 'green'; if (ball.x > FR + r) return 'gold';
       return null;
     },
@@ -603,6 +610,7 @@ const ARENAS = {
     },
   },
 };
+function goalReach(r) { return Math.min(r, GD - r - 2); }        // how far the ball's centre must be past the goal line to count (the net is GD deep)
 function useArena(kind) {
   const a = ARENAS[kind] || ARENAS.duel;
   if (A_ === a) return false;
@@ -1646,7 +1654,9 @@ function loadMatch(m) {
   if (G.mode === 'couch' || G.mode === 'cpu') { store.saves[G.mode] = G.match; save(); }
   if (G.mode === 'online') { store.seen = m.id + ':' + m.seq; save(); }
   if (G.mode === 'text' && TXT.g) { TXT.g.match = G.match; textSave(TXT.g); }
-  onTurnStart();
+  onTurnStart(); G.hush = false;
+  if (MENU_PEND && (G.match.o | 0) === MENU_PEND.o) { MENU_PEND = null; clearTimeout(MENU_PEND_T); }
+  if (!$('scrMenu').hidden && MENU_FROM === 'game') renderMenuRules();
   if (G.queued) { const q = G.queued; G.queued = null; netApplyMatch(q); }
 }
 function onTurnStart() {
@@ -1660,7 +1670,7 @@ function onTurnStart() {
   if (ctl === 'human') {
     G.phase = 'aim';
     const me = G.mode === 'couch' ? nm + "'S SHOT" : 'YOUR SHOT';
-    if (G.mode !== 'couch' && m.seq > 0) sfx('turn');
+    if (G.mode !== 'couch' && m.seq > 0 && !G.hush) sfx('turn');
     setStatus(me, 'Drag back from one of your cars, then let go. Tap TURBO once it\'s rolling.');
   } else if (ctl === 'ai') {
     G.phase = 'cpu';
@@ -1891,13 +1901,15 @@ function renderRules(el, R, onChange, opts = {}) {
   }
   el.appendChild(head);
   if (!open) return;
-  const seg = mk('div', 'seg');
-  for (const [v, t] of [[2, 'NEW (V2)'], [1, 'CLASSIC (V1)']]) {
-    const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', String(R.v === v));
-    b.addEventListener('click', () => { sfx('blip'); if (R.v === v) return; const keep = R.v === 2 ? R.o : el._o; el._o = R.o; onChange(v === 1 ? { v: 1, o: 0 } : { v: 2, o: keep == null ? RULES_NEW.o : keep }); });
-    seg.appendChild(b);
+  if (!opts.noVersion) {
+    const seg = mk('div', 'seg');
+    for (const [v, t] of [[2, 'NEW (V2)'], [1, 'CLASSIC (V1)']]) {
+      const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', String(R.v === v));
+      b.addEventListener('click', () => { sfx('blip'); if (R.v === v) return; const keep = R.v === 2 ? R.o : el._o; el._o = R.o; onChange(v === 1 ? { v: 1, o: 0 } : { v: 2, o: keep == null ? RULES_NEW.o : keep }); });
+      seg.appendChild(b);
+    }
+    el.appendChild(seg);
   }
-  el.appendChild(seg);
   if (R.v === 1) { el.appendChild(mk('p', 'tiny', 'The original game: the open starting layout, full-size cars, no extras.')); return; }
   RULE_OPTS.forEach((x, i) => {
     const on = ((R.o >> i) & 1) === 1, b = mk('button', 'rt'); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
@@ -1905,7 +1917,7 @@ function renderRules(el, R, onChange, opts = {}) {
     b.addEventListener('click', () => { sfx('blip'); onChange({ v: 2, o: R.o ^ (1 << i) }); });
     el.appendChild(b);
   });
-  el.appendChild(mk('p', 'tiny', 'Everyone in the game plays by these. They can only change before the first shot.'));
+  if (opts.note !== '') el.appendChild(mk('p', 'tiny', opts.note || 'Everyone in the game plays by these. They can only change before the first shot.'));
 }
 function renderSetupRules() { renderRules($('suRules'), pickRules(store.rules), R => { store.rules = pickRules(R); save(); renderSetupRules(); }); }
 function renderSetup() {
@@ -1932,7 +1944,8 @@ function beginLocal(mode, resume) {
 function restartMatch() {
   if (G.mode === 'online') { netNewMatch('blue'); return; }
   if (G.mode === 'text') { textNewMatch(TXT.g.me); return; }
-  G.epoch++; G.match = null; loadMatch(newMatch(store.target, 'blue', rulesOfMatch(G.match)));
+  const keep = rulesOfMatch(G.match);
+  G.epoch++; G.match = null; loadMatch(newMatch(store.target, 'blue', keep));
 }
 function rematch() {
   const loser = A_.kind === 'quad' ? nextSide((G.match && G.match.winner) || 'blue') : G.match ? other(G.match.winner || 'red') : 'blue';
@@ -2624,7 +2637,10 @@ function netApplyMatch(m) {
     return;
   }
   if (m.seq <= cur.seq) {
-    if (m.seq === cur.seq && (m.status !== cur.status || (m.v || 0) !== (cur.v || 0) || (m.o || 0) !== (cur.o || 0))) loadMatch(m);       // a status change, or new house rules before the first shot
+    if (m.seq === cur.seq && (m.status !== cur.status || (m.v || 0) !== (cur.v || 0) || (m.o || 0) !== (cur.o || 0))) {       // a status change, or new house rules (before the first shot, or live)
+      if (m.status === cur.status && (m.o || 0) !== (cur.o || 0) && (m.v || 0) === (cur.v || 0)) { G.hush = true; toast('RULES CHANGED: ' + ruleDiff(cur.o | 0, m.o | 0)); }
+      loadMatch(m);
+    }
     return;
   }
   if (G.shotCtx && G.shotCtx.remote && G.shotCtx.seq === m.seq) {
@@ -3295,22 +3311,76 @@ document.querySelectorAll('[data-emo]').forEach(b => b.addEventListener('click',
     NET.ref.update({ taunt: { side, t, at: Date.now(), n } }).catch(() => {});
   }
 }));
-function openMenu() {
-  $('mConfirm').hidden = true; $('mNew').hidden = false;
-  $('mSeats').hidden = G.mode !== 'online';
-  $('mRules').textContent = G.match ? 'HOUSE RULES: ' + rulesLabel(rulesOfMatch(G.match)) : '';
-  const mm = G.match, quadOn = G.mode === 'online' && A_.kind === 'quad' && NET.side && mm && mm.status === 'play' && quadFull();
+/* SETTINGS: one panel. From the title it sets the rules for new games; from inside a game it sets THAT game's rules, any time no shot is in the air. */
+var MENU_FROM = 'game', MENU_PEND = null, MENU_PEND_T = 0;      // MENU_PEND: rules you just picked, shown at once while they travel
+const DMG_BIT = 1 << RULE_OPTS.findIndex(x => x.key === 'dmg');
+const ruleDiff = (a, b) => RULE_OPTS.map((x, i) => (((a ^ b) >> i) & 1) ? x.name + (((b >> i) & 1) ? ' ON' : ' OFF') : '').filter(Boolean).join(' · ');
+function liveRulesState() {                      // can the game in front of us change its rules right now, and if not, why
+  const m = G.match;
+  if (!m || G.mode === 'demo') return { ok: false, why: '' };
+  if (G.mode === 'text') return { ok: false, why: 'Play-by-text games keep the rules they started with.' };
+  if (m.v !== 2) return { ok: false, why: 'This is a CLASSIC game. Start a new one to change the rules.' };
+  if (m.status !== 'play') return { ok: false, why: 'This game is over. A rematch uses the same rules.' };
+  if (G.mode === 'online' && !NET.side) return { ok: false, why: 'Only the players in this game can change its rules.' };
+  if (!['aim', 'wait', 'cpu'].includes(G.phase)) return { ok: false, why: 'A shot is in the air. You can change the rules when it lands.' };
+  return { ok: true, why: m.seq === 0 ? 'No shots yet, so the cars line up again for the new rules.' : 'Takes effect from the next shot, for everyone in the game.' };
+}
+function renderMenuRules() {
+  const el = $('mRulesBox'), note = $('mRulesNote');
+  if (MENU_FROM === 'title') {
+    renderRules(el, pickRules(store.rules), R => { store.rules = pickRules(R); save(); renderMenuRules(); }, { note: '' });
+    note.textContent = 'These are the rules for new games you start.';
+    return;
+  }
+  const st = liveRulesState();
+  renderRules(el, MENU_PEND || rulesOfMatch(G.match), R => changeRulesLive(R), { locked: !st.ok, noVersion: true, note: '' });
+  note.textContent = st.why;
+}
+function menuPend(R) {                           // show a choice straight away; forget it when the game has caught up (or after a few seconds)
+  MENU_PEND = R; clearTimeout(MENU_PEND_T);
+  MENU_PEND_T = setTimeout(() => { MENU_PEND = null; if (!$('scrMenu').hidden && MENU_FROM === 'game') renderMenuRules(); }, 5000);
+  renderMenuRules();
+}
+function changeRulesLive(R) {
+  if (!liveRulesState().ok) return;
+  R = pickRules(R); const was = rulesOfMatch(G.match);
+  if (R.v !== 2 || R.o === (MENU_PEND || was).o) return;
+  store.rules = R; save();                       // the rules you picked last are the ones your next new game starts with
+  if (G.mode === 'online') { menuPend(R); netChangeRules(R); return; }
+  const m = JSON.parse(JSON.stringify(G.match));
+  G.epoch++; G.hush = true;                      // (a computer's half-finished thinking is dropped; no turn chime for a rules change)
+  if (m.seq === 0) { G.match = null; loadMatch(newMatch(m.target, m.turn, R)); }
+  else { m.v = 2; m.o = R.o; m.dm = (R.o & DMG_BIT) ? (m.dm || zeros(m.k === 4 ? 12 : 6)) : null; m.last = null; loadMatch(m); }
+  toast('RULES CHANGED: ' + (ruleDiff(was.o, R.o) || rulesLabel(R)));
+}
+async function netChangeRules(R) {              // a small patch on the live match: rules, damage levels, no replay. Seats, scores and the board are untouched.
+  const old = NET.doc && NET.doc.match && fromWire(NET.doc.match);
+  if (!NET.ref || !old || old.status !== 'play' || !NET.side) return;
+  if (old.seq === 0) { netSetRules(R); return; }                                // before the first shot: a fresh opening for the new rules
+  const dm = (R.o & DMG_BIT) ? (old.dm || zeros(old.k === 4 ? 12 : 6)) : null;
+  try { await NET.ref.update({ match: { v: 2, o: R.o, dm, last: null } }); } catch (e) { toast("COULDN'T CHANGE THE RULES."); }
+}
+function openMenu(from) {
+  MENU_FROM = from === 'title' ? 'title' : 'game'; MENU_PEND = null;
+  const T = MENU_FROM === 'title';
+  $('mConfirm').hidden = true; $('mNew').hidden = T; $('mQuit').hidden = T;
+  $('mTitle').textContent = 'SETTINGS'; $('mResume').textContent = T ? 'DONE' : 'RESUME';
+  $('mRulesBox').dataset.open = '0';
+  $('mSeats').hidden = T || G.mode !== 'online';
+  const mm = G.match, quadOn = !T && G.mode === 'online' && A_.kind === 'quad' && NET.side && mm && mm.status === 'play' && quadFull();
   const skip = quadOn && mm.turn !== NET.side && !isBot(mm.turn) && !NET.here[mm.turn];
   $('mSkip').hidden = !skip; if (skip) $('mSkip').textContent = 'SKIP ' + nameOf(mm.turn) + "'S TURN";
   const ds = driverSide(); $('mDrive').hidden = !(quadOn && botsOn() && !iDrive() && (!ds || (NET.peersKnown && !NET.here[ds])));
-  $('mShare').hidden = !(HOSTED && (G.mode === 'online' || G.mode === 'text'));
-  $('mAlerts').hidden = !(HOSTED && G.mode === 'online'); $('mAlerts').textContent = store.alerts ? 'TURN ALERTS: ON' : 'TURN ALERTS';
+  $('mShare').hidden = T || !(HOSTED && (G.mode === 'online' || G.mode === 'text'));
+  $('mAlerts').hidden = !(HOSTED && (T || G.mode === 'online')); $('mAlerts').textContent = store.alerts ? 'TURN ALERTS: ON' : 'TURN ALERTS';
   $('mSound').textContent = 'SOUND: ' + (store.sound ? 'ON' : 'OFF');
-  $('mCam').hidden = !(A_.kind === 'quad' && !REDUCED); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON');
+  $('mCam').hidden = T ? REDUCED : !(A_.kind === 'quad' && !REDUCED); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON');
+  renderMenuRules();
   showScreen('scrMenu');
 }
-$('menuBtn').addEventListener('click', () => { auInit(); sfx('blip'); if (G.mode === 'demo') return; openMenu(); });
-$('mResume').addEventListener('click', () => { hideScreens(); if (G.mode === 'online') netRetryUnsaved(); if (G.phase === 'over') showScreen('scrOver'); });
+$('menuBtn').addEventListener('click', () => { auInit(); sfx('blip'); if (G.mode === 'demo') return; openMenu('game'); });
+$('goSettings').addEventListener('click', () => { auInit(); sfx('blip'); openMenu('title'); });
+$('mResume').addEventListener('click', () => { if (MENU_FROM === 'title') { showScreen('scrTitle'); return; } hideScreens(); if (G.mode === 'online') netRetryUnsaved(); if (G.phase === 'over') showScreen('scrOver'); });
 $('mNew').addEventListener('click', () => { $('mNew').hidden = true; $('mConfirm').hidden = false; });
 $('mNo').addEventListener('click', () => { $('mNew').hidden = false; $('mConfirm').hidden = true; });
 $('mYes').addEventListener('click', () => { hideScreens(); restartMatch(); });
