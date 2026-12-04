@@ -131,9 +131,11 @@ body.quad #hud4{display:grid}
 @keyframes flick{0%,17%,21%,61%,64%,100%{opacity:1}19%,62.5%{opacity:.35}}
 .modes{display:flex;flex-direction:column;gap:10px}
 .try{display:flex;justify-content:flex-end;margin-top:-4px}
-.try button{max-width:190px;padding:9px 12px;background:transparent;border:2px dashed var(--edge);color:var(--ink);text-align:right;font-family:var(--f-display);font-size:9px;line-height:1.4}
-.try small{display:block;margin-top:5px;font-family:inherit;font-size:7px;line-height:1.5;letter-spacing:.04em;color:var(--dim);white-space:normal}
-.try button:active{transform:translateY(2px)}
+.try button{max-width:210px;padding:11px 14px;background:var(--neon);border:2px solid #ffc4ea;color:#2a0018;text-align:right;font-family:var(--f-display);font-size:11px;line-height:1.4;box-shadow:0 4px 0 #8a1c63,0 0 16px rgba(255,79,184,.5)}
+.try small{display:block;margin-top:6px;font-family:inherit;font-size:7px;line-height:1.5;letter-spacing:.04em;color:#4d0f35;white-space:normal}
+.try button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a1c63,0 0 16px rgba(255,79,184,.5)}
+@keyframes tryPop{0%,100%{transform:none;filter:none}50%{transform:scale(1.09);filter:brightness(1.35);box-shadow:0 4px 0 #8a1c63,0 0 34px rgba(255,79,184,1)}}
+@media (prefers-reduced-motion:no-preference){.try button.blink{animation:tryPop .5s ease-in-out .7s 3}}
 .mode{display:flex;flex-direction:column;gap:7px;text-align:left;padding:13px 14px;background:#110c22;border:2px solid var(--edge);box-shadow:0 4px 0 #06040d}
 .mode:active{transform:translateY(3px);box-shadow:0 1px 0 #06040d}
 .mode .k{font-family:var(--f-display);font-size:12px;color:var(--c)}
@@ -3181,9 +3183,12 @@ $('mSound').addEventListener('click', () => { setSound(!store.sound); $('mSound'
 $('mCam').addEventListener('click', () => { store.cam = store.cam === false; save(); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON'); camReset(); });
 $('mQuit').addEventListener('click', () => { startDemo(); });
 $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnline'); });
-$('goLocal').addEventListener('click', () => { auInit(); sfx('blip'); openSetup('local'); });
-$('go2').addEventListener('click', () => { auInit(); sfx('blip'); if (HOSTED) showGames(false); else { showScreen('scrOnline'); netStart(); } });
-$('go4').addEventListener('click', () => { auInit(); sfx('blip'); showGames(true); });
+/* JUST TRY IT blinks a few times for someone who hasn't played yet (their first three visits, until they pick anything) */
+function triedIt() { if (!store.tried) { store.tried = true; save(); } $('goLocal').classList.remove('blink'); }
+if (!store.tried && (store.tryBlinks || 0) < 3) { store.tryBlinks = (store.tryBlinks || 0) + 1; save(); $('goLocal').classList.add('blink'); $('goLocal').addEventListener('animationend', () => $('goLocal').classList.remove('blink'), { once: true }); }
+$('goLocal').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); openSetup('local'); });
+$('go2').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); if (HOSTED) showGames(false); else { showScreen('scrOnline'); netStart(); } });
+$('go4').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); showGames(true); });
 $('txBack').onclick = () => startDemo();
 $('txCopy').addEventListener('click', () => {
   const g = TXT.g, url = g && g.link, b = $('txCopy');
