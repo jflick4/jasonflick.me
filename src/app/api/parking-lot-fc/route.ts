@@ -34,6 +34,8 @@ const TTL = 60 * 24 * 3600;
 const ID_RE = /^[a-z0-9]{6,24}$/;
 const PID_RE = /^[a-z0-9]{8,32}$/;
 const CH = (id: string) => "plfc:ch:" + id;
+const IDX = "plfc:idx";                          // sorted set of every game, scored by its last write (ms): the lobby list reads this instead of scanning
+const STAT = "plfc:stat";                        // lifetime counters: started (a match's first shot) and finished (a match won)
 const pubCmd = (id: string, msg: Obj): string[] => ["PUBLISH", CH(id), JSON.stringify(msg)];
 
 function store(): Store | null {
@@ -190,6 +192,87 @@ function docOf(h: Record<string, string>): Obj | null {
 }
 const reply = (code: number, body: Obj) =>
   Response.json(body, { status: code, headers: { "Cache-Control": "no-store" } });
+const replyCached = (body: Obj) =>        // public lobby numbers: the edge may keep them for a few seconds so a crowd doesn't hammer Redis
+  Response.json(body, { status: 200, headers: { "Cache-Control": "public, s-maxage=10, stale-while-revalidate=30" } });
+
+// Games that existed before the index and counters did: read them once and fill both in. Safe to run twice; one instance at a time.
+let seeded = false;
+async function ensureSeed(R: Store): Promise<void> {
+  if (seeded) return;
+  if (Number((await pipe(R, [["EXISTS", "plfc:seeded"]]))[0]) === 1) { seeded = true; return; }
+  if ((await pipe(R, [["SET", "plfc:seed:lock", "1", "NX", "EX", 120]]))[0] !== "OK") return;
+  const now = Date.now(), keys: string[] = [];
+  let cur = "0";
+  do {
+    const r = (await pipe(R, [["SCAN", cur, "MATCH", "plfc:g:*", "COUNT", 500]]))[0];
+    if (!Array.isArray(r)) break;
+    cur = String(r[0]);
+    for (const k of (Array.isArray(r[1]) ? r[1] : [])) if (!String(k).startsWith("plfc:g:selftest")) keys.push(String(k));
+  } while (cur !== "0" && keys.length < 20000);
+  let started = 0, finished = 0;
+  for (let i = 0; i < keys.length; i += 150) {
+    const batch = keys.slice(i, i + 150);
+    const out = await pipe(R, batch.flatMap((k) => [["HMGET", k, "d:match", "d:record"], ["TTL", k]]));
+    const adds: (string | number)[] = [];
+    batch.forEach((k, j) => {
+      const h = out[2 * j], ttl = Number(out[2 * j + 1]);
+      if (!Array.isArray(h)) return;
+      const m = parse(h[0] == null ? null : String(h[0])), rec = parse(h[1] == null ? null : String(h[1]));
+      if (!isObj(m)) return;
+      let fin = isObj(rec) ? Object.values(rec).reduce<number>((a, v) => a + (typeof v === "number" && v > 0 ? v : 0), 0) : 0;
+      if (m.status === "over" && fin === 0) fin = 1;
+      finished += fin; started += fin + (m.status === "play" && Number(m.seq) > 0 ? 1 : 0);
+      adds.push(ttl > 0 ? now - (TTL - ttl) * 1000 : now, k.slice("plfc:g:".length));
+    });
+    if (adds.length) await pipe(R, [["ZADD", IDX, ...adds]]);
+  }
+  await pipe(R, [["HINCRBY", STAT, "started", started], ["HINCRBY", STAT, "finished", finished], ["SET", "plfc:seeded", "1"]]);
+  seeded = true;
+}
+const clean16 = (s: unknown) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 16);
+const SIDES_OF = (quad: boolean) => (quad ? ["blue", "red", "green", "gold"] : ["blue", "red"]);
+/* One lobby row from a stored game. No ids of people, only what the board shows: who sits where, whose move it is, how it stands. */
+function lobbyRow(gid: string, at: number, h: unknown[]): Obj | null {
+  const m = parse(h[0] == null ? null : String(h[0])), seats = parse(h[1] == null ? null : String(h[1])), names = parse(h[2] == null ? null : String(h[2])), rec = parse(h[3] == null ? null : String(h[3]));
+  if (!isObj(m)) return null;
+  const quad = m.k === 4, sides = SIDES_OF(quad), S = isObj(seats) ? seats : {}, N = isObj(names) ? names : {};
+  const who = sides.map((sd) => {
+    const v = S[sd];
+    if (v === "cpu") return { n: "CPU", c: "c" };
+    if (typeof v === "string" && v) return { n: clean16(N[sd]) || sd.toUpperCase(), c: "h" };
+    return { n: "", c: "-" };
+  });
+  let done = isObj(rec) ? Object.values(rec).reduce<number>((a, v) => a + (typeof v === "number" && v > 0 ? v : 0), 0) : 0;
+  if (m.status === "over" && done === 0) done = 1;
+  const sc = isObj(m.score) ? m.score : {};
+  return {
+    id: gid, q: quad ? 1 : 0, at, who,
+    st: m.status === "over" ? "over" : Number(m.seq) > 0 ? "play" : "new",
+    turn: sides.indexOf(String(m.turn)), win: m.status === "over" ? sides.indexOf(String(m.winner)) : -1,
+    score: sides.map((sd) => (typeof sc[sd] === "number" ? (sc[sd] as number) : 0)),
+    shots: Math.max(0, Math.min(99999, Number(m.seq) || 0)), done,
+  };
+}
+let lobbyCache: { at: number; body: Obj } | null = null;
+async function lobby(R: Store): Promise<Obj> {
+  const now = Date.now();
+  if (lobbyCache && now - lobbyCache.at < (process.env.PLFC_NO_CACHE === "1" ? 0 : 8000)) return lobbyCache.body;      // (tests switch the cache off)
+  await ensureSeed(R);
+  await pipe(R, [["ZREMRANGEBYSCORE", IDX, "-inf", now - TTL * 1000]]);
+  const out = await pipe(R, [["ZREVRANGE", IDX, 0, 249, "WITHSCORES"], ["ZCARD", IDX], ["HMGET", STAT, "started", "finished"]]);
+  const flat = Array.isArray(out[0]) ? out[0] : [], ids: string[] = [], ats: number[] = [];
+  for (let i = 0; i + 1 < flat.length; i += 2) { ids.push(String(flat[i])); ats.push(Number(flat[i + 1])); }
+  const rows: Obj[] = [], gone: string[] = [];
+  if (ids.length) {
+    const docs = await pipe(R, ids.map((g) => ["HMGET", "plfc:g:" + g, "d:match", "d:seats", "d:names", "d:record"]));
+    ids.forEach((g, i) => { const d = docs[i], row = Array.isArray(d) ? lobbyRow(g, ats[i], d) : null; if (row) rows.push(row); else if (Array.isArray(d) && d.every((x) => x == null)) gone.push(g); });
+    if (gone.length) await pipe(R, [["ZREM", IDX, ...gone]]);
+  }
+  const st = Array.isArray(out[2]) ? out[2] : [];
+  const body: Obj = { ok: true, now, total: Number(out[1]) || rows.length, started: Number(st[0]) || 0, finished: Number(st[1]) || 0, games: rows };
+  lobbyCache = { at: now, body };
+  return body;
+}
 
 async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
   const id = String(b.id), pid = String(b.pid), K = "plfc:g:" + id, now = Date.now();
@@ -244,9 +327,17 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
       } else for (const k of DOC_KEYS) next[k] = k in src ? src[k] : null;
       const fields: string[] = [];
       for (const k of Object.keys(next)) fields.push("d:" + k, JSON.stringify(next[k]));
-      const out = await pipe(R, [["HSET", K, ...fields], ["HINCRBY", K, "v", 1], ["EXPIRE", K, TTL], ["HGETALL", K], pubCmd(id, { t: "doc", pid })]);
+      const real = !id.startsWith("selftest");
+      if (real) await ensureSeed(R);
+      const out = await pipe(R, [["HSET", K, ...fields], ["HINCRBY", K, "v", 1], ["EXPIRE", K, TTL], ["HGETALL", K], pubCmd(id, { t: "doc", pid }), ...(real ? [["ZADD", IDX, now, id]] : [])]);
       const h = toObj(out[3]);
       const doc = docOf(h);
+      if (real && before && doc && isObj(before.match) && isObj(doc.match)) {          // lifetime counters: a match's first shot, and a match ending
+        const om = before.match, nm = doc.match, bump: (string | number)[][] = [];
+        if (Number(nm.seq) >= 1 && Number(om.seq) < 1 && nm.id === om.id) bump.push(["HINCRBY", STAT, "started", 1]);
+        if (nm.status === "over" && om.status !== "over") bump.push(["HINCRBY", STAT, "finished", 1]);
+        if (bump.length) await pipe(R, bump).catch(() => {});
+      }
       if (before && doc && jobs) jobs.push(...planNotes({ gid: id, writer: pid, oldMatch: isObj(before.match) ? before.match : null, oldSeats: isObj(before.seats) ? before.seats : null, doc, hash: h, now }));
       return [200, { v: Number(h.v || 0), doc }];
     }
@@ -470,6 +561,12 @@ export async function GET(request: Request) {
       } catch (e) { out.ok = false; out.blob = { ok: false, error: String((e as Error).message || e).slice(0, 300) }; }
     }
     return reply(out.ok ? 200 : 502, out);
+  }
+  if ((q.get("counts") || q.get("games")) && R) {
+    try {
+      const body = await lobby(R);
+      return replyCached(q.get("games") ? body : { ok: true, started: body.started, finished: body.finished });
+    } catch (e) { return reply(502, { ok: false, error: String((e as Error).message || e).slice(0, 200) }); }
   }
   if (q.get("diag")) {
     // Names only, never values: which settings look like a Redis/Upstash connection?

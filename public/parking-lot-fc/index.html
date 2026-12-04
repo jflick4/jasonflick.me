@@ -109,6 +109,27 @@ body.quad #hud4{display:grid}
 .codebox[hidden]{display:none}
 .codebox b{font-family:var(--f-display);font-size:20px;letter-spacing:.14em;color:var(--sodium);-webkit-user-select:text;user-select:text}
 .how[hidden]{display:none}
+.ctr{display:flex;justify-content:center;gap:10px}
+.ctr[hidden]{display:none}
+.ctr div{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:104px;padding:8px 10px;background:#0a0716;border:2px solid var(--edge)}
+.ctr b{font-family:var(--f-display);font-size:16px;font-weight:400;color:var(--sodium);letter-spacing:.05em;font-variant-numeric:tabular-nums}
+.ctr span{font-family:var(--f-display);font-size:6px;line-height:1.4;color:var(--dim);letter-spacing:.06em}
+.ctrwrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+.ctrwrap[hidden]{display:none}
+.ctrwrap .linkbtn{align-self:center;font-family:var(--f-display);font-size:8px;letter-spacing:.05em;color:var(--ink)}
+.alrow{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;padding:10px 12px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d}
+.alrow:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
+.alrow .l1{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.alrow .who{font-family:var(--f-display);font-size:9px;line-height:1.6;min-width:0;overflow-wrap:anywhere}
+.alrow .who .sep{color:var(--dim)}
+.alrow .who .open{color:var(--dim)}
+.alrow .me{font-family:var(--f-display);font-size:6px;color:#0d0a1c;background:#8dff7a;padding:2px 4px;margin-left:6px;vertical-align:middle}
+.alrow .st{font-size:11px;line-height:1.3;color:var(--ink);text-align:right;flex:none;max-width:48%}
+.alrow .st.go{color:#8dff7a}
+.alrow .st.open{color:#5fd4ff}
+.alrow .st.done{color:var(--dim)}
+.alrow .meta{font-size:10px;line-height:1.3;color:var(--dim)}
+#alFind{width:100%;box-sizing:border-box}
 .turbo{display:block;width:100%;padding:15px 8px 13px;border:0;background:linear-gradient(#ffc24a,#ff7a2a);color:#2a1100;font-family:var(--f-display);font-size:17px;line-height:1.2;letter-spacing:.12em;text-align:center;box-shadow:0 5px 0 #8a3a0a,0 0 20px rgba(255,140,40,.7);animation:turboPulse .55s steps(2) infinite;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .turbo small{display:block;margin-top:6px;font-family:var(--f-display);font-size:7px;letter-spacing:.08em;opacity:.8}
 .turbo:active{transform:translateY(3px);box-shadow:0 2px 0 #8a3a0a}
@@ -262,6 +283,10 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <div class="l2">F.C.<span class="v2">V2</span></div>
       <p>Street soccer after dark. Your car is the boot.</p>
     </div>
+    <div class="ctrwrap" id="ctrwrap" hidden>
+      <div class="ctr" id="ctr"><div><b id="ctStart">0</b><span>GAMES STARTED</span></div><div><b id="ctDone">0</b><span>GAMES FINISHED</span></div></div>
+      <button class="linkbtn" id="goAll" type="button">SEE ALL GAMES ▸</button>
+    </div>
     <div class="modes">
       <button class="mode" id="go2" type="button" style="--c:#5fd4ff"><span class="k">2 PLAYERS</span><span class="d">Play a friend anywhere. Take your shot, send them the link, they shoot back. Live when you're both on.</span><span class="badge" id="txBadge" hidden></span></button>
       <button class="mode" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k">4 PLAYERS</span><span class="d">Four seats, one link. Any empty seat can be a computer, so you can play alone.</span></button>
@@ -393,6 +418,18 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="btn alt" id="txAlt" type="button" hidden>MY GAMES</button>
       <button class="btn alt" id="txBack" type="button">MAIN MENU</button>
     </div>
+  </div>
+</section>
+
+<!-- ALL GAMES -->
+<section class="screen" id="scrAll" hidden>
+  <div class="card">
+    <h2>ALL GAMES</h2>
+    <p class="tiny" id="alSum">LOADING…</p>
+    <input type="text" id="alFind" maxlength="16" autocomplete="off" spellcheck="false" placeholder="FIND A NAME">
+    <div class="seg" id="alSort"><button type="button" data-v="new">NEWEST</button><button type="button" data-v="old">OLDEST</button><button type="button" data-v="players">PLAYERS</button><button type="button" data-v="name">NAME</button></div>
+    <div class="txlist" id="alList"></div>
+    <div class="btns"><button class="btn alt" id="alRefresh" type="button">REFRESH</button><button class="btn alt" id="alBack" type="button">BACK</button></div>
   </div>
 </section>
 
@@ -1794,7 +1831,7 @@ function showOver() {
 }
 
 /* ================= screens ================= */
-const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText', 'scrApp'];
+const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText', 'scrApp', 'scrAll'];
 function showScreen(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
 function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
 
@@ -1802,6 +1839,7 @@ function startDemo() {
   G.epoch++; G.mode = 'demo'; G.view = 'blue'; G.match = null; NET.leaveGame(); liveStop();
   loadMatch(newMatch(3, 'blue'));
   showScreen('scrTitle');
+  loadCounts();
 }
 let setupMode = 'couch', setupLocal = false;      // setupMode is what's being set up: 'couch' (two people, one phone), 'cpu', or 'text'
 function openSetup(kind) {                        // 'local' lets the player pick a person or the computer on this screen; 'text' is play by text
@@ -3080,6 +3118,103 @@ async function pasteLink() {
 $('goPaste').addEventListener('click', () => { auInit(); sfx('blip'); pasteLink(); });
 if (HOSTED) { $('goApp').hidden = false; $('goPaste').hidden = !isStandalone(); alertsKeep(); }
 if (/[?&]debug\b/.test(location.search)) window.__APP = APP;
+/* ================= the lobby: every game on the server, and the home-screen counter =================
+   Anyone can look through all the games, find theirs by a name in it, and tap to open it. Names and whose move it is are public on
+   purpose; the server never sends the private ids that actually make someone "you". */
+const LOBBY = { rows: [], sort: ['new', 'old', 'players', 'name'].includes(store.allSort) ? store.allSort : 'new', q: '', total: 0, started: 0, finished: 0, at: 0, shown: false };
+async function lobbyFetch(kind) {
+  const r = await fetch((window.PLFC_API || '/api/game') + '?' + kind + '=1', { cache: 'no-store' });
+  if (!r.ok) throw new Error('http ' + r.status);
+  return r.json();
+}
+function countUp(el, to) {
+  to = Math.max(0, Math.floor(Number(to)) || 0);
+  if (REDUCED || to < 2) { el.textContent = String(to); return; }
+  const t0 = performance.now(), D = 800;
+  const step = now => { const k = Math.min(1, (now - t0) / D); el.textContent = String(Math.round(to * (1 - (1 - k) * (1 - k)))); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+async function loadCounts() {
+  if (!HOSTED || SERVER_STORE === false) return;
+  try {
+    const j = await lobbyFetch('counts');
+    if (!j || j.ok !== true || typeof j.started !== 'number') return;
+    const first = $('ctrwrap').hidden || Number($('ctStart').dataset.v) !== j.started || Number($('ctDone').dataset.v) !== j.finished;
+    $('ctrwrap').hidden = false;
+    if (first) { $('ctStart').dataset.v = j.started; $('ctDone').dataset.v = j.finished; countUp($('ctStart'), j.started); countUp($('ctDone'), j.finished); }
+  } catch (e) {}
+}
+const LB_COL = ['#5fd4ff', '#ff6b7d', '#8fe33a', '#ffc24a'];
+function lbAgo(ms) {
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 90) return 'JUST NOW';
+  const m = s / 60; if (m < 90) return Math.round(m) + 'M AGO';
+  const h = m / 60; if (h < 36) return Math.round(h) + 'H AGO';
+  return Math.round(h / 24) + 'D AGO';
+}
+const lbHumans = g => g.who.filter(x => x.c === 'h').length;
+function lbMySide(g) { const i = store.games && store.games[g.id]; return i && i.side ? (g.q ? SIDES4 : SIDES2).indexOf(i.side) : -1; }
+function lbStatus(g) {
+  const me = lbMySide(g), nm = i => (g.who[i] && g.who[i].n) || '';
+  if (g.st === 'over') {
+    const w = g.win, sc = !g.q && w >= 0 ? ' ' + g.score[w] + '–' + g.score[1 - w] : '';
+    return { t: w === me && me >= 0 ? 'YOU WON' + sc : (nm(w) || 'SOMEONE') + ' WON' + sc, cls: 'done' };
+  }
+  const open = g.who.filter(x => x.c === '-').length;
+  if (g.st === 'new' && open) return { t: g.q ? lbHumans(g) + ' OF 4 SEATED · JOIN' : 'WAITING FOR A FRIEND', cls: 'open' };
+  const t = g.turn, w = g.who[t];
+  if (!w || w.c === '-') return { t: g.q ? 'WAITING FOR A PLAYER' : 'WAITING FOR A FRIEND', cls: 'open' };
+  if (t === me) return { t: 'YOUR MOVE', cls: 'go' };
+  return { t: w.c === 'c' ? "CPU'S MOVE" : nm(t) + "'S MOVE", cls: '' };
+}
+function lbSorted() {
+  const q = LOBBY.q.trim().toUpperCase(), key = g => { const n = g.who.filter(x => x.c === 'h' && x.n).map(x => x.n).sort()[0]; return n || '￿'; };
+  let rows = LOBBY.rows.filter(g => !q || g.who.some(x => x.n && x.n.toUpperCase().includes(q)));
+  const by = { new: (a, b) => b.at - a.at, old: (a, b) => a.at - b.at, players: (a, b) => lbHumans(b) - lbHumans(a) || b.at - a.at, name: (a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : b.at - a.at }[LOBBY.sort];
+  rows = rows.slice().sort(by);
+  return rows;
+}
+function lbRender() {
+  const list = $('alList'); list.textContent = '';
+  const rows = lbSorted(), q = LOBBY.q.trim();
+  for (const g of rows) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'alrow';
+    const l1 = document.createElement('div'); l1.className = 'l1';
+    const who = document.createElement('div'); who.className = 'who';
+    g.who.forEach((x, i) => {
+      if (i) { const sp = document.createElement('span'); sp.className = 'sep'; sp.textContent = g.q ? ' · ' : ' vs '; who.appendChild(sp); }
+      const sp = document.createElement('span'); sp.textContent = x.c === '-' ? 'OPEN' : x.n; if (x.c === '-') sp.className = 'open'; else sp.style.color = LB_COL[i]; who.appendChild(sp);
+    });
+    if (lbMySide(g) >= 0) { const me = document.createElement('span'); me.className = 'me'; me.textContent = 'YOU'; who.appendChild(me); }
+    const stv = lbStatus(g), st = document.createElement('div'); st.className = 'st ' + stv.cls; st.textContent = stv.t;
+    l1.append(who, st);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = lbHumans(g) + ' OF ' + g.who.length + ' PLAYERS · ' + (g.shots ? 'SHOT ' + g.shots : 'NO SHOTS YET') + (g.done ? ' · ' + g.done + ' FINISHED' : '') + ' · ' + lbAgo(g.at);
+    b.append(l1, meta);
+    b.addEventListener('click', () => { auInit(); sfx('blip'); openGame(g.id, !!g.q); });
+    list.appendChild(b);
+  }
+  const all = LOBBY.rows.length;
+  $('alSum').textContent = !all ? 'NO GAMES YET. START THE FIRST ONE.' : (q ? rows.length + ' OF ' + all + ' GAMES MATCH' : LOBBY.total + ' GAMES' + (LOBBY.total > all ? ' · SHOWING THE ' + all + ' LATEST' : '')) + ' · ' + LOBBY.started + ' STARTED · ' + LOBBY.finished + ' FINISHED';
+  if (all && !rows.length) { const p = document.createElement('p'); p.className = 'tiny'; p.textContent = 'NOBODY BY THAT NAME.'; list.appendChild(p); }
+  for (const bt of $('alSort').children) bt.setAttribute('aria-pressed', String(bt.dataset.v === LOBBY.sort));
+}
+async function lbLoad() {
+  try {
+    const j = await lobbyFetch('games');
+    if (!j || j.ok !== true || !Array.isArray(j.games)) throw new Error('bad');
+    LOBBY.rows = j.games; LOBBY.total = j.total | 0; LOBBY.started = j.started | 0; LOBBY.finished = j.finished | 0; LOBBY.at = Date.now();
+    if ($('scrAll').hidden) return;
+    lbRender();
+  } catch (e) { if (!$('scrAll').hidden) $('alSum').textContent = "COULDN'T LOAD THE GAMES. TRY REFRESH."; }
+}
+function openAll() { showScreen('scrAll'); $('alFind').value = LOBBY.q; lbRender(); lbLoad(); }
+$('goAll').addEventListener('click', () => { auInit(); sfx('blip'); openAll(); });
+$('alBack').addEventListener('click', () => { auInit(); sfx('blip'); startDemo(); });
+$('alRefresh').addEventListener('click', () => { auInit(); sfx('blip'); $('alSum').textContent = 'LOADING…'; lbLoad(); });
+$('alFind').addEventListener('input', () => { LOBBY.q = $('alFind').value; lbRender(); });
+$('alSort').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LOBBY.sort = b.dataset.v; store.allSort = LOBBY.sort; save(); lbRender(); });
+if (/[?&]debug\b/.test(location.search)) window.__LOBBY = LOBBY;
 function saveOnlineName(side) {
   const S = CAP[side], v = cleanName($('onNm' + S).value);
   if (!v || !NET.ref || NET.side !== side) return;
@@ -3290,7 +3425,7 @@ function bootGo(data) {
     else if (HOST.gid) { if (HOST.q4) store.lastGameQ = HOST.gid; else store.lastGame = HOST.gid; rememberGame(HOST.gid, { q: HOST.q4 ? 1 : 0, touch: false }); showScreen('scrOnline'); netStart(); }
     for (const [id, q] of [[store.lastGame, 0], [store.lastGameQ, 1]]) if (okId(id) && !(store.games && store.games[id])) rememberGame(id, { q, at: 1, touch: false });     // older single pointers join the list
     // live rivalries need a database; hide that mode until the server says it has one
-    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { SERVER_STORE = !!(j && j.store); $('go4').hidden = !(j && j.store) && !HOST.gid; LIVE.on = !!(j && j.store); if (LIVE.on && G.mode === 'text') liveKick(); if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('go4').hidden = !HOST.gid; });
+    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { SERVER_STORE = !!(j && j.store); $('go4').hidden = !(j && j.store) && !HOST.gid; LIVE.on = !!(j && j.store); if (j && j.store) loadCounts(); if (LIVE.on && G.mode === 'text') liveKick(); if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('go4').hidden = !HOST.gid; });
   }
   const h = data || {};
   if ((h.mode === 'couch' || h.mode === 'cpu') && validMatch(h.match) && h.match.status === 'play') {
