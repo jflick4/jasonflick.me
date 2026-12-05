@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/parking-lot-fc", destination: "/parking-lot-fc/index.html" },
       { source: "/simulation-clock", destination: "/simulation-clock/index.html" },
+      { source: "/window-watch", destination: "/window-watch/index.html" },
     ];
   },
   images: { remotePatterns: [{ protocol: "https", hostname: "i.ytimg.com" }] },

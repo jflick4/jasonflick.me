@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/window-watch/">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Window Watch (Beta) · Jason Flick</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Barlow+Condensed:wght@400;600;700&display=swap">
+<style>
+/* VOICE: hushed, storybook-eerie; a Christmas Eve that feels slightly wrong
+   IDEA: looking through a rifle scope from a snowy rooftop; the HUD is engraved on the housing
+   PICTURE: the 360° city itself, framed by the scope
+   COLOUR and TYPE: night ink #05070f, frost #e6eefc, tranquilizer red #ff3045, candle gold #ffd36b; IM Fell English SC titles, Barlow Condensed HUD
+   LAYOUT: full-bleed game; HUD on the black housing around the lens; thumb controls bottom-right */
+:root{color-scheme:dark;--ink:#05070f;--frost:#e6eefc;--dim:#9aa6c4;--red:#ff3045;--gold:#ffd36b;--hud:"Barlow Condensed",system-ui,sans-serif;--title:"IM Fell English SC",Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--frost);overflow:hidden;font:16px/1.5 var(--hud);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+#scopewrap{position:fixed;inset:0;pointer-events:none}
+#scope{width:100%;height:100%}
+#scopewrap.kick{animation:kick .28s ease-out}
+@keyframes kick{0%{transform:translateY(0) scale(1)}20%{transform:translateY(-1.4%) scale(1.015)}100%{transform:none}}
+[hidden]{display:none!important}
+button{font:600 18px var(--hud);letter-spacing:.02em;color:var(--frost);background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;top:10px;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:0 16px;gap:12px}
+.stat{display:grid;gap:0}
+.stat span{font-size:13px;color:var(--dim)}
+.stat b{font-size:28px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+#timer{font-size:40px}
+#timer.low{color:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.center{text-align:center}
+#compass{position:absolute;top:66px;left:50%;transform:translateX(-50%);width:min(420px,70vw);height:34px}
+#targetchip{display:inline-flex;align-items:center;gap:8px;font-size:15px;margin-top:4px;color:var(--frost)}
+#targetchip i{width:12px;height:12px;border-radius:3px;background:#d4202c;box-shadow:0 0 8px #d4202c}
+#tally{display:flex;gap:4px;margin-top:6px;justify-content:flex-end}
+#tally i{width:9px;height:14px;border-radius:2px;border:1px solid #d4202c;opacity:.8}
+#tally i.on{background:#d4202c;box-shadow:0 0 6px #ff3045}
+#msg{position:absolute;left:50%;top:62%;transform:translate(-50%,10px);font:28px var(--title);opacity:0;transition:.25s;text-shadow:0 2px 8px #000;white-space:nowrap}
+#msg.show{opacity:1;transform:translate(-50%,0)}
+#spot{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);max-width:86vw;font:italic 17px var(--body,sans-serif);color:#cfe3ff;opacity:0;transition:opacity .4s;text-shadow:0 1px 6px #000;text-align:center}
+#spot.show{opacity:.95}
+#spot b{color:#ff6b78;font-style:normal;letter-spacing:.06em}
+#msg.good{color:var(--gold)}#msg.bad{color:var(--red)}
+.pop{position:absolute;left:50%;top:44%;font:700 26px var(--hud);transform:translateX(-50%);animation:rise 1.2s ease-out forwards;text-shadow:0 2px 6px #000}
+.pop.good{color:var(--gold)}.pop.bad{color:var(--red)}
+@keyframes rise{to{transform:translate(-50%,-70px);opacity:0}}
+.bottom{position:absolute;left:16px;bottom:14px;display:grid;gap:6px}
+#mag{font-size:26px;font-weight:700}
+#range{font-size:15px;color:var(--frost);font-variant-numeric:tabular-nums}
+#impact{position:absolute;left:50%;top:50%;width:14px;height:8px;margin-top:-2px;transform:translate(-50%,-9999px)}
+#impact:before,#impact:after{content:"";position:absolute;top:0;width:8px;height:2px;background:#ffd36b;box-shadow:0 0 4px #000}
+#impact:before{left:0;transform:rotate(30deg)}#impact:after{right:0;transform:rotate(-30deg)}
+#breathbar{width:120px;height:6px;border-radius:3px;background:#1a2030;overflow:hidden}
+#breathfill{height:100%;background:linear-gradient(90deg,#6fb6ff,#d8ecff);transform-origin:left}
+.hint{font-size:13px;color:var(--dim)}
+.tools{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
+.tools button{font-size:13px;color:var(--dim);padding:4px 8px}
+#mute.off{text-decoration:line-through}
+
+/* touch controls */
+.touch:not(.keys){display:none}.keys.touch{display:none}
+@media (pointer:coarse){.touch:not(.keys){display:block}.keys.touch{display:grid}.mouseonly{display:none!important}}
+#firebtn,#breathbtn{position:absolute;pointer-events:auto;border-radius:50%;touch-action:none}
+#firebtn{right:22px;bottom:26px;width:86px;height:86px;background:radial-gradient(circle at 40% 35%,#ff5a6a,#a3101e);box-shadow:0 0 0 3px rgba(255,255,255,.15),0 6px 20px rgba(0,0,0,.6);font-size:18px;font-weight:700}
+#firebtn:active{transform:scale(.94)}
+#breathbtn{right:118px;bottom:30px;width:64px;height:64px;background:#1a2340;box-shadow:0 0 0 2px rgba(150,190,255,.3);font-size:14px}
+#breathbtn.on{background:#2f5aa8}
+#zoombar{position:absolute;right:30px;top:120px;bottom:150px;width:44px;pointer-events:auto;touch-action:none}
+#zoombar:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:2px;background:linear-gradient(#ffd36b,#3a4460)}
+#zoomknob{position:absolute;left:50%;width:30px;height:30px;margin:0 0 -15px -15px;border-radius:50%;background:var(--frost);box-shadow:0 2px 8px #000}
+#zoombar span{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;color:var(--dim)}
+
+/* cards */
+.card{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at center,rgba(5,7,15,.55),rgba(5,7,15,.9));overflow:auto}
+.panel{width:min(560px,100%);display:grid;gap:14px}
+.panel h1{font:400 clamp(38px,7vw,58px)/1.02 var(--title);margin:0;text-wrap:balance}
+.panel h2{font:400 22px var(--title);margin:0;color:var(--gold)}
+.panel p{margin:0;font-size:19px;line-height:1.45;color:#cdd6ee;max-width:60ch}
+.order{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 0;border-top:1px solid #2a3350;border-bottom:1px solid #2a3350}
+.order div{display:grid}.order span{font-size:13px;color:var(--dim)}.order b{font-size:24px}
+.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;background:#d4202c;box-shadow:0 0 10px #ff3045;margin-right:8px;vertical-align:-1px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;color:#c2cbe2}
+.keys kbd{font:600 14px var(--hud);color:var(--frost);background:#151b2e;border:1px solid #2e3858;border-radius:5px;padding:1px 7px;white-space:nowrap}
+.go{justify-self:start;padding:14px 34px;border-radius:999px;background:var(--red);color:#fff;font-size:22px;box-shadow:0 6px 30px rgba(255,48,69,.35)}
+.go:hover{filter:brightness(1.1)}
+.small{font-size:14px;color:var(--dim)}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+#stats div{display:grid;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04)}
+#stats span{font-size:13px;color:var(--dim)}#stats b{font-size:26px;font-variant-numeric:tabular-nums}
+#rank{font:400 36px var(--title);color:var(--gold)}
+#loading{background:var(--ink)}
+#loadtrack{width:min(320px,70vw);height:4px;background:#1a2030;border-radius:2px;overflow:hidden;margin-top:14px}
+#loadbar{height:100%;background:var(--gold);transform:scaleX(0);transform-origin:left;transition:transform .2s}
+#debug{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);font:14px ui-monospace,monospace;background:rgba(0,0,0,.7);padding:6px 10px;border-radius:6px;color:#9fe;white-space:nowrap}
+@media (max-width:600px){#timer{font-size:32px}.stat b{font-size:22px}#compass{top:84px;width:62vw}.panel p{font-size:17px}#msg{font-size:22px}}
+@media (prefers-reduced-motion:reduce){#scopewrap.kick,.pop,#timer.low{animation:none}}
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="scopewrap"><canvas id="scope"></canvas></div>
+
+<div id="hud" hidden>
+  <div class="top">
+    <div class="stat"><span>Score</span><b id="score">0</b></div>
+    <div class="stat center"><b id="timer">5:00</b></div>
+    <div class="stat" style="text-align:right"><span>Asleep <b id="left" style="font-size:15px">0 / 10</b></span>
+      <div id="tally"></div>
+      <div id="targetchip"><i></i><span>Target: red jacket</span></div></div>
+  </div>
+  <canvas id="compass"></canvas>
+  <div id="impact" title="Where the dart will land"></div>
+  <div id="msg"></div>
+  <div id="spot"></div>
+  <div class="bottom">
+    <div id="mag">1.0×</div>
+    <div id="range" class="hint"></div>
+    <div id="breathbar"><div id="breathfill"></div></div>
+    <div class="hint mouseonly">Hold Shift to steady · Esc to pause</div>
+  </div>
+  <div class="tools" style="top:auto;bottom:14px">
+    <button id="mute" title="Sound on/off">Sound</button>
+    <button id="pausebtn">Pause</button>
+  </div>
+  <div class="touch">
+    <div id="zoombar"><span style="top:-20px">Zoom</span><div id="zoomknob"></div></div>
+    <button id="breathbtn">Steady</button>
+    <button id="firebtn">FIRE</button>
+  </div>
+</div>
+
+<div id="loading" class="card"><div class="panel" style="justify-items:center;text-align:center">
+  <h2>Window Watch <span style="font-size:.6em;opacity:.7;letter-spacing:.15em">BETA</span></h2><p class="small">Painting the city…</p><div id="loadtrack"><div id="loadbar"></div></div>
+</div></div>
+
+<div id="brief" class="card" hidden><div class="panel">
+  <h2>Window Watch · Beta</h2>
+  <h1 id="mtitle">Silent Night</h1>
+  <p id="mbrief"></p>
+  <div class="order">
+    <div><span>Target</span><b><i class="swatch"></i><span id="mtarget" style="font-size:24px;color:var(--frost)">Red jacket</span></b></div>
+    <div><span>Time</span><b id="mtime">5:00</b></div>
+    <div><span>Penalty</span><b>Civilian −150, −10s</b></div>
+  </div>
+  <div class="keys mouseonly">
+    <kbd>Drag</kbd><span>look around (or WASD / arrows)</span>
+    <kbd>Wheel</kbd><span>zoom (or Q / E)</span>
+    <kbd>Click</kbd><span>fire (or Space)</span>
+    <kbd>Shift</kbd><span>hold your breath to steady the scope</span>
+  </div>
+  <div class="keys touch">
+    <kbd>Drag</kbd><span>look around</span>
+    <kbd>Pinch</kbd><span>zoom, or use the slider</span>
+    <kbd>Steady</kbd><span>hold to stop the scope swaying</span>
+    <kbd>FIRE</kbd><span>shoot the dart</span>
+  </div>
+  <p class="small" id="mtip">Some neighbours wear red Santa hats. A red speck isn't always a red jacket, so zoom in before you shoot.</p>
+  <button class="go" id="start">Take position</button>
+  <span class="small" id="mbest"></span>
+</div></div>
+
+<div id="pause" class="card" hidden><div class="panel" style="justify-items:center;text-align:center">
+  <h1>Paused</h1><button class="go" id="resume">Resume</button>
+</div></div>
+
+<div id="end" class="card" hidden><div class="panel">
+  <h2 id="endtitle">Midnight.</h2>
+  <div id="rank"></div>
+  <div id="stats"></div>
+  <button class="go" id="again">Play again</button>
+</div></div>
+
+<div id="debug" hidden></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
