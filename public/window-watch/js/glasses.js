@@ -1,0 +1,275 @@
+// Glasses mode (glasses.html). Two ways to play the same mission with your head:
+//
+// 1. HEAD mode, for Meta Ray-Ban Display (+ Neural Band), phones, anything with a browser and
+//    DeviceOrientation. Head turns pan the scope; the Neural Band / touchpad arrive as standard
+//    keys: Enter = fire (pinch), ArrowUp/Down = zoom, ArrowLeft/Right = swing 20° (so you can
+//    cover 360° sitting down). Tap also fires. Head motion is scaled down and smoothed as you
+//    zoom in, like a heavy rifle, otherwise 20× magnifies every heartbeat.
+//
+// 2. XR mode, for WebXR headsets and glasses (XREAL Aura / Android XR, Quest, Vision Pro).
+//    The XR camera sits at the centre of the sphere, so the whole photo surrounds you. A scope
+//    disc floats head-locked in front of you, showing a zoomed render of the same scene.
+//    Right-hand pinch fires, left-hand pinch zooms in a step (hold to go back to 1×),
+//    squeeze holds your breath.
+//
+// The game logic stays in main.js; this file only feeds it a look direction and button presses.
+import * as THREE from 'three';
+import { dirToLonLat } from './world.js';
+
+const wrap180 = (d) => ((d + 540) % 360) - 180;
+const $ = (id) => document.getElementById(id);
+
+export class Glasses {
+  constructor({ renderer, scene, camera, controls, aim, game, hooks }) {
+    Object.assign(this, { renderer, scene, camera, controls, aim, game, hooks });
+    this.xrActive = false;
+    this.viewPx = null;            // pixel height of whatever shows the zoomed view (null = the page)
+    this.head = { on: false, lon: 0, lat: 0, pendX: 0, pendY: 0, n: 0 };
+    this.initHead();
+    this.initKeys();
+    this.initXR();
+  }
+
+  // ------------------------------------------------------------------ head mode
+  initHead() {
+    const q = new THREE.Quaternion(), e = new THREE.Euler(), z = new THREE.Vector3(0, 0, 1);
+    const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+    const f = new THREE.Vector3(), D = Math.PI / 180;
+    this.onOrient = (ev) => {
+      if (ev.alpha == null || this.xrActive) return;
+      // W3C device frame -> a camera looking out of the back of the device (or through the lens)
+      e.set(ev.beta * D, ev.alpha * D, -ev.gamma * D, 'YXZ');
+      q.setFromEuler(e).multiply(q1);
+      const so = (screen.orientation?.angle ?? window.orientation ?? 0) * D;
+      q.multiply(q0.setFromAxisAngle(z, -so));
+      f.set(0, 0, -1).applyQuaternion(q);
+      const { lon, lat } = dirToLonLat(f), h = this.head;
+      if (h.on && Math.abs(lat) < 82) { h.pendX += wrap180(lon - h.lon); h.pendY += lat - h.lat; }
+      h.lon = lon; h.lat = lat; h.on = true; h.n++;
+    };
+    addEventListener('deviceorientation', this.onOrient);
+  }
+  // Must run inside a user gesture (iOS, Ray-Ban Display). Safe to call more than once.
+  async askMotion() {
+    try {
+      const C = window.DeviceOrientationEvent;
+      if (C && typeof C.requestPermission === 'function') await C.requestPermission();
+    } catch { /* denied: tap/drag still work */ }
+  }
+  // How strongly a head turn moves the scope: 1:1 wide, down to a quarter at full zoom
+  gain() { return THREE.MathUtils.clamp(this.controls.fov / 30, 0.25, 1); }
+  update(dt) {
+    const h = this.head, c = this.controls;
+    if (!h.on || this.xrActive) return;
+    if (!c.enabled) { h.pendX = h.pendY = 0; return; }
+    const k = 1 - Math.exp(-dt * THREE.MathUtils.lerp(22, 7, c.zoom01)), g = this.gain();
+    const dx = h.pendX * k, dy = h.pendY * k;
+    h.pendX -= dx; h.pendY -= dy;
+    c.yaw += dx * g; c.pitch += dy * g; c.clamp();
+  }
+
+  // ------------------------------------------------------------------ keys (Neural Band, touchpad, keyboard)
+  initKeys() {
+    addEventListener('keydown', (e) => {
+      const c = this.controls, playing = this.game.state === 'playing';
+      if (e.key === 'Enter' || e.code === 'Space') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.repeat) return;
+        this.askMotion();
+        if (playing) this.hooks.fire(); else this.advance();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (playing) c.zoomBy(e.key === 'ArrowUp' ? 1 / 1.8 : 1.8);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (playing) this.head.pendX += (e.key === 'ArrowRight' ? 20 : -20) / this.gain();
+        if (playing && !this.head.on) c.yaw += e.key === 'ArrowRight' ? 20 : -20;
+      }
+    }, true);
+    // A tap that doesn't drag fires (on phones the normal game wants the FIRE button instead)
+    const cv = $('view'); let t = null;
+    cv.addEventListener('pointerdown', (e) => { t = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    cv.addEventListener('pointerup', (e) => {
+      if (!t || e.pointerType === 'mouse') return;
+      if (Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12 && performance.now() - t.t < 350) this.hooks.fire();
+      t = null;
+    });
+    $('start').addEventListener('click', () => this.askMotion());
+  }
+  // Enter/pinch on a card presses its button
+  advance() {
+    const s = this.game.state;
+    if (s === 'briefing') this.hooks.startGame();
+    else if (s === 'ended') this.hooks.startGame();
+    else if (s === 'paused') this.hooks.setPaused(false);
+  }
+
+  // ------------------------------------------------------------------ XR mode
+  async initXR() {
+    const btn = $('xrbtn');
+    if (!btn || !navigator.xr) return;
+    for (const mode of ['immersive-vr', 'immersive-ar']) {
+      try { if (await navigator.xr.isSessionSupported(mode)) { this.xrMode = mode; break; } } catch {}
+    }
+    if (!this.xrMode) return;
+    btn.hidden = false;
+    btn.addEventListener('click', () => this.enterXR());
+  }
+
+  buildScope() {
+    if (this.scope) return;
+    const S = 24;                                    // scope disc diameter in degrees of your view
+    this.scopeDeg = S;
+    const rt = this.rt = new THREE.WebGLRenderTarget(1024, 1024, { samples: 4 });
+    this.scopeCam = new THREE.PerspectiveCamera(S, 1, 0.1, 2000);
+    const g = this.scope = new THREE.Group();
+    const R = Math.tan((S / 2) * Math.PI / 180);      // at 1 m
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 96),
+      new THREE.MeshBasicMaterial({ map: rt.texture, depthTest: false, depthWrite: false, toneMapped: false }));
+    disc.position.z = -1; disc.renderOrder = 1000;
+    const ret = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.3, R * 2.3),
+      new THREE.MeshBasicMaterial({ map: this.reticleTexture(), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    ret.position.z = -0.999; ret.renderOrder = 1001;
+    this.hudCanvas = document.createElement('canvas'); this.hudCanvas.width = 1024; this.hudCanvas.height = 256;
+    this.hudTex = new THREE.CanvasTexture(this.hudCanvas); this.hudTex.colorSpace = THREE.SRGBColorSpace;
+    const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.155),
+      new THREE.MeshBasicMaterial({ map: this.hudTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    hud.position.set(0, -R - 0.13, -1); hud.renderOrder = 1002;
+    g.add(disc, ret, hud);
+    g.visible = false;
+    this.camera.add(g);
+    // XR moves the camera inside this rig; turning the rig turns the photo's start bearing to face you
+    this.rig = new THREE.Group();
+    this.scene.add(this.rig); this.rig.add(this.camera);
+    this.scopeQ = new THREE.Quaternion();
+  }
+  reticleTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 1024;
+    const x = c.getContext('2d'), m = 512, r = 512 / 1.15;
+    x.strokeStyle = 'rgba(10,12,20,0.95)'; x.lineWidth = 34; x.beginPath(); x.arc(m, m, r + 17, 0, 7); x.stroke();
+    x.strokeStyle = 'rgba(120,160,255,0.35)'; x.lineWidth = 3; x.beginPath(); x.arc(m, m, r - 2, 0, 7); x.stroke();
+    x.fillStyle = '#05060a';
+    x.fillRect(m - r, m - 5, r * 0.55, 10); x.fillRect(m + r * 0.45, m - 5, r * 0.55, 10); x.fillRect(m - 5, m + r * 0.45, 10, r * 0.55);
+    x.strokeStyle = 'rgba(5,6,10,0.92)'; x.lineWidth = 2.5; x.beginPath();
+    x.moveTo(m - r * 0.45, m); x.lineTo(m - 10, m); x.moveTo(m + 10, m); x.lineTo(m + r * 0.45, m);
+    x.moveTo(m, m - r); x.lineTo(m, m - 10); x.moveTo(m, m + 10); x.lineTo(m, m + r * 0.45); x.stroke();
+    for (let i = 1; i <= 4; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.beginPath(); x.arc(m + dx * i * 40, m + dy * i * 40, 3.5, 0, 7); x.fill(); }
+    x.shadowColor = '#ff2a3a'; x.shadowBlur = 16; x.fillStyle = '#ff3045'; x.beginPath(); x.arc(m, m, 5, 0, 7); x.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+
+  async enterXR() {
+    if (this.xrActive) return;
+    this.buildScope();
+    let session;
+    try {
+      session = await navigator.xr.requestSession(this.xrMode, { optionalFeatures: ['local-floor', 'hand-tracking'] });
+    } catch (err) { this.hooks.flash?.('Could not start XR: ' + err.message, 'bad'); return; }
+    const r = this.renderer, c = this.controls;
+    r.xr.enabled = true;
+    r.xr.setReferenceSpaceType('local');
+    await r.xr.setSession(session);
+    this.session = session; this.xrActive = true;
+    this.saved = { maxFov: c.maxFov };
+    c.maxFov = this.scopeDeg; c.fov = c.fovTarget = this.scopeDeg;
+    this.viewPx = this.rt.height;
+    this.scope.visible = true;
+    this.scopeQ.identity(); this.firstFrame = true;
+    // The photo's start bearing should be in front of you when you put the glasses on
+    this.yawOffset = null;
+    const press = {};
+    session.addEventListener('selectstart', (e) => { press[e.inputSource.handedness] = performance.now(); });
+    session.addEventListener('selectend', (e) => {
+      const h = e.inputSource.handedness, held = performance.now() - (press[h] ?? performance.now());
+      if (this.game.state !== 'playing') { this.advance(); return; }
+      if (h === 'left') {
+        if (held > 450) c.fovTarget = c.maxFov;                                // hold: back to 1×
+        else if (c.fovTarget <= c.minFov * 1.05) c.fovTarget = c.maxFov;      // past max: wrap
+        else c.zoomBy(0.5);
+      } else this.hooks.fire();
+    });
+    session.addEventListener('squeezestart', () => this.hooks.setBreath(true));
+    session.addEventListener('squeezeend', () => this.hooks.setBreath(false));
+    session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') this.hooks.setPaused(true); });
+    session.addEventListener('end', () => this.exitXR());
+    if (this.game.state === 'briefing' || this.game.state === 'ended') this.hooks.startGame();
+  }
+  exitXR() {
+    if (!this.xrActive) return;
+    this.xrActive = false; this.session = null; this.viewPx = null;
+    this.renderer.xr.enabled = false;
+    this.scope.visible = false;
+    const c = this.controls; c.maxFov = this.saved.maxFov;
+    this.camera.position.set(0, 0, 0);
+    this.rig.rotation.set(0, 0, 0); this.rig.updateMatrixWorld(true);
+    this.hooks.setPaused(true);
+    this.hooks.resize();
+  }
+
+  // Called every frame while presenting, before the main render.
+  xrFrame(dt) {
+    const r = this.renderer, c = this.controls, cam = this.camera;
+    r.xr.updateCamera(cam);                     // camera now holds this frame's head pose
+    // Turn the rig once so mission.start.lon is in front of you when you enter.
+    // Rotating about +Y by t maps lon to lon - t (lon = atan2(z, x)).
+    if (this.yawOffset === null) {
+      const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+      this.yawOffset = dirToLonLat(f).lon - this.hooks.startLon;
+      this.rig.rotation.y = this.yawOffset * Math.PI / 180;
+      this.rig.updateMatrixWorld(true);
+    }
+    const head = this._hq ??= new THREE.Quaternion();
+    head.copy(this.rig.quaternion).multiply(cam.quaternion);      // head in world (photo) space
+    // Scope lags the head a little (more when zoomed): a heavy rifle, and it kills jitter
+    if (this.firstFrame) { this.scopeQ.copy(head); this.firstFrame = false; }
+    this.scopeQ.slerp(head, 1 - Math.exp(-dt * THREE.MathUtils.lerp(28, 6, c.zoom01)));
+    const sc = this.scopeCam;
+    sc.quaternion.copy(this.scopeQ);
+    // breathing sway and recoil, in degrees, like the flat game
+    const D = Math.PI / 180, a = this.aim;
+    sc.rotateY(-a.swayX * D); sc.rotateX((a.swayY + a.recoil * a.recoil * 0.6) * D);
+    cam.getWorldPosition(sc.position);
+    sc.fov = c.fov; sc.updateProjectionMatrix(); sc.updateMatrixWorld();
+    // keep the head-locked disc pointing where the scope looks, relative to the head
+    this.scope.quaternion.copy(head).invert().multiply(sc.quaternion);
+    // what the rest of the game reads (compass, spotter, range): the scope's bearing in photo space
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(sc.quaternion);
+    const ll = dirToLonLat(f);
+    c.yaw = ll.lon; c.pitch = ll.lat;
+    // zoomed render into the disc
+    this.scope.visible = false;
+    r.xr.enabled = false;
+    const prev = r.getRenderTarget();
+    r.setRenderTarget(this.rt); r.render(this.scene, sc); r.setRenderTarget(prev);
+    r.xr.enabled = true;
+    this.scope.visible = true;
+    this.drawHud(dt);
+  }
+  // Aim straight down the scope, in world (= photo) space
+  aimDir(out) { return this.scopeCam.getWorldDirection(out); }
+
+  drawHud(dt) {
+    this.hudT = (this.hudT ?? 0) - dt; if (this.hudT > 0) return; this.hudT = 0.2;
+    const x = this.hudCanvas.getContext('2d'), W = 1024, H = 256, s = this.game.state;
+    x.clearRect(0, 0, W, H);
+    x.fillStyle = 'rgba(5,7,15,0.72)'; x.beginPath(); x.roundRect(0, 0, W, H, 36); x.fill();
+    x.textBaseline = 'middle'; x.fillStyle = '#e6eefc';
+    if (s === 'playing' || s === 'ending') {
+      x.font = '700 76px "Barlow Condensed", sans-serif';
+      x.textAlign = 'left'; x.fillText($('score').textContent, 40, 80);
+      x.textAlign = 'center'; x.fillStyle = this.game.time <= 60 ? '#ff3045' : '#e6eefc'; x.fillText($('timer').textContent, W / 2, 80);
+      x.textAlign = 'right'; x.fillStyle = '#e6eefc'; x.fillText((this.scopeDeg / this.controls.fov).toFixed(1) + '×', W - 40, 80);
+      x.font = '44px "Barlow Condensed", sans-serif';
+      const msg = $('msg'), spot = $('spot');
+      const line = msg.classList.contains('show') ? msg.textContent : spot.classList.contains('show') ? spot.textContent : `Asleep ${$('left').textContent} · ${$('range').textContent}`;
+      x.textAlign = 'center'; x.fillStyle = msg.classList.contains('bad') ? '#ff6b78' : msg.classList.contains('good') ? '#ffd36b' : '#cfd8ee';
+      x.fillText(line.slice(0, 60), W / 2, 185);
+    } else {
+      x.textAlign = 'center'; x.font = '60px "IM Fell English SC", serif'; x.fillStyle = '#ffd36b';
+      x.fillText(s === 'ended' ? `${$('rank').textContent}` : s === 'paused' ? 'Paused' : 'Window Watch', W / 2, 80);
+      x.font = '44px "Barlow Condensed", sans-serif'; x.fillStyle = '#e6eefc';
+      x.fillText(s === 'ended' ? 'Pinch to play again' : 'Pinch to continue', W / 2, 180);
+    }
+    this.hudTex.needsUpdate = true;
+  }
+}

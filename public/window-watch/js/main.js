@@ -11,6 +11,11 @@ import { Controls } from './controls.js';
 import { Sound } from './audio.js';
 import { Planet } from './planet.js';
 
+// glasses.html (or #glasses): head-tracked look + gesture fire, WebXR when available
+const GLASSES = document.body.classList.contains('glasses') || location.hash.includes('glasses');
+if (GLASSES) document.body.classList.add('glasses');
+let glasses = null;
+
 // Pick the mission from the page hash (#photo, #debug can be combined as #photo-debug)
 const MISSIONS = { jhb: '../missions/jhb.js', layers: '../missions/layers-test.js', photo: '../missions/photo-test.js', xmas: '../missions/mission01.js', street3d: '../missions/street.js' };
 const key = Object.keys(MISSIONS).find((k) => location.hash.includes(k));
@@ -41,6 +46,10 @@ const S = mission.scoring;
 const game = { state: 'loading', time: mission.timeLimit, score: 0, shots: 0, hits: 0, wrong: 0, streak: 0, bestStreak: 0, clock: 0, endAt: 0 };
 const aim = { breath: 1, holding: false, gasp: 0, recoil: 0, swayX: 0, swayY: 0 };
 let debug = location.hash.includes('debug');
+// Where the shot goes: down the scope camera (XR) or the page camera
+const aimDir = (out) => (glasses?.xrActive ? glasses.aimDir(out) : camera.getWorldDirection(out));
+// Pixel height of whatever shows the zoomed view (the scope disc in XR, else the page)
+const viewPx = () => glasses?.viewPx ?? innerHeight * renderer.getPixelRatio();
 
 // ---------------------------------------------------------------- scope overlay
 const scope = $('scope'), sctx = scope.getContext('2d');
@@ -159,7 +168,7 @@ function fire() {
   if (debug) return debugPick();
   game.shots++;
   sound.shot();
-  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const dir = new THREE.Vector3(); aimDir(dir);
   // Ballistics: the dart drops on its way. Range comes from picking the city under the
   // crosshair; the dart's real direction is the aim rotated down by the drop angle.
   let delay = 120;
@@ -227,7 +236,7 @@ let rangeT = 0;
 function updateRange(dt) {
   if (!world.pick || game.state !== 'playing') return;
   rangeT -= dt; if (rangeT > 0) return; rangeT = 0.1;
-  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const dir = new THREE.Vector3(); aimDir(dir);
   const r = world.pick(dir), b = ballistic(r.dist);
   const far = r.kind === 0 || r.dist > 1500;
   $('range').textContent = far ? 'Range: —' : `Range ${Math.round(r.dist)} m · drop ${(0.5 * DART.g * b.time * b.time).toFixed(2)} m`;
@@ -325,7 +334,7 @@ function setPaused(p) {
   $('pause').hidden = !p;
 }
 addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyP') setPaused(game.state === 'playing'); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !glasses?.xrActive) setPaused(true); });
 
 // ---------------------------------------------------------------- touch UI
 $('firebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); fire(); });
@@ -348,6 +357,7 @@ let lastTick = 0;
 controls.onZoomStep = () => { const n = performance.now(); if (n - lastTick > 60) { sound.tick(); lastTick = n; } };
 
 function resize() {
+  if (renderer.xr.isPresenting) return;
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   drawScope();
@@ -361,6 +371,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const playing = game.state === 'playing';
   if (game.state !== 'paused') game.clock += dt;
+  glasses?.update(dt);
   controls.update(dt);
 
   if (playing) {
@@ -374,7 +385,7 @@ function frame(now) {
   if (aim.holding) { aim.breath -= dt / 4; if (aim.breath <= 0) { aim.breath = 0; aim.gasp = 2; setBreath(false); flash('Out of breath', 'bad'); } }
   else aim.breath = Math.min(1, aim.breath + dt * 0.3);
   aim.gasp = Math.max(0, aim.gasp - dt);
-  const amp = 0.09 * (aim.holding ? 0.1 : aim.gasp > 0 ? 3 : 1);
+  const amp = (GLASSES ? 0.04 : 0.09) * (aim.holding ? 0.1 : aim.gasp > 0 ? 3 : 1);
   const t = game.clock;
   const tx = amp * (Math.sin(t * 0.9) + 0.45 * Math.sin(t * 2.3 + 1.7));
   const ty = amp * (0.8 * Math.sin(t * 1.25 + 1) + 0.35 * Math.sin(t * 3.1));
@@ -387,18 +398,21 @@ function frame(now) {
   // Photo maps: the zoom limit follows how much real detail the image has where you aim
   if (isPhoto && world.sources) {
     const ppd = world.ppdAt(((controls.yaw % 360) + 360) % 360 / 360, controls.pitch / 180 + 0.5);
-    const want = THREE.MathUtils.clamp((innerHeight * renderer.getPixelRatio()) / (ppd * (mission.world.maxUpscale ?? 4)), 1, 20);
+    const want = THREE.MathUtils.clamp(viewPx() / (ppd * (mission.world.maxUpscale ?? 4)), 1, 20);
     controls.minFov += (want - controls.minFov) * Math.min(1, dt * 4);
     if (controls.fovTarget < controls.minFov) controls.fovTarget = controls.minFov;
   }
-  camera.fov = controls.fov;
-  camera.updateProjectionMatrix();
-  camera.lookAt(lonLatToDir(controls.yaw + aim.swayX, controls.pitch + aim.swayY + kick, tmp));
+  if (glasses?.xrActive) glasses.xrFrame(dt);     // head pose -> scope camera + controls.yaw/pitch
+  else {
+    camera.fov = controls.fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(lonLatToDir(controls.yaw + aim.swayX, controls.pitch + aim.swayY + kick, tmp));
+  }
 
   focusT -= dt;
   if (focusT <= 0) { focusT = 0.12; world.updateFocus(controls.yaw, controls.pitch, controls.fov, camera.aspect, innerHeight * renderer.getPixelRatio()); }
 
-  world.screenPPD = (innerHeight * renderer.getPixelRatio()) / controls.fov;
+  world.screenPPD = viewPx() / controls.fov;
   updateRange(dt);
   if (people) people.update(game.clock, game.state === 'paused' ? 0 : dt);
   world.update?.(game.clock);
@@ -415,18 +429,22 @@ function frame(now) {
 
   if (playing || game.state === 'ending') { updateHud(); drawCompass(controls.yaw); }
   if (debug) {
-    const d = new THREE.Vector3(); camera.getWorldDirection(d);
+    const d = new THREE.Vector3(); aimDir(d);
     const { lon, lat } = dirToLonLat(d), { u, v } = lonLatToUv(lon, lat);
     $('debug').textContent = `lon ${lon.toFixed(2)}  lat ${lat.toFixed(2)}  u ${u.toFixed(5)}  v ${v.toFixed(5)}  fov ${controls.fov.toFixed(2)}  (fire = copy u,v)`;
   }
-  requestAnimationFrame(frame);
 }
 
 // ---------------------------------------------------------------- boot
 (async function boot() {
   resize();
   Object.assign(controls, { yaw: mission.start.lon, pitch: mission.start.lat, fov: mission.start.fov, fovTarget: mission.start.fov });
-  requestAnimationFrame(frame);
+  renderer.setAnimationLoop(frame);   // rAF on a page, the XR frame loop in a headset
+  if (GLASSES) {
+    const { Glasses } = await import('./glasses.js');
+    glasses = new Glasses({ renderer, scene, camera, controls, aim, game,
+      hooks: { fire, setBreath, startGame, setPaused, flash, resize, startLon: mission.start.lon } });
+  }
   await world.load((k) => ($('loadbar').style.transform = `scaleX(${k})`));
   if (isPhoto) world.rangeHints = mission.people;
   if (mission.windows) {
@@ -439,14 +457,14 @@ function frame(now) {
   $('mtitle').textContent = mission.title;
   $('mbrief').textContent = mission.brief;
   $('mtarget').textContent = mission.targetLabel;
-  if (mission.tip) $('mtip').textContent = mission.tip;
+  if (mission.tip) $('mtip').textContent = GLASSES ? mission.tip.replace(/\s*Hold Shift to steady\.?/, '') : mission.tip;
   $('mtime').textContent = fmt(mission.timeLimit);
   try { const b = localStorage.getItem('hs-best-' + mission.id); if (b) $('mbest').textContent = `Personal best: ${b}`; } catch {}
   $('debug').hidden = !debug;
   game.state = 'briefing';
-  window.__hs = { controls, people, game, mission, world, aim, spotter }; // handy in the console
+  window.__hs = { controls, people, game, mission, world, aim, spotter, glasses }; // handy in the console
   // the opening shot: the whole city as a tiny planet (stereographic projection of the sphere)
-  if (!location.hash.includes('noplanet')) {
+  if (!location.hash.includes('noplanet') && !GLASSES) {
     await new Promise((r) => setTimeout(r, 50));
     planet.capture();
     // the 3D city can be traced from anywhere: open from 330 m above (above the tallest towers) the avenue, like a drone
