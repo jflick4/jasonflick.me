@@ -28,6 +28,106 @@ export class Glasses {
     this.initHead();
     this.initKeys();
     this.initXR();
+    this.initInputLog();
+    this.initFallbacks();
+  }
+
+  // one shot per gesture, however many event types the same tap produces
+  fire(src = '') {
+    const now = performance.now();
+    if (now - (this.lastFire ?? 0) < 180) return;
+    this.lastFire = now;
+    this.log('FIRE ' + src);
+    this.hooks.fire();
+  }
+
+  // ------------------------------------------------------------------ input log
+  // Toggle with the "Input test" button, #inputs in the URL, or the I key. Shows every raw
+  // event the page gets, so we can see what a controller (XREAL puck...) really sends.
+  initInputLog() {
+    this.logOn = location.hash.includes('inputs');
+    const box = this.logBox = document.createElement('pre');
+    box.id = 'inputlog';
+    box.style.cssText = 'position:fixed;left:6px;top:6px;z-index:50;margin:0;max-width:min(560px,96vw);padding:6px 8px;font:12px/1.35 ui-monospace,monospace;color:#9fe;background:rgba(0,0,0,.78);border-radius:6px;pointer-events:none;white-space:pre-wrap';
+    box.hidden = !this.logOn;
+    document.body.appendChild(box);
+    this.lines = [];
+    const btn = $('inputbtn');
+    btn?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleLog(); });
+    const fmt = (e) => {
+      let s = e.type;
+      if (e.pointerType !== undefined) s += ` ${e.pointerType} id${e.pointerId} btn${e.button}/${e.buttons} xy${Math.round(e.clientX)},${Math.round(e.clientY)} mv${e.movementX},${e.movementY}`;
+      else if (e.touches) s += ` n${e.touches.length}` + [...e.changedTouches].map((t) => ` ${Math.round(t.clientX)},${Math.round(t.clientY)}`).join('');
+      else if (e.deltaY !== undefined) s += ` dx${e.deltaX.toFixed(1)} dy${e.deltaY.toFixed(1)} mode${e.deltaMode}`;
+      else if (e.key !== undefined) s += ` key="${e.key}" code=${e.code}${e.repeat ? ' rep' : ''}`;
+      else if (e.clientX !== undefined) s += ` btn${e.button} xy${Math.round(e.clientX)},${Math.round(e.clientY)}`;
+      if (e.target?.id) s += ` @${e.target.id}`; else if (e.target?.tagName) s += ` @${e.target.tagName.toLowerCase()}`;
+      return s;
+    };
+    const quiet = new Set(['pointermove', 'mousemove', 'touchmove', 'pointerrawupdate']);
+    const lastQuiet = {};
+    for (const t of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
+      'mousedown', 'mouseup', 'mousemove', 'click', 'dblclick', 'contextmenu', 'auxclick', 'wheel', 'keydown', 'keyup']) {
+      addEventListener(t, (e) => {
+        if (!this.logOn) return;
+        if (quiet.has(t)) { const n = performance.now(); if (n - (lastQuiet[t] ?? 0) < 120) return; lastQuiet[t] = n; }
+        this.log(fmt(e));
+      }, { capture: true, passive: true });
+    }
+    for (const t of ['blur', 'focus', 'gamepadconnected', 'gamepaddisconnected', 'fullscreenchange']) addEventListener(t, (e) => this.log(t + (e.gamepad ? ` "${e.gamepad.id}" map=${e.gamepad.mapping}` : '')));
+    document.addEventListener('pointerlockchange', () => this.log('pointerlock ' + (document.pointerLockElement ? 'on' : 'off')));
+    document.addEventListener('pointerlockerror', () => this.log('pointerlock error'));
+    this.log(`ua ${navigator.userAgent.slice(0, 120)}`);
+    this.log(`xr ${!!navigator.xr} touch ${navigator.maxTouchPoints} coarse ${matchMedia('(pointer:coarse)').matches} hover ${matchMedia('(hover:hover)').matches} screen ${screen.width}x${screen.height}`);
+  }
+  toggleLog() { this.logOn = !this.logOn; this.logBox.hidden = !this.logOn; this.log('input log ' + (this.logOn ? 'on' : 'off')); }
+  log(line) {
+    const t = (performance.now() / 1000).toFixed(2);
+    this.lines.push(`${t} ${line}`); if (this.lines.length > 16) this.lines.shift();
+    if (this.logOn && this.logBox) this.logBox.textContent = this.lines.join('\n');
+    this.hudT = 0;
+  }
+
+  // ------------------------------------------------------------------ fallbacks
+  // Whatever the controller turns out to send: wheel / volume / page / +- keys zoom,
+  // click / mousedown fire, and any gamepad the browser sees gets polled.
+  initFallbacks() {
+    const c = this.controls, playing = () => this.game.state === 'playing' && !this.xrActive;
+    addEventListener('keydown', (e) => {
+      if (!playing()) return;
+      const k = e.key;
+      if (k === 'AudioVolumeUp' || k === 'VolumeUp' || k === 'PageUp' || k === '+' || k === '=' || k === 'ZoomIn') { e.preventDefault(); c.zoomBy(1 / 1.6); }
+      else if (k === 'AudioVolumeDown' || k === 'VolumeDown' || k === 'PageDown' || k === '-' || k === '_' || k === 'ZoomOut') { e.preventDefault(); c.zoomBy(1.6); }
+      else if (k === 'MediaPlayPause' || k === 'Select') { e.preventDefault(); this.fire('key ' + k); }
+    }, true);
+    addEventListener('keydown', (e) => { if (e.key === 'i' || e.key === 'I') this.toggleLog(); });
+    // A click with no pointer events before it (some devices only send click): fire.
+    // When pointer events do arrive, the tap-vs-slide logic above decides instead.
+    addEventListener('click', (e) => {
+      if (!playing() || e.target.closest?.('button, input, label')) return;
+      if (performance.now() - (this.lastPointerUp ?? -1e9) < 400) return;   // pointer logic had it
+      this.fire('click');
+    }, true);
+    // Gamepads outside XR: button 0 (or any face button) fires, a vertical stick/pad zooms
+    const prev = {};
+    const poll = () => {
+      requestAnimationFrame(poll);
+      if (this.xrActive || !navigator.getGamepads) return;
+      for (const gp of navigator.getGamepads()) {
+        if (!gp) continue;
+        const p = prev[gp.index] ??= { b: [], a: [] };
+        gp.buttons.forEach((b, i) => {
+          if (b.pressed !== p.b[i]) { this.log(`gamepad${gp.index} b${i} ${b.pressed ? 'down' : 'up'}`); if (b.pressed && i <= 3 && playing()) this.fire('gamepad b' + i); }
+          p.b[i] = b.pressed;
+        });
+        gp.axes.forEach((v, i) => {
+          if (Math.abs(v - (p.a[i] ?? 0)) > 0.15) { this.log(`gamepad${gp.index} axis${i} ${v.toFixed(2)}`); p.a[i] = v; }
+        });
+        const y = gp.axes[3] ?? gp.axes[1] ?? 0;
+        if (playing() && Math.abs(y) > 0.2) c.zoomBy(Math.exp(y * 0.04));
+      }
+    };
+    poll();
   }
 
   // ------------------------------------------------------------------ head mode
@@ -112,7 +212,7 @@ export class Glasses {
         e.preventDefault(); e.stopImmediatePropagation();
         if (e.repeat) return;
         this.askMotion();
-        if (playing) this.hooks.fire(); else this.advance();
+        if (playing) this.fire(); else this.advance();
       } else if (!playing) {
         return;
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -146,8 +246,9 @@ export class Glasses {
     }, true);
     addEventListener('pointerup', (e) => {
       if (!t) return;
-      const quick = performance.now() - t.t < 450, still = t.travel < 14 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 14;
-      if (quick && still && this.game.state === 'playing') this.hooks.fire();
+      this.lastPointerUp = performance.now();
+      const quick = performance.now() - t.t < 800, still = t.travel < 14 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 14;
+      if (quick && still && this.game.state === 'playing') this.fire();
       t = null;
     }, true);
     // Lock the cursor on Start so a puck in cursor mode can slide forever without hitting an edge
@@ -294,12 +395,19 @@ export class Glasses {
         if (held > 450) c.fovTarget = c.maxFov;                                // hold: back to 1×
         else if (c.fovTarget <= c.minFov * 1.05) c.fovTarget = c.maxFov;      // past max: wrap
         else c.zoomBy(0.5);
-      } else this.hooks.fire();
+      } else this.fire();
     });
     session.addEventListener('squeezestart', () => this.hooks.setBreath(true));
     session.addEventListener('squeezeend', () => this.hooks.setBreath(false));
     session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') this.hooks.setPaused(true); });
     session.addEventListener('end', () => this.exitXR());
+    const desc = (s) => `${s.handedness}/${s.targetRayMode}${s.hand ? ' hand' : ''}${s.gamepad ? ` pad(${s.gamepad.buttons.length}b ${s.gamepad.axes.length}a ${s.gamepad.mapping || '-'})` : ''} ${(s.profiles || []).slice(0, 2).join(',')}`;
+    session.addEventListener('inputsourceschange', (e) => {
+      for (const s of e.added) this.log('xr + ' + desc(s));
+      for (const s of e.removed) this.log('xr - ' + desc(s));
+    });
+    for (const t of ['selectstart', 'select', 'selectend', 'squeezestart', 'squeeze', 'squeezeend']) session.addEventListener(t, (e) => this.log(`xr ${t} ${desc(e.inputSource)}`));
+    for (const s of session.inputSources) this.log('xr has ' + desc(s));
     if (this.game.state === 'briefing' || this.game.state === 'ended') this.hooks.startGame();
   }
   exitXR() {
@@ -359,7 +467,11 @@ export class Glasses {
   padZoom() {
     const c = this.controls;
     for (const src of this.session?.inputSources ?? []) {
-      const gp = src.gamepad; if (!gp || gp.axes.length < 2) continue;
+      const gp = src.gamepad; if (!gp) continue;
+      const pk = (this.padPrev ??= new Map()), pv = pk.get(src) ?? { b: [], a: [] }; pk.set(src, pv);
+      gp.buttons.forEach((b, i) => { const st = b.pressed ? 2 : b.touched ? 1 : 0; if (st !== (pv.b[i] ?? 0)) { this.log(`xr pad b${i} ${['up', 'touch', 'press'][st]}`); pv.b[i] = st; } });
+      gp.axes.forEach((v, i) => { if (Math.abs(v - (pv.a[i] ?? 0)) > 0.2) { this.log(`xr pad axis${i} ${v.toFixed(2)}`); pv.a[i] = v; } });
+      if (gp.axes.length < 2) continue;
       const y = gp.axes.length >= 4 && (gp.axes[3] || gp.axes[2]) ? gp.axes[3] : gp.axes[1];
       const touching = gp.buttons.some((b) => b.touched || b.pressed) || Math.abs(y) > 0.02;
       const k = src.handedness + src.targetRayMode;
@@ -395,6 +507,11 @@ export class Glasses {
       x.fillText(s === 'ended' ? `${$('rank').textContent}` : s === 'paused' ? 'Paused' : 'Window Watch', W / 2, 80);
       x.font = '44px "Barlow Condensed", sans-serif'; x.fillStyle = '#e6eefc';
       x.fillText(s === 'ended' ? 'Pinch to play again' : 'Pinch to continue', W / 2, 180);
+    }
+    if (this.logOn) {
+      x.fillStyle = 'rgba(0,0,0,0.85)'; x.fillRect(0, 0, W, H);
+      x.font = '26px ui-monospace, monospace'; x.fillStyle = '#9fe'; x.textAlign = 'left';
+      this.lines.slice(-7).forEach((l, i) => x.fillText(l.slice(0, 70), 12, 22 + i * 34));
     }
     this.hudTex.needsUpdate = true;
   }
