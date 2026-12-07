@@ -110,6 +110,15 @@ body.glasses .panel h1{font-size:clamp(30px,8vw,46px)}
 body.glasses .panel p{font-size:16px}
 body.glasses .order b{font-size:20px}
 body.glasses #compass{top:58px}
+.sens{display:flex;align-items:center;gap:12px;font-size:15px;color:#c2cbe2}
+.sens input{flex:1;accent-color:var(--gold)}
+.sens b{min-width:3em;font-variant-numeric:tabular-nums}
+#headstat{color:var(--gold)}
+/* small displays: Start sits right under the order, the how-to below it */
+body.glasses .panel>*{order:2}
+body.glasses .panel>h2,body.glasses .panel>h1,body.glasses #mbrief,body.glasses .order{order:0}
+body.glasses #start,body.glasses #xrbtn{order:1}
+body.glasses .keys.glass{font-size:13px}
 #xrbtn{justify-self:start;padding:12px 26px;border-radius:999px;border:2px solid var(--gold);color:var(--gold);font-size:20px}
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
@@ -177,8 +186,10 @@ body.glasses #compass{top:58px}
     <kbd>Pinch / tap</kbd><span>fire (Neural Band index pinch, touchpad tap, Enter)</span>
     <kbd>Swipe up / down</kbd><span>zoom in / out (arrow keys)</span>
     <kbd>Swipe left / right</kbd><span>swing 20° (cover 360° sitting down)</span>
-    <kbd>In XR</kbd><span>right pinch fires, left pinch zooms (hold for 1×), squeeze steadies</span>
+    <kbd>In XR</kbd><span>right pinch fires, left pinch zooms, squeeze steadies</span>
   </div>
+  <label class="sens"><span>Head sensitivity</span><input id="sens" type="range" min="1" max="5" step="0.5" value="2.5"><b id="sensval">2.5×</b></label>
+  <p class="small" id="headstat">Checking head tracking…</p>
   <p class="small" id="mtip">Some neighbours wear red Santa hats. A red speck isn't always a red jacket, so zoom in before you shoot.</p>
   <button class="go" id="start" autofocus>Take position</button>
   <button id="xrbtn" hidden>Enter XR · 360° around you</button>

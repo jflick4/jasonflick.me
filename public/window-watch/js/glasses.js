@@ -35,19 +35,50 @@ export class Glasses {
     const q = new THREE.Quaternion(), e = new THREE.Euler(), z = new THREE.Vector3(0, 0, 1);
     const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
     const f = new THREE.Vector3(), D = Math.PI / 180;
+    const so = () => (screen.orientation?.angle ?? window.orientation ?? 0) * D;
+    // forward direction (three.js, Y up) -> accumulate the head turn since the last reading
+    const feed = (src) => {
+      const { lon, lat } = dirToLonLat(f), h = this.head;
+      if (h.on && Math.abs(lat) < 82) { h.pendX += wrap180(lon - h.lon); h.pendY += lat - h.lat; }
+      h.lon = lon; h.lat = lat; h.on = true; h.n++; h.src = src;
+    };
     this.onOrient = (ev) => {
-      if (ev.alpha == null || this.xrActive) return;
+      if (ev.alpha == null || this.xrActive || this.head.src === 'sensor') return;
       // W3C device frame -> a camera looking out of the back of the device (or through the lens)
       e.set(ev.beta * D, ev.alpha * D, -ev.gamma * D, 'YXZ');
       q.setFromEuler(e).multiply(q1);
-      const so = (screen.orientation?.angle ?? window.orientation ?? 0) * D;
-      q.multiply(q0.setFromAxisAngle(z, -so));
+      q.multiply(q0.setFromAxisAngle(z, -so()));
       f.set(0, 0, -1).applyQuaternion(q);
-      const { lon, lat } = dirToLonLat(f), h = this.head;
-      if (h.on && Math.abs(lat) < 82) { h.pendX += wrap180(lon - h.lon); h.pendY += lat - h.lat; }
-      h.lon = lon; h.lat = lat; h.on = true; h.n++;
+      feed('orientation');
     };
     addEventListener('deviceorientation', this.onOrient);
+    // Generic Sensor API (Chrome, Meta's glasses runtime): a 60 Hz quaternion, often smoother and
+    // faster than deviceorientation. World frame is Z-up, so turn it -90° about X into Y-up.
+    const zUpToYUp = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+    this.startSensor = () => {
+      if (this.sensor || !('RelativeOrientationSensor' in window)) return;
+      try {
+        const s = this.sensor = new RelativeOrientationSensor({ frequency: 60, referenceFrame: 'screen' });
+        s.addEventListener('reading', () => {
+          if (this.xrActive || !s.quaternion) return;
+          const [x, y, zz, w] = s.quaternion;
+          q.set(x, y, zz, w).premultiply(zUpToYUp);
+          f.set(0, 0, -1).applyQuaternion(q);
+          feed('sensor');
+        });
+        s.addEventListener('error', () => { this.sensor = null; if (this.head.src === 'sensor') this.head.src = null; });
+        s.start();
+      } catch { this.sensor = null; }
+    };
+    this.startSensor();
+    // readings per second, shown on the briefing card so you can see head tracking is alive
+    setInterval(() => {
+      const h = this.head; h.hz = h.n - (h.n0 ?? 0); h.n0 = h.n;
+      const el = $('headstat'); if (!el) return;
+      el.textContent = this.xrMode ? 'WebXR available: Start puts the city all around you.'
+        : h.hz > 0 ? `Head tracking on (${h.src === 'sensor' ? 'orientation sensor' : 'device orientation'}, ${h.hz} Hz). Turn your head to look.`
+        : 'No head-tracking data yet. Press Start; if it stays at 0 the browser is not sharing motion sensors.';
+    }, 1000);
   }
   // Must run inside a user gesture (iOS, Ray-Ban Display). Safe to call more than once.
   async askMotion() {
@@ -55,9 +86,14 @@ export class Glasses {
       const C = window.DeviceOrientationEvent;
       if (C && typeof C.requestPermission === 'function') await C.requestPermission();
     } catch { /* denied: tap/drag still work */ }
+    this.startSensor();
   }
-  // How strongly a head turn moves the scope: 1:1 wide, down to a quarter at full zoom
-  gain() { return THREE.MathUtils.clamp(this.controls.fov / 30, 0.25, 1); }
+  // How strongly a head turn moves the scope. The game draws 60° across a display that covers
+  // only ~20-30° of your eye, so 1:1 in degrees feels tiny: sens (default 2.5) makes the city
+  // move with your sight. Damped as you zoom so 20× doesn't magnify every heartbeat.
+  get sens() { return this._sens ??= (+localStorage.getItem('ww-head-sens') || 2.5); }
+  set sens(v) { this._sens = v; try { localStorage.setItem('ww-head-sens', v); } catch {} }
+  gain() { return this.sens * THREE.MathUtils.clamp(this.controls.fov / 60, 0.12, 1); }
   update(dt) {
     const h = this.head, c = this.controls;
     if (!h.on || this.xrActive) return;
@@ -77,6 +113,8 @@ export class Glasses {
         if (e.repeat) return;
         this.askMotion();
         if (playing) this.hooks.fire(); else this.advance();
+      } else if (!playing) {
+        return;
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault(); e.stopImmediatePropagation();
         if (playing) c.zoomBy(e.key === 'ArrowUp' ? 1 / 1.8 : 1.8);
@@ -94,11 +132,33 @@ export class Glasses {
       if (Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12 && performance.now() - t.t < 350) this.hooks.fire();
       t = null;
     });
-    $('start').addEventListener('click', () => this.askMotion());
+    // Start must be a user gesture: that's the only moment a page may go fullscreen or enter XR
+    $('start').addEventListener('click', (e) => {
+      this.askMotion();
+      if (this.xrMode) { e.stopImmediatePropagation(); this.enterXR(); return; }
+      this.goFullscreen();
+    }, true);
+    const sl = $('sens');
+    if (sl) {
+      sl.value = this.sens; $('sensval').textContent = (+sl.value).toFixed(1) + '×';
+      sl.addEventListener('input', () => { this.sens = +sl.value; $('sensval').textContent = this.sens.toFixed(1) + '×'; });
+    }
+  }
+  goFullscreen() {
+    if (this.xrActive) return;
+    const d = document.documentElement;
+    const req = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (req && !(document.fullscreenElement || document.webkitFullscreenElement)) {
+      try { const p = req.call(d, { navigationUI: 'hide' }); p?.catch?.(() => {}); } catch {}
+    }
+    try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch {}
   }
   // Enter/pinch on a card presses its button
   advance() {
     const s = this.game.state;
+    this.askMotion();
+    if (s === 'briefing' && this.xrMode) { this.enterXR(); return; }
+    if (s === 'briefing' || s === 'ended') this.goFullscreen();
     if (s === 'briefing') this.hooks.startGame();
     else if (s === 'ended') this.hooks.startGame();
     else if (s === 'paused') this.hooks.setPaused(false);
@@ -112,8 +172,9 @@ export class Glasses {
       try { if (await navigator.xr.isSessionSupported(mode)) { this.xrMode = mode; break; } } catch {}
     }
     if (!this.xrMode) return;
-    btn.hidden = false;
-    btn.addEventListener('click', () => this.enterXR());
+    $('start').textContent = 'Start in XR';
+    btn.hidden = false; btn.textContent = 'Play flat instead';
+    btn.addEventListener('click', () => { this.xrMode = null; this.askMotion(); this.goFullscreen(); this.hooks.startGame(); });
   }
 
   buildScope() {
@@ -125,7 +186,7 @@ export class Glasses {
     const g = this.scope = new THREE.Group();
     const R = Math.tan((S / 2) * Math.PI / 180);      // at 1 m
     const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 96),
-      new THREE.MeshBasicMaterial({ map: rt.texture, depthTest: false, depthWrite: false, toneMapped: false }));
+      new THREE.MeshBasicMaterial({ map: rt.texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
     disc.position.z = -1; disc.renderOrder = 1000;
     const ret = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.3, R * 2.3),
       new THREE.MeshBasicMaterial({ map: this.reticleTexture(), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
@@ -134,14 +195,40 @@ export class Glasses {
     this.hudTex = new THREE.CanvasTexture(this.hudCanvas); this.hudTex.colorSpace = THREE.SRGBColorSpace;
     const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.155),
       new THREE.MeshBasicMaterial({ map: this.hudTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-    hud.position.set(0, -R - 0.13, -1); hud.renderOrder = 1002;
-    g.add(disc, ret, hud);
+    hud.position.set(0, R + 0.11, -1); hud.renderOrder = 1002;
+    g.add(disc, ret, hud, this.buildRifle(R));
+    this.scene.add(new THREE.HemisphereLight(0xffe2c0, 0x202838, 2.2));
     g.visible = false;
     this.camera.add(g);
     // XR moves the camera inside this rig; turning the rig turns the photo's start bearing to face you
     this.rig = new THREE.Group();
     this.scene.add(this.rig); this.rig.add(this.camera);
     this.scopeQ = new THREE.Quaternion();
+  }
+  // A rifle you're holding: scope tube to your eye, receiver and stock below, barrel ahead.
+  // It hangs off the scope group, so it follows your sight with the same heavy lag.
+  buildRifle(R) {
+    // transparent (at opacity 1) so it sorts after the window overlays, which are transparent too
+    const metal = new THREE.MeshStandardMaterial({ color: 0x5b616b, metalness: 0.35, roughness: 0.45, transparent: true });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x7a4e30, metalness: 0.0, roughness: 0.7, transparent: true });
+    const rifle = new THREE.Group();
+    const cyl = (r0, r1, len, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 24), mat); m.rotation.x = Math.PI / 2; return m; };
+    const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    // Only what you'd see past the scope: the tube's far end, rings, receiver, fore-end, barrel.
+    // Nothing closer than 35 cm, so it never fills your view.
+    const tube = cyl(0.02, 0.02, 0.3, metal); tube.position.set(0, 0, -0.55);
+    const obj = cyl(0.028, 0.02, 0.07, metal); obj.position.set(0, 0, -0.73);
+    const ring1 = box(0.018, 0.04, 0.016, metal); ring1.position.set(0, -0.035, -0.45);
+    const ring2 = box(0.018, 0.04, 0.016, metal); ring2.position.set(0, -0.035, -0.64);
+    const recv = box(0.05, 0.055, 0.36, metal); recv.position.set(0, -0.075, -0.55);
+    const fore = box(0.056, 0.05, 0.34, wood); fore.position.set(0, -0.1, -0.86);
+    const barrel = cyl(0.01, 0.012, 0.6, metal); barrel.position.set(0, -0.065, -1.2);
+    rifle.add(tube, obj, ring1, ring2, recv, fore, barrel);
+    // held low, under your line of sight
+    rifle.position.set(0, -0.11, 0);
+    rifle.traverse((m) => { if (m.isMesh) m.renderOrder = 900; });
+    this.rifle = rifle;
+    return rifle;
   }
   reticleTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 1024;
