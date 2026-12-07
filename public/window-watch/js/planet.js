@@ -80,7 +80,7 @@ export class Planet {
   setPano(tex, width) { this.mat.uniforms.uPano.value = tex; this.mat.uniforms.uPanoW.value = width; this.hasPano = !!tex; }
 
   // k: 0 = tiny planet, 1 = the game camera. lon/lat/fov: where the dive ends. spin: planet turn (deg)
-  render(k, lon, lat, fov, aspect, spin = 0, fade = 1, axis = 'down') {
+  render(k, lon, lat, fov, aspect, spin = 0, fade = 1, axis = 'down', target = null) {
     const e = k * k * (3 - 2 * k);                       // smoothstep easing
     const D2R = Math.PI / 180;
     const yaw = (lon + spin * (1 - e)) * D2R;
@@ -101,7 +101,8 @@ export class Planet {
     u.uH.value = Math.exp(Math.log(H0) * (1 - e) + Math.log(H1) * e);
     u.uAspect.value = aspect; u.uFade.value = fade;
     u.uMix.value = this.hasPano ? Math.min(1, Math.max(0, (k - 0.55) / 0.3)) : 1;
-    this.renderer.setRenderTarget(null);
+    this.renderer.setRenderTarget(target);
     this.renderer.render(this.qscene, this.qcam);
+    if (target) this.renderer.setRenderTarget(null);
   }
 }

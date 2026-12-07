@@ -308,16 +308,20 @@ export class Glasses {
     const R = Math.tan((S / 2) * Math.PI / 180);      // at 1 m
     const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 96),
       new THREE.MeshBasicMaterial({ map: rt.texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-    disc.position.z = -1; disc.renderOrder = 1000;
+    disc.position.z = -1; disc.renderOrder = 1000; this.disc = disc;
     const ret = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.3, R * 2.3),
       new THREE.MeshBasicMaterial({ map: this.reticleTexture(), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-    ret.position.z = -0.999; ret.renderOrder = 1001;
+    ret.position.z = -0.999; ret.renderOrder = 1001; this.ret = ret;
     this.hudCanvas = document.createElement('canvas'); this.hudCanvas.width = 1024; this.hudCanvas.height = 256;
     this.hudTex = new THREE.CanvasTexture(this.hudCanvas); this.hudTex.colorSpace = THREE.SRGBColorSpace;
     const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.155),
       new THREE.MeshBasicMaterial({ map: this.hudTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
     hud.position.set(0, R + 0.11, -1); hud.renderOrder = 1002;
-    g.add(disc, ret, hud, this.buildRifle(R));
+    // a dark veil around you while the fly-in plays in the scope
+    this.veil = new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16),
+      new THREE.MeshBasicMaterial({ color: 0x020306, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+    this.veil.renderOrder = 950; this.veil.visible = false;
+    g.add(disc, ret, hud, this.buildRifle(R), this.veil);
     this.scene.add(new THREE.HemisphereLight(0xffe2c0, 0x202838, 2.2));
     g.visible = false;
     this.camera.add(g);
@@ -409,6 +413,7 @@ export class Glasses {
     for (const t of ['selectstart', 'select', 'selectend', 'squeezestart', 'squeeze', 'squeezeend']) session.addEventListener(t, (e) => this.log(`xr ${t} ${desc(e.inputSource)}`));
     for (const s of session.inputSources) this.log('xr has ' + desc(s));
     if (this.game.state === 'briefing' || this.game.state === 'ended') this.hooks.startGame();
+    c.fov = c.fovTarget = this.scopeDeg;            // the fly-in lands at the scope's 1x
   }
   exitXR() {
     if (!this.xrActive) return;
@@ -427,6 +432,7 @@ export class Glasses {
     const r = this.renderer, c = this.controls, cam = this.camera;
     r.xr.updateCamera(cam);                     // camera now holds this frame's head pose
     this.padZoom();
+    if (this.game.state === 'playing' && this.veil.visible) { this.veil.visible = false; this.rifle.visible = true; this.disc.scale.setScalar(1); this.ret.visible = true; }
     // Turn the rig once so mission.start.lon is in front of you when you enter.
     // Rotating about +Y by t maps lon to lon - t (lon = atan2(z, x)).
     if (this.yawOffset === null) {
@@ -483,6 +489,18 @@ export class Glasses {
       this.padY[k] = touching ? y : null;
     }
   }
+  // Fly-in for XR: draw the planet dive into the scope disc; k = 0..1 through the dive
+  renderIntro(k, draw) {
+    const r = this.renderer;
+    r.xr.enabled = false; draw(this.rt); r.xr.enabled = true;
+    const fade = Math.min(1, Math.max(0, (k - 0.8) / 0.2));
+    this.veil.visible = fade < 1; this.veil.material.opacity = 1 - fade;
+    this.rifle.visible = k >= 0.9;
+    // the planet starts big around you and shrinks into the scope as you land
+    const e = k * k * (3 - 2 * k), big = 1 + 1.8 * (1 - e);
+    this.disc.scale.setScalar(big); this.ret.visible = k > 0.8;
+    this.introing = k < 1;
+  }
   // Aim straight down the scope, in world (= photo) space
   aimDir(out) { return this.scopeCam.getWorldDirection(out); }
 
@@ -506,7 +524,7 @@ export class Glasses {
       x.textAlign = 'center'; x.font = '60px "IM Fell English SC", serif'; x.fillStyle = '#ffd36b';
       x.fillText(s === 'ended' ? `${$('rank').textContent}` : s === 'paused' ? 'Paused' : 'Window Watch', W / 2, 80);
       x.font = '44px "Barlow Condensed", sans-serif'; x.fillStyle = '#e6eefc';
-      x.fillText(s === 'ended' ? 'Pinch to play again' : 'Pinch to continue', W / 2, 180);
+      x.fillText(s === 'ended' ? 'Tap to play again' : s === 'diving' ? 'Flying in…' : 'Tap to continue', W / 2, 180);
     }
     if (this.logOn) {
       x.fillStyle = 'rgba(0,0,0,0.85)'; x.fillRect(0, 0, W, H);

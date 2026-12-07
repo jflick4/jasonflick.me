@@ -422,7 +422,12 @@ function frame(now) {
     const el = intro.mode === 'dive' ? now - intro.t0 : 0;
     const k = intro.mode === 'dive' ? Math.min(1, Math.max(0, (el - 1500) / intro.dur)) : 0;
     const spin = intro.mode === 'dive' ? intro.spin - 25 * Math.min(el, 1500 + intro.dur) / 1000 : 0;
-    planet.render(k, controls.yaw, controls.pitch, controls.fov, camera.aspect, spin, 1, mission.world.planetAxis ?? (isPhoto ? 'forward' : 'down'));
+    const axis = mission.world.planetAxis ?? (isPhoto ? 'forward' : 'down');
+    if (glasses?.xrActive) {
+      // In XR the dive plays inside the scope, in the dark, then the city fades in around you
+      glasses.renderIntro(k, (rt) => planet.render(k, controls.yaw, controls.pitch, controls.fov, 1, spin, 1, axis, rt));
+      renderer.render(scene, camera);
+    } else planet.render(k, controls.yaw, controls.pitch, controls.fov, camera.aspect, spin, 1, axis);
     scope.style.opacity = intro.mode === 'dive' ? Math.max(0, (k - 0.75) / 0.25) : 0;
     if (k >= 1) { intro.mode = null; scope.style.opacity = 1; startGame(); }
   } else renderer.render(scene, camera);
@@ -464,7 +469,7 @@ function frame(now) {
   game.state = 'briefing';
   window.__hs = { controls, people, game, mission, world, aim, spotter, glasses }; // handy in the console
   // the opening shot: the whole city as a tiny planet (stereographic projection of the sphere)
-  if (!location.hash.includes('noplanet') && !GLASSES) {
+  if (!location.hash.includes('noplanet')) {
     await new Promise((r) => setTimeout(r, 50));
     planet.capture();
     // the 3D city can be traced from anywhere: open from 330 m above (above the tallest towers) the avenue, like a drone
