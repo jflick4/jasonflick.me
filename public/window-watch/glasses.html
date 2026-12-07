@@ -114,6 +114,7 @@ body.glasses #compass{top:58px}
 .sens input{flex:1;accent-color:var(--gold)}
 .sens b{min-width:3em;font-variant-numeric:tabular-nums}
 #headstat{color:var(--gold)}
+.glasshint{display:none}body.glasses .glasshint{display:block;font-size:14px;color:#e6eefc}
 /* small displays: Start sits right under the order, the how-to below it */
 body.glasses .panel>*{order:2}
 body.glasses .panel>h2,body.glasses .panel>h1,body.glasses #mbrief,body.glasses .order{order:0}
@@ -144,6 +145,7 @@ body.glasses .keys.glass{font-size:13px}
     <div id="range" class="hint"></div>
     <div id="breathbar"><div id="breathfill"></div></div>
     <div class="hint mouseonly">Hold Shift to steady · Esc to pause</div>
+    <div class="hint glasshint">Head aims · tap fires · slide up/down zooms</div>
   </div>
   <div class="tools" style="top:auto;bottom:14px">
     <button id="mute" title="Sound on/off">Sound</button>
@@ -183,10 +185,9 @@ body.glasses .keys.glass{font-size:13px}
   </div>
   <div class="keys glass">
     <kbd>Turn your head</kbd><span>look around the city</span>
-    <kbd>Pinch / tap</kbd><span>fire (Neural Band index pinch, touchpad tap, Enter)</span>
-    <kbd>Swipe up / down</kbd><span>zoom in / out (arrow keys)</span>
+    <kbd>Tap</kbd><span>fire (puck or touchpad tap, pinch, Enter)</span>
+    <kbd>Slide up / down</kbd><span>zoom in / out on the puck or touchpad</span>
     <kbd>Swipe left / right</kbd><span>swing 20° (cover 360° sitting down)</span>
-    <kbd>In XR</kbd><span>right pinch fires, left pinch zooms, squeeze steadies</span>
   </div>
   <label class="sens"><span>Head sensitivity</span><input id="sens" type="range" min="1" max="5" step="0.5" value="2.5"><b id="sensval">2.5×</b></label>
   <p class="small" id="headstat">Checking head tracking…</p>

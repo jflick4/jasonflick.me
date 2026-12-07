@@ -53,7 +53,7 @@ export class Controls {
     if (!p || !this.enabled) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
-    if (this.ptrs.size === 1) {
+    if (this.ptrs.size === 1 && this.dragPan !== false) {
       const k = this.degPerPx();
       this.yaw -= dx * k; this.pitch += dy * k;
       this.vel.x = -dx * k * 60; this.vel.y = dy * k * 60;
@@ -72,7 +72,7 @@ export class Controls {
     const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy);
     // Mouse: a click fires. Touch: tapping does not fire (too easy to do by accident);
     // there is a FIRE button instead.
-    if (p.type === 'mouse' && e.button === 0 && moved < 6 && performance.now() - p.t < 400) { this.vel.x = this.vel.y = 0; this.onFire(); }
+    if (this.clickFire !== false && p.type === 'mouse' && e.button === 0 && moved < 6 && performance.now() - p.t < 400) { this.vel.x = this.vel.y = 0; this.onFire(); }
   }
   clamp() {
     this.pitch = THREE.MathUtils.clamp(this.pitch, -80, 80);

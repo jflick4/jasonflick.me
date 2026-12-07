@@ -124,19 +124,39 @@ export class Glasses {
         if (playing && !this.head.on) c.yaw += e.key === 'ArrowRight' ? 20 : -20;
       }
     }, true);
-    // A tap that doesn't drag fires (on phones the normal game wants the FIRE button instead)
+    // Touchpad (XREAL puck, phone screen, laptop trackpad): your head aims, so the pad only
+    // zooms and fires. Slide up = zoom in, slide down = zoom out, tap = fire. The puck may
+    // arrive as touch, as a pressed drag, or as a mouse cursor that just moves, so all count.
+    const c = this.controls;
+    c.dragPan = false; c.clickFire = false;
     const cv = $('view'); let t = null;
-    cv.addEventListener('pointerdown', (e) => { t = { x: e.clientX, y: e.clientY, t: performance.now() }; });
-    cv.addEventListener('pointerup', (e) => {
-      if (!t || e.pointerType === 'mouse') return;
-      if (Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12 && performance.now() - t.t < 350) this.hooks.fire();
+    const ZOOM_PER_PX = 0.012;                        // a full-height slide is about 10x
+    const slide = (dy) => { if (this.game.state === 'playing' && !this.xrActive) c.zoomBy(Math.exp(dy * ZOOM_PER_PX)); };
+    let lastY = null;
+    addEventListener('pointerdown', (e) => {
+      if (e.target.closest?.('button, input, label, .card')) return;
+      t = { x: e.clientX, y: e.clientY, t: performance.now(), travel: 0 };
+    }, true);
+    addEventListener('pointermove', (e) => {
+      // pointer lock gives relative motion; otherwise use the change in cursor position
+      const dy = document.pointerLockElement ? e.movementY : lastY == null ? 0 : e.clientY - lastY;
+      lastY = e.clientY;
+      if (t) t.travel += Math.abs(dy) + Math.abs(e.movementX || 0);
+      if (dy && Math.abs(dy) < 200) slide(dy);
+    }, true);
+    addEventListener('pointerup', (e) => {
+      if (!t) return;
+      const quick = performance.now() - t.t < 450, still = t.travel < 14 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 14;
+      if (quick && still && this.game.state === 'playing') this.hooks.fire();
       t = null;
-    });
+    }, true);
+    // Lock the cursor on Start so a puck in cursor mode can slide forever without hitting an edge
+    this.lockPointer = () => { try { const p = cv.requestPointerLock?.(); p?.catch?.(() => {}); } catch {} };
     // Start must be a user gesture: that's the only moment a page may go fullscreen or enter XR
     $('start').addEventListener('click', (e) => {
       this.askMotion();
       if (this.xrMode) { e.stopImmediatePropagation(); this.enterXR(); return; }
-      this.goFullscreen();
+      this.goFullscreen(); this.lockPointer();
     }, true);
     const sl = $('sens');
     if (sl) {
@@ -158,7 +178,7 @@ export class Glasses {
     const s = this.game.state;
     this.askMotion();
     if (s === 'briefing' && this.xrMode) { this.enterXR(); return; }
-    if (s === 'briefing' || s === 'ended') this.goFullscreen();
+    if (s === 'briefing' || s === 'ended') { this.goFullscreen(); this.lockPointer(); }
     if (s === 'briefing') this.hooks.startGame();
     else if (s === 'ended') this.hooks.startGame();
     else if (s === 'paused') this.hooks.setPaused(false);
@@ -174,7 +194,7 @@ export class Glasses {
     if (!this.xrMode) return;
     $('start').textContent = 'Start in XR';
     btn.hidden = false; btn.textContent = 'Play flat instead';
-    btn.addEventListener('click', () => { this.xrMode = null; this.askMotion(); this.goFullscreen(); this.hooks.startGame(); });
+    btn.addEventListener('click', () => { this.xrMode = null; this.askMotion(); this.goFullscreen(); this.lockPointer(); this.hooks.startGame(); });
   }
 
   buildScope() {
@@ -265,10 +285,11 @@ export class Glasses {
     // The photo's start bearing should be in front of you when you put the glasses on
     this.yawOffset = null;
     const press = {};
-    session.addEventListener('selectstart', (e) => { press[e.inputSource.handedness] = performance.now(); });
+    session.addEventListener('selectstart', (e) => { press[e.inputSource.handedness] = performance.now(); this.slid = 0; });
     session.addEventListener('selectend', (e) => {
       const h = e.inputSource.handedness, held = performance.now() - (press[h] ?? performance.now());
       if (this.game.state !== 'playing') { this.advance(); return; }
+      if (this.slid > 0.08) return;          // that press was a zoom slide on the pad, not a shot
       if (h === 'left') {
         if (held > 450) c.fovTarget = c.maxFov;                                // hold: back to 1×
         else if (c.fovTarget <= c.minFov * 1.05) c.fovTarget = c.maxFov;      // past max: wrap
@@ -297,6 +318,7 @@ export class Glasses {
   xrFrame(dt) {
     const r = this.renderer, c = this.controls, cam = this.camera;
     r.xr.updateCamera(cam);                     // camera now holds this frame's head pose
+    this.padZoom();
     // Turn the rig once so mission.start.lon is in front of you when you enter.
     // Rotating about +Y by t maps lon to lon - t (lon = atan2(z, x)).
     if (this.yawOffset === null) {
@@ -332,6 +354,23 @@ export class Glasses {
     this.scope.visible = true;
     this.drawHud(dt);
   }
+  // XR touchpads (XREAL puck, Quest touch): the xr-standard gamepad reports the finger's
+  // position on the pad as axes. Sliding up zooms in.
+  padZoom() {
+    const c = this.controls;
+    for (const src of this.session?.inputSources ?? []) {
+      const gp = src.gamepad; if (!gp || gp.axes.length < 2) continue;
+      const y = gp.axes.length >= 4 && (gp.axes[3] || gp.axes[2]) ? gp.axes[3] : gp.axes[1];
+      const touching = gp.buttons.some((b) => b.touched || b.pressed) || Math.abs(y) > 0.02;
+      const k = src.handedness + src.targetRayMode;
+      const last = (this.padY ??= {})[k];
+      if (touching && last != null) {
+        const dy = y - last;
+        if (Math.abs(dy) < 0.5 && this.game.state === 'playing') { c.zoomBy(Math.exp(dy * 1.6)); this.slid = (this.slid ?? 0) + Math.abs(dy); }
+      }
+      this.padY[k] = touching ? y : null;
+    }
+  }
   // Aim straight down the scope, in world (= photo) space
   aimDir(out) { return this.scopeCam.getWorldDirection(out); }
 
@@ -348,7 +387,7 @@ export class Glasses {
       x.textAlign = 'right'; x.fillStyle = '#e6eefc'; x.fillText((this.scopeDeg / this.controls.fov).toFixed(1) + '×', W - 40, 80);
       x.font = '44px "Barlow Condensed", sans-serif';
       const msg = $('msg'), spot = $('spot');
-      const line = msg.classList.contains('show') ? msg.textContent : spot.classList.contains('show') ? spot.textContent : `Asleep ${$('left').textContent} · ${$('range').textContent}`;
+      const line = msg.classList.contains('show') ? msg.textContent : spot.classList.contains('show') ? spot.textContent : `Asleep ${$('left').textContent} · tap fires · slide up/down zooms`;
       x.textAlign = 'center'; x.fillStyle = msg.classList.contains('bad') ? '#ff6b78' : msg.classList.contains('good') ? '#ffd36b' : '#cfd8ee';
       x.fillText(line.slice(0, 60), W / 2, 185);
     } else {
