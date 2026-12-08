@@ -106,7 +106,7 @@ void main(){
 }`;
 
 const personFrag = /* glsl */`
-uniform sampler2D uSprite; uniform vec4 uBox; uniform float uLight, uFade, uTilt, uFlash; uniform vec3 uWarm;
+uniform sampler2D uSprite; uniform vec4 uBox; uniform float uLight, uFade, uTilt, uFlash, uFrame, uFrames; uniform vec3 uWarm;
 ${common}
 void main(){
   // uBox = (left s, top t, width s, height t) of the sprite in this window
@@ -114,7 +114,7 @@ void main(){
   vec2 pv = vec2(0.5, 1.0); vec2 d = q - pv; float s = sin(uTilt), c = cos(uTilt);
   q = pv + vec2(c*d.x - s*d.y, s*d.x + c*d.y);
   if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) discard;
-  vec4 sp = texture2D(uSprite, vec2(q.x, 1.0 - q.y));
+  vec4 sp = texture2D(uSprite, vec2((uFrame + clamp(q.x, 0.004, 0.996)) / uFrames, 1.0 - q.y));   // one frame of the sheet
   if (sp.a < 0.02) discard;
   vec3 P = photo();
   float gm = frameMask(P); if (gm < 0.01) discard;
@@ -236,10 +236,10 @@ export class WindowPeople {
       while (c.used.some((u) => Math.abs(u - k) < 2) && tries++ < 20) k = Math.floor(rnd() * c.ws.length);
       c.used.push(k);
       const p = { def: { jacket: sp.jacket, lon: 0, lat: 0, dist: 0 }, isTarget, sprite: sp, chain: ci, pos: k, goal: k,
-        wait: 2 + rnd() * 10, away: 0, fade: 1, state: 'idle', t0: 0, seed: rnd() * 100, meshes: [] };
+        wait: 2 + rnd() * 10, away: 0, anim: { t: -1, next: 1 + rnd() * 6 }, frame: 0, fade: 1, state: 'idle', t0: 0, seed: rnd() * 100, meshes: [] };
       for (const [kk, wi] of c.ws.entries()) {
         const mat = new THREE.ShaderMaterial({
-          uniforms: { uPano: { value: pano }, uFacade: { value: this.win[wi].fac }, uMask: { value: this.win[wi].useMask }, uSprite: { value: sp.tex }, uWarm: this.win[wi].mat.uniforms.uWarm, uBox: { value: new THREE.Vector4() }, uLight: { value: 1 }, uFade: { value: 1 }, uTilt: { value: 0 }, uFlash: { value: 0 } },
+          uniforms: { uPano: { value: pano }, uFacade: { value: this.win[wi].fac }, uMask: { value: this.win[wi].useMask }, uSprite: { value: sp.tex }, uWarm: this.win[wi].mat.uniforms.uWarm, uBox: { value: new THREE.Vector4() }, uLight: { value: 1 }, uFade: { value: 1 }, uTilt: { value: 0 }, uFlash: { value: 0 }, uFrame: { value: 0 }, uFrames: { value: sp.frames || 1 } },
           vertexShader: vert, fragmentShader: personFrag, transparent: true, depthWrite: false, depthTest: false,
         });
         const mesh = new THREE.Mesh(quadGeometry(this.win[wi].A, RADIUS * 0.992), mat);
@@ -267,7 +267,7 @@ export class WindowPeople {
   }
 
   reset() {
-    for (const p of this.list) { p.state = 'idle'; p.fade = 1; p.away = 0; for (const m of p.meshes) { m.mat.uniforms.uTilt.value = 0; m.mat.uniforms.uFlash.value = 0; } }
+    for (const p of this.list) { p.state = 'idle'; p.fade = 1; p.away = 0; p.frame = 0; p.anim.t = -1; for (const m of p.meshes) { m.mat.uniforms.uTilt.value = 0; m.mat.uniforms.uFlash.value = 0; } }
   }
 
   update(t, dt = 0) {
@@ -304,6 +304,15 @@ export class WindowPeople {
         if (k > 1.6) p.state = 'down';
       }
       p.turn = (p.turn || 0) + ((p.walk ? 1 : 0) - (p.turn || 0)) * Math.min(1, dt * 5);
+      // their little action (sip, stretch, wave...): one sheet of frames at 10 a second, every few
+      // seconds. While they walk it waits, and carries on when they stop.
+      const sp = p.sprite, A = p.anim;
+      if (sp.frames > 1 && p.state === 'idle' && !p.walk && p.fade > 0.5) {
+        if (A.t >= 0) {
+          A.t += dt; p.frame = Math.floor(A.t * (sp.fps || 10));
+          if (p.frame >= sp.frames) { p.frame = 0; A.t = -1; A.next = 2.5 + this.rnd() * 7; }
+        } else if ((A.next -= dt) <= 0) A.t = 0;
+      }
       // nearest window: spotter bearing, range, and the room's light follows them in
       const kk = Math.max(0, Math.min(c.ws.length - 1, Math.round(p.pos))), w = this.win[c.ws[kk]];
       Object.assign(p.def, { lon: w.lon, lat: w.lat, dist: Math.round(w.dist) });
@@ -316,6 +325,7 @@ export class WindowPeople {
         if (p.drop) b[1] += p.drop;
         m.mat.uniforms.uBox.value.set(...b);
         m.mat.uniforms.uFade.value = p.fade;
+        m.mat.uniforms.uFrame.value = p.frame;
         if (p.state === 'idle') m.mat.uniforms.uTilt.value = (p.walk || 0) * 0.05 * p.turn;   // lean into the walk
         m.mat.uniforms.uLight.value = this.win[m.wi].shown ?? this.win[m.wi].light;
       }
@@ -340,8 +350,8 @@ export class WindowPeople {
     const [x0, y0, w, h] = this.box(p, m.k);
     const qx = (s - x0) / w, qy = (t - y0) / h;
     if (qx < 0 || qx >= 1 || qy < 0 || qy >= 1) return 0;
-    const A = p.sprite.alpha, W = p.sprite.w;
-    return A[Math.floor(qy * p.sprite.h) * W + Math.floor(qx * W)] / 255 * p.fade;
+    const S = p.sprite, fw = S.w / (S.frames || 1);
+    return S.alpha[Math.floor(qy * S.h) * S.w + Math.floor((p.frame + qx) * fw)] / 255 * p.fade;
   }
 
   shoot(dir) {

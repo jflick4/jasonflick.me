@@ -462,7 +462,11 @@ function frame(now) {
   if (mission.windows) {
     if (typeof mission.windows === 'string') mission.windows = await (await fetch(mission.windows)).json();
     const base = mission.sprites.replace(/[^/]*$/, '');
-    const sprites = await loadSprites(base, await (await fetch(mission.sprites)).json());
+    // a fresh cast every game: only the people this mission places are downloaded
+    const all = await (await fetch(mission.sprites)).json(), pick = (a, n) => a.sort(() => Math.random() - 0.5).slice(0, n);
+    const isT = (s) => s.jacket === mission.target.jacket;
+    const cast = [...pick(all.filter(isT), mission.crowd.targets), ...pick(all.filter((s) => !isT(s)), mission.crowd.decoys)];
+    const sprites = await loadSprites(base, cast);
     people = new WindowPeople(scene, mission, world, sprites);
   } else people = isPhoto ? new PhotoPeople(scene, mission, world) : is3D ? new City3DPeople(scene, mission, world) : new People(scene, mission);
   if (is3D) await world.bake();
