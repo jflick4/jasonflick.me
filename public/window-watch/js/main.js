@@ -11,6 +11,7 @@ import { Controls } from './controls.js';
 import { Sound } from './audio.js';
 import { Planet } from './planet.js';
 import { ScopeOptics } from './optics.js';
+import { VERSION, RELEASED } from './version.js';
 
 // glasses.html (or #glasses): head-tracked look + gesture fire, WebXR when available
 const GLASSES = document.body.classList.contains('glasses') || location.hash.includes('glasses');
@@ -23,6 +24,15 @@ const key = Object.keys(MISSIONS).find((k) => location.hash.includes(k));
 const mission = (await import(key ? MISSIONS[key] : '../missions/jhb.js')).default;
 
 const $ = (id) => document.getElementById(id);
+// which build is this: version and release time on the loading and briefing cards
+{
+  const when = new Date(RELEASED).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  for (const id of ['loading', 'brief']) {
+    const e = document.createElement('p'); e.className = 'small'; e.style.cssText = 'opacity:.75;margin-top:6px';
+    e.textContent = `Version ${VERSION} · released ${when}`;
+    $(id)?.querySelector('.panel')?.appendChild(e);
+  }
+}
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
