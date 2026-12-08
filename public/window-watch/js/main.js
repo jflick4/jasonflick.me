@@ -12,6 +12,7 @@ import { Sound } from './audio.js';
 import { Planet } from './planet.js';
 import { ScopeOptics } from './optics.js';
 import { VERSION, RELEASED } from './version.js';
+import { applyRule } from '../missions/targets.js';
 
 // glasses.html (or #glasses): head-tracked look + gesture fire, WebXR when available
 const GLASSES = document.body.classList.contains('glasses') || location.hash.includes('glasses');
@@ -474,7 +475,9 @@ function frame(now) {
     const base = mission.sprites.replace(/[^/]*$/, '');
     // a fresh cast every game: only the people this mission places are downloaded
     const all = await (await fetch(mission.sprites)).json(), pick = (a, n) => a.sort(() => Math.random() - 0.5).slice(0, n);
-    const isT = (s) => s.jacket === mission.target.jacket;
+    applyRule(mission, all);                       // what to find this game
+    mission.seed = Math.floor(Math.random() * 1e9);  // and where everyone is
+    const isT = mission.isTarget;
     const cast = [...pick(all.filter(isT), mission.crowd.targets), ...pick(all.filter((s) => !isT(s)), mission.crowd.decoys)];
     const sprites = await loadSprites(base, cast);
     people = new WindowPeople(scene, mission, world, sprites);
@@ -483,6 +486,10 @@ function frame(now) {
   $('mtitle').textContent = mission.title;
   $('mbrief').textContent = mission.brief;
   $('mtarget').textContent = mission.targetLabel;
+  if (mission.targetColour) {
+    for (const el of document.querySelectorAll('.swatch, #targetchip i')) { el.style.background = mission.targetColour; el.style.boxShadow = `0 0 10px ${mission.targetColour}`; }
+    document.querySelector('#targetchip span').textContent = `Target: ${mission.targetLabel.toLowerCase()}`;
+  }
   if (mission.tip) $('mtip').textContent = GLASSES ? mission.tip.replace(/\s*Hold Shift to steady\.?/, '') : mission.tip;
   $('mtime').textContent = fmt(mission.timeLimit);
   try { const b = localStorage.getItem('hs-best-' + mission.id); if (b) $('mbest').textContent = `Personal best: ${b}`; } catch {}

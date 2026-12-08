@@ -85,7 +85,7 @@ void main(){
   float n = vnoise(h.xz * 9.0 + h.y * 3.0) * 0.5 + vnoise(h.xz * 31.0) * 0.5;
   if (surf == 1)      { base = vec3(0.16, 0.17, 0.19) * (0.85 + 0.3 * n); lit = pool(h.xz); }
   else if (surf == 2) { vec2 g = mod(h.xz - vec2(0.0, 0.3), 2.4); float panel = step(g.x, 0.6) * step(g.y, 1.2);
-                        base = vec3(0.5) + panel * vec3(6.0); lit = 0.4; }
+                        base = vec3(0.32) + panel * vec3(2.4); lit = 0.4; }
   else if (surf == 4) { base = mix(vec3(0.52, 0.48, 0.42), vec3(0.62, 0.6, 0.57), step(0.5, fract(uSeed * 2.9))) * (0.92 + 0.12 * n); lit = pool(h.xz) * 1.15; }
   else if (surf == 5) { base = vec3(0.04); lit = 0.5; }
   else {               // walls: off-white, a door or a dark corridor on the back wall, skirting
@@ -96,7 +96,7 @@ void main(){
     lit = 0.35 + 0.65 * pool(vec2(h.x, min(h.z, depth - 0.6))) * smoothstep(-0.5, 1.5, h.y - ceilY);
   }
   float fall = 1.0 / (1.0 + 0.06 * t);                      // the far side of the room is a little dimmer
-  vec3 room = uWarm * base * (0.12 + 0.88 * lit) * fall * 0.62;
+  vec3 room = uWarm * base * (0.12 + 0.88 * lit) * fall * 0.45;
   vec3 screen = glowC * glow * 0.55;
   // lit room + monitors, the photo's reflection on the glass stays on top
   vec3 col = mix(P, room + P * 0.35, uLight) + screen * mix(uScreens, 0.6, uLight);
@@ -221,11 +221,15 @@ export class WindowPeople {
     world.rangeHints = this.win.map((w) => ({ u0: w.lon / 360, u1: w.lon / 360, v0: w.lat / 180 + 0.5, v1: w.lat / 180 + 0.5, dist: w.dist }));
 
     // ---- people
-    const want = mission.target, crowd = mission.crowd;
-    const reds = sprites.filter((s) => s.jacket === want.jacket), others = sprites.filter((s) => s.jacket !== want.jacket);
-    const slots = [];                                  // chains with room, longest first
-    this.chains.forEach((c, ci) => { for (let k = 0; k < Math.max(1, Math.floor(c.ws.length / 3)); k++) slots.push(ci); });
-    shuffle(slots, rnd);
+    const crowd = mission.crowd, isT = mission.isTarget ?? ((sp) => sp.jacket === mission.target.jacket);
+    const reds = sprites.filter(isT), others = sprites.filter((sp) => !isT(sp));
+    // slots: a few per floor (chain); dealt round-robin over the buildings so people, and the
+    // first dozen (the targets) above all, are spread all around you rather than on one facade
+    const sB = {};
+    this.chains.forEach((c, ci) => { const b = mission.windows.windows[c.ws[0]].b ?? 0; for (let k = 0; k < Math.max(1, Math.floor(c.ws.length / 3)); k++) (sB[b] ??= []).push(ci); });
+    const bs = shuffle(Object.keys(sB), rnd); bs.forEach((b) => shuffle(sB[b], rnd));
+    const slots = [];
+    while (bs.some((b) => sB[b].length)) for (const b of bs) if (sB[b].length) slots.push(sB[b].pop());
     this.list = [];
     const n = Math.min(slots.length, crowd.targets + crowd.decoys);
     for (let i = 0; i < n; i++) {
