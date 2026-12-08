@@ -39,25 +39,74 @@ float frameMask(vec3 P){
   return q * mix(1.0, smoothstep(uFacade * 1.05, uFacade * 0.78, l), uMask);
 }`;
 
+// The room behind the glass, by "interior mapping": the ray through each pixel enters the
+// window and is traced (analytically, a few plane tests) into an office box behind it, in the
+// window's own metric frame (x right, y down, z into the building, metres). Looking down from the
+// roof you mostly see floor, desk tops and the backs or glowing faces of monitors, lit in pools
+// under ceiling panels. Still only 2D: one quad per window, no geometry behind it.
 const roomFrag = /* glsl */`
-uniform float uLight; uniform vec3 uWarm;
+uniform float uLight, uScreens, uSeed, uTime; uniform vec3 uWarm, uEx, uEy, uEz; uniform vec2 uWin;
 ${common}
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+// light pools under 0.6 x 1.2 m ceiling panels on a 2.4 m grid
+float pool(vec2 xz){ vec2 c = cos(6.2831853 * (xz - vec2(0.3, 0.6)) / 2.4); return (0.55 + 0.45 * c.x) * (0.55 + 0.45 * c.y); }
 void main(){
   vec3 P = photo();
-  float t = vST.y;                                    // 0 at the window head, 1 at the sill
-  // a lit office seen from below the ceiling line at dusk: bright ceiling panels near the window
-  // head falling off into the room, warm walls, the photo's own texture (blinds, mullions) kept
-  float ceilG = pow(1.0 - t, 3.0);
-  float panels = smoothstep(0.75, 1.0, sin(vST.x * 9.0 + 1.3) * 0.5 + 0.5) * smoothstep(0.32, 0.05, t);
-  float detail = clamp(dot(P, vec3(0.333)) / (uFacade * 0.35), 0.55, 1.6);
-  vec3 room = uWarm * (0.015 + 0.16 * ceilG + 0.35 * panels) * detail;
-  vec3 lit = mix(P, room + P * 0.6, uLight);
-  gl_FragColor = vec4(lit, frameMask(P) * min(1.0, uLight * 1.5));
+  vec3 d = normalize(vDir), r = vec3(dot(d, uEx), dot(d, uEy), max(dot(d, uEz), 1e-3));
+  vec3 p = vec3(vST.x * uWin.x, vST.y * uWin.y, 0.0);
+  float floorY = uWin.y + 0.9, ceilY = -0.35, depth = 5.5 + 2.0 * fract(uSeed * 7.1);
+  float xl = -1.6 - 2.0 * fract(uSeed * 3.3), xr = uWin.x + 1.6 + 2.0 * fract(uSeed * 5.7);
+  float tz = (depth - p.z) / r.z;
+  float ty = r.y > 0.0 ? (floorY - p.y) / r.y : (ceilY - p.y) / r.y;
+  float tx = r.x > 0.0 ? (xr - p.x) / r.x : (xl - p.x) / r.x;
+  float t = min(tz, min(ty, tx)); int surf = t == tz ? 0 : t == ty ? (r.y > 0.0 ? 1 : 2) : 3;   // back wall, floor, ceiling, side
+  // desk rows (tops 0.74 m above the floor), with a monitor standing on the far edge of each desk
+  float deskY = floorY - 0.74, glow = 0.0; vec3 glowC = vec3(0.55, 0.72, 1.0);
+  float off = fract(uSeed * 11.3) * 1.7;
+  for (int k = 0; k < 2; k++) {
+    float z0 = 1.3 + float(k) * 2.4, z1 = z0 + 0.8;
+    // monitor plane, facing the window: screen on (glow) or its dark back
+    float tm = (z1 - 0.15 - p.z) / r.z;
+    if (tm > 0.0 && tm < t) { vec3 h = p + r * tm; float cx = mod(h.x + off, 1.7);
+      if (h.y > deskY - 0.46 && h.y < deskY - 0.04 && cx > 0.5 && cx < 1.08) {
+        t = tm; surf = 5;
+        float id = h21(vec2(floor((h.x + off) / 1.7), float(k) + uSeed));
+        glow = step(0.45, id) * (0.8 + 0.2 * sin(uTime * (3.0 + id * 5.0) + id * 40.0)) * smoothstep(0.0, 0.02, cx - 0.52) * smoothstep(0.0, 0.02, 1.06 - cx);
+        glowC = mix(vec3(0.55, 0.72, 1.0), vec3(0.95, 0.97, 1.0), fract(id * 13.0));
+      } }
+    if (r.y > 0.0) { float td = (deskY - p.y) / r.y;
+      if (td > 0.0 && td < t) { vec3 h = p + r * td;
+        if (h.z > z0 && h.z < z1 && mod(h.x + off, 1.7) < 1.55) { t = td; surf = 4; } } }
+  }
+  vec3 h = p + r * t;
+  vec3 base; float lit;
+  float n = vnoise(h.xz * 9.0 + h.y * 3.0) * 0.5 + vnoise(h.xz * 31.0) * 0.5;
+  if (surf == 1)      { base = vec3(0.16, 0.17, 0.19) * (0.85 + 0.3 * n); lit = pool(h.xz); }
+  else if (surf == 2) { vec2 g = mod(h.xz - vec2(0.0, 0.3), 2.4); float panel = step(g.x, 0.6) * step(g.y, 1.2);
+                        base = vec3(0.5) + panel * vec3(6.0); lit = 0.4; }
+  else if (surf == 4) { base = mix(vec3(0.52, 0.48, 0.42), vec3(0.62, 0.6, 0.57), step(0.5, fract(uSeed * 2.9))) * (0.92 + 0.12 * n); lit = pool(h.xz) * 1.15; }
+  else if (surf == 5) { base = vec3(0.04); lit = 0.5; }
+  else {               // walls: off-white, a door or a dark corridor on the back wall, skirting
+    base = vec3(0.6, 0.58, 0.54) * (0.94 + 0.08 * n);
+    if (surf == 0) { float dx = mod(h.x + fract(uSeed * 5.1) * 6.0, 6.0);
+      if (dx < 1.0 && h.y > floorY - 2.1) base *= 0.35; }
+    if (h.y > floorY - 0.1) base *= 0.5;
+    lit = 0.35 + 0.65 * pool(vec2(h.x, min(h.z, depth - 0.6))) * smoothstep(-0.5, 1.5, h.y - ceilY);
+  }
+  float fall = 1.0 / (1.0 + 0.06 * t);                      // the far side of the room is a little dimmer
+  vec3 room = uWarm * base * (0.12 + 0.88 * lit) * fall * 0.62;
+  vec3 screen = glowC * glow * 0.55;
+  // lit room + monitors, the photo's reflection on the glass stays on top
+  vec3 col = mix(P, room + P * 0.35, uLight) + screen * mix(uScreens, 0.6, uLight);
+  float a = frameMask(P) * max(min(1.0, uLight * 1.5), uScreens * glow * 0.9);
+  gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
 }`;
 
 const personFrag = /* glsl */`
-uniform sampler2D uSprite; uniform vec4 uBox; uniform float uLight, uFade, uTilt, uFlash;
+uniform sampler2D uSprite; uniform vec4 uBox; uniform float uLight, uFade, uTilt, uFlash; uniform vec3 uWarm;
 ${common}
 void main(){
   // uBox = (left s, top t, width s, height t) of the sprite in this window
@@ -69,8 +118,11 @@ void main(){
   if (sp.a < 0.02) discard;
   vec3 P = photo();
   float gm = frameMask(P); if (gm < 0.01) discard;
-  vec3 col = sp.rgb * mix(0.28, 1.0, uLight) * vec3(0.86, 0.9, 0.95);   // lit by the room, seen through glass
-  col += P * 0.22;                                                        // the glass reflection stays
+  // lit by the room (its colour temperature), seen through tinted double glazing; in a dark room
+  // only the dusk outside lights them, cool and dim
+  vec3 col = sp.rgb * mix(vec3(0.2, 0.23, 0.3), uWarm * 0.95, uLight) * vec3(0.86, 0.9, 0.95);
+  col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))), 0.12);           // glass and air take a little saturation
+  col += P * 0.26;                                                        // the glass reflection stays
   col = mix(col, vec3(1.0, 0.95, 0.85), uFlash);
   gl_FragColor = vec4(col, sp.a * gm * uFade);
   #include <colorspace_fragment>
@@ -133,13 +185,27 @@ export class WindowPeople {
       const { lon, lat } = dirToLonLat(cdir);
       const fac = facadeLum(world, A), glass = facadeLum(world, A, true);
       const useMask = glass < fac * 0.7 ? 1 : 0;   // a window already lit in the photo has no dark glass to key on
+      // the window's metric frame: x along the facade, y straight down, z into the room. The facade
+      // is vertical and window heads/sills are level, so the 3D direction of the top edge is the
+      // one combination u·d_tr − d_tl that stays horizontal: u = d_tl.y / d_tr.y
+      const D4 = w.c.map(([lo, la]) => lonLatToDir(lo, la));
+      const edge = (a, b) => D4[b].clone().multiplyScalar(D4[a].y / D4[b].y).sub(D4[a]);
+      // (near the horizon that ratio blows up; fall back to the facade facing us)
+      const level = D4.every((d) => Math.abs(d.y) > 0.03);
+      const ex = (level ? edge(0, 1).add(edge(3, 2)) : D4[1].clone().sub(D4[0])).setY(0).normalize(), ey = new THREE.Vector3(0, -1, 0);
+      const ez = new THREE.Vector3().crossVectors(ex, ey);
+      if (ez.dot(cdir) < 0) ez.negate();
+      // office colour temperature varies room to room: warm LED, neutral, cool fluorescent
+      const kel = rnd(), warm = kel < 0.45 ? [1.0, 0.8, 0.58] : kel < 0.8 ? [1.0, 0.92, 0.8] : [0.86, 0.95, 1.0];
+      const screens = rnd() < 0.18 ? 1 : 0;      // someone left their monitors on
       const mat = new THREE.ShaderMaterial({
-        uniforms: { uPano: { value: pano }, uFacade: { value: fac }, uMask: { value: useMask }, uLight: { value: 0 }, uWarm: { value: new THREE.Color(1.0, 0.8, 0.55) } },
+        uniforms: { uPano: { value: pano }, uFacade: { value: fac }, uMask: { value: useMask }, uLight: { value: 0 }, uWarm: { value: new THREE.Color(...warm) },
+          uEx: { value: ex }, uEy: { value: ey }, uEz: { value: ez }, uWin: { value: new THREE.Vector2(wM, hM) }, uSeed: { value: rnd() * 10 }, uScreens: { value: screens }, uTime: { value: 0 } },
         vertexShader: vert, fragmentShader: roomFrag, transparent: true, depthWrite: false, depthTest: false,
       });
       const mesh = new THREE.Mesh(quadGeometry(A, RADIUS * 0.993), mat);
       mesh.renderOrder = 5; this.group.add(mesh);
-      return { i, A, Ainv, dist, wM, hM, lon, lat, mat, mesh, fac, useMask, light: 0, lightTarget: rnd() < 0.22 ? 1 : 0, chain: -1, k: 0 };
+      return { i, A, Ainv, dist, wM, hM, lon, lat, mat, mesh, fac, useMask, screens, flick: 0, light: 0, lightTarget: rnd() < 0.22 ? 1 : 0, chain: -1, k: 0 };
     });
     this.chains = chains.map((ch, ci) => {
       ch.forEach((wi, k) => { this.win[wi].chain = ci; this.win[wi].k = k; });
@@ -173,7 +239,7 @@ export class WindowPeople {
         wait: 2 + rnd() * 10, away: 0, fade: 1, state: 'idle', t0: 0, seed: rnd() * 100, meshes: [] };
       for (const [kk, wi] of c.ws.entries()) {
         const mat = new THREE.ShaderMaterial({
-          uniforms: { uPano: { value: pano }, uFacade: { value: this.win[wi].fac }, uMask: { value: this.win[wi].useMask }, uSprite: { value: sp.tex }, uBox: { value: new THREE.Vector4() }, uLight: { value: 1 }, uFade: { value: 1 }, uTilt: { value: 0 }, uFlash: { value: 0 } },
+          uniforms: { uPano: { value: pano }, uFacade: { value: this.win[wi].fac }, uMask: { value: this.win[wi].useMask }, uSprite: { value: sp.tex }, uWarm: this.win[wi].mat.uniforms.uWarm, uBox: { value: new THREE.Vector4() }, uLight: { value: 1 }, uFade: { value: 1 }, uTilt: { value: 0 }, uFlash: { value: 0 } },
           vertexShader: vert, fragmentShader: personFrag, transparent: true, depthWrite: false, depthTest: false,
         });
         const mesh = new THREE.Mesh(quadGeometry(this.win[wi].A, RADIUS * 0.992), mat);
@@ -192,9 +258,12 @@ export class WindowPeople {
     const look = Math.max(0, -win.lat) * Math.PI / 180;   // looking down at the window
     const lift = (0.4 * Math.tan(look)) / win.hM;          // 0.4 m behind the glass
     // head 0.92 m above the sill (the bottom edge of the glass)
-    const headT = 1 - 0.92 / win.hM - lift + Math.sin(p.seed + this.time * 0.7) * 0.006;
+    // walking: a 3 cm bob per step, and the body narrows as it turns side-on
+    const bob = (p.turn || 0) * Math.abs(Math.sin(p.phase || 0)) * 0.03 / win.hM;
+    const headT = 1 - 0.92 / win.hM - lift - bob + Math.sin(p.seed + this.time * 0.7) * 0.006;
     const sc = 0.5 + (p.pos - kk) * c.pitch + Math.sin(p.seed * 3 + this.time * 0.45) * 0.03;
-    return [sc - w / 2, headT - M2.headFromTop * h, w, h];
+    const ww = w * (1 - 0.2 * (p.turn || 0));
+    return [sc - ww / 2, headT - M2.headFromTop * h, ww, h];
   }
 
   reset() {
@@ -214,7 +283,8 @@ export class WindowPeople {
             const wm = this.win[c.ws[Math.round(p.pos)]].wM * c.pitch;           // metres per window step
             const v = (1.1 / wm) * Math.sign(p.goal - p.pos) * dt;
             p.pos = Math.abs(p.goal - p.pos) < Math.abs(v) ? p.goal : p.pos + v;
-          } else if ((p.wait -= dt) <= 0) {
+            p.walk = Math.sign(p.goal - p.pos); p.phase = (p.phase || 0) + dt * 11;   // ~1.75 steps a second
+          } else if ((p.walk = 0), (p.wait -= dt) <= 0) {
             const r = this.rnd();
             if (r < 0.2) p.away = 3 + this.rnd() * 6;
             else {
@@ -233,6 +303,7 @@ export class WindowPeople {
         p.drop = Math.max(0, k - 0.25) ** 2 * 1.6;
         if (k > 1.6) p.state = 'down';
       }
+      p.turn = (p.turn || 0) + ((p.walk ? 1 : 0) - (p.turn || 0)) * Math.min(1, dt * 5);
       // nearest window: spotter bearing, range, and the room's light follows them in
       const kk = Math.max(0, Math.min(c.ws.length - 1, Math.round(p.pos))), w = this.win[c.ws[kk]];
       Object.assign(p.def, { lon: w.lon, lat: w.lat, dist: Math.round(w.dist) });
@@ -245,13 +316,20 @@ export class WindowPeople {
         if (p.drop) b[1] += p.drop;
         m.mat.uniforms.uBox.value.set(...b);
         m.mat.uniforms.uFade.value = p.fade;
-        m.mat.uniforms.uLight.value = this.win[m.wi].light;
+        if (p.state === 'idle') m.mat.uniforms.uTilt.value = (p.walk || 0) * 0.05 * p.turn;   // lean into the walk
+        m.mat.uniforms.uLight.value = this.win[m.wi].shown ?? this.win[m.wi].light;
       }
     }
     for (const w of this.win) {                       // lights switch on quickly, fade off slowly
-      w.light += (w.lightTarget - w.light) * Math.min(1, dt * (w.lightTarget > w.light ? 6 : 0.8));
-      w.mat.uniforms.uLight.value = w.light;
-      w.mesh.visible = w.light > 0.005;           // dark rooms cost nothing to draw
+      // fluorescent tubes stutter for half a second when they come on
+      if (w.lightTarget > 0.5 && w.light < 0.05 && w.flick <= 0 && dt > 0) w.flick = 0.35 + this.rnd() * 0.4;
+      let shown;
+      if (w.flick > 0) { w.flick -= dt; shown = this.rnd() < 0.45 ? 0.9 : 0.08; if (w.flick <= 0) w.light = 1; }
+      else { w.light += (w.lightTarget - w.light) * Math.min(1, dt * (w.lightTarget > w.light ? 6 : 0.8)); shown = w.light; }
+      w.shown = shown;
+      w.mat.uniforms.uLight.value = shown;
+      w.mat.uniforms.uTime.value = t;
+      w.mesh.visible = shown > 0.005 || w.screens > 0;   // dark rooms cost nothing to draw
     }
   }
 

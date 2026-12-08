@@ -15,6 +15,7 @@
 // The game logic stays in main.js; this file only feeds it a look direction and button presses.
 import * as THREE from 'three';
 import { dirToLonLat } from './world.js';
+import { opticsGLSL, opticsUniforms, shimmerFor } from './optics.js';
 
 const wrap180 = (d) => ((d + 540) % 360) - 180;
 const $ = (id) => document.getElementById(id);
@@ -306,8 +307,13 @@ export class Glasses {
     this.scopeCam = new THREE.PerspectiveCamera(S, 1, 0.1, 2000);
     const g = this.scope = new THREE.Group();
     const R = Math.tan((S / 2) * Math.PI / 180);      // at 1 m
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 96),
-      new THREE.MeshBasicMaterial({ map: rt.texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    // the disc shows the zoomed render through the same lens model as the flat game (optics.js)
+    this.optU = opticsUniforms(); this.optU.tScene.value = rt.texture;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 96), new THREE.ShaderMaterial({
+      uniforms: this.optU, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vUv;\n${opticsGLSL}\nvoid main(){ gl_FragColor = vec4(scopeOptics(vUv, (vUv - 0.5) * 2.0, vec2(0.5)), 1.0);\n#include <colorspace_fragment>\n}`,
+    }));
     disc.position.z = -1; disc.renderOrder = 1000; this.disc = disc;
     const ret = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.3, R * 2.3),
       new THREE.MeshBasicMaterial({ map: this.reticleTexture(), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
@@ -455,6 +461,11 @@ export class Glasses {
     sc.fov = c.fov; sc.updateProjectionMatrix(); sc.updateMatrixWorld();
     // keep the head-locked disc pointing where the scope looks, relative to the head
     this.scope.quaternion.copy(head).invert().multiply(sc.quaternion);
+    // eye box: when the heavy scope lags your head, your eye is off its axis for a moment
+    const rel = (this._rel ??= new THREE.Vector3()).set(0, 0, -1).applyQuaternion(this.scope.quaternion);
+    const half = Math.tan(this.scopeDeg / 2 * D);
+    this.optU.uEye.value.set(THREE.MathUtils.clamp(rel.x / half * 0.8, -0.2, 0.2), THREE.MathUtils.clamp(rel.y / half * 0.8 + a.recoil * a.recoil * 0.2, -0.2, 0.25));
+    this.optU.uTime.value = this.game.clock; this.optU.uShimmer.value = shimmerFor(60 / c.fov, 512);
     // what the rest of the game reads (compass, spotter, range): the scope's bearing in photo space
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(sc.quaternion);
     const ll = dirToLonLat(f);

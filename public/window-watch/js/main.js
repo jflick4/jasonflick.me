@@ -10,6 +10,7 @@ import { Effects } from './effects.js';
 import { Controls } from './controls.js';
 import { Sound } from './audio.js';
 import { Planet } from './planet.js';
+import { ScopeOptics } from './optics.js';
 
 // glasses.html (or #glasses): head-tracked look + gesture fire, WebXR when available
 const GLASSES = document.body.classList.contains('glasses') || location.hash.includes('glasses');
@@ -36,6 +37,7 @@ const effects = new Effects(scene, mission.weather || 'snow');
 effects.lifelike = isPhoto || is3D;
 let people;
 const planet = new Planet(renderer, scene);
+const optics = new ScopeOptics(renderer);      // lens: shimmer, colour fringing, eye-box shadow
 // intro: 'planet' while the briefing shows, 'dive' from planet into the scope, null in play
 const intro = { mode: null, t0: 0, spin: 0, dur: 3600 };
 // click or key during the dive skips it
@@ -361,6 +363,8 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   drawScope();
+  const db = renderer.getDrawingBufferSize(new THREE.Vector2());
+  optics.setSize(db.x, db.y, +scope.dataset.r * renderer.getPixelRatio());
 }
 addEventListener('resize', resize);
 
@@ -430,6 +434,9 @@ function frame(now) {
     } else planet.render(k, controls.yaw, controls.pitch, controls.fov, camera.aspect, spin, 1, axis);
     scope.style.opacity = intro.mode === 'dive' ? Math.max(0, (k - 0.75) / 0.25) : 0;
     if (k >= 1) { intro.mode = null; scope.style.opacity = 1; startGame(); }
+  } else if (optics.enabled && !renderer.xr.isPresenting) {
+    optics.update(game.state === 'paused' ? 0 : dt, game.clock, controls, aim.recoil);
+    optics.render(scene, camera);
   } else renderer.render(scene, camera);
 
   if (playing || game.state === 'ending') { updateHud(); drawCompass(controls.yaw); }
