@@ -9,7 +9,7 @@ export default {
   // the target changes every game (missions/targets.js): {n} and {who} are filled in from the rule
   briefTemplate: 'Johannesburg, dusk. The city is emptying out, but not every office. {n} {who} are still at work, in buildings all around you. Tranquilize every one before the lights go out.',
   brief: '', targetLabel: 'Red jacket',
-  tip: 'Look all the way around. They move between windows, so lead a walking target. Hold Shift to steady.',
+  tip: 'Look all the way around. They move between windows, so lead a walking target. Shooters on the rooftops: a glint means one has you, so tag them first for a bonus and time back. Hold Shift to steady.',
   timeLimit: 300,
   weather: 'none',
   ambience: 'dusk',          // wind and gusts, a far-off city hum, the music box on top
@@ -38,6 +38,15 @@ export default {
   start: { lon: 222, lat: -32, fov: 60 },
   landmarks: [{ lon: 222, label: 'Office block' }, { lon: 183, label: 'Stair tower' }, { lon: 158, label: 'Round block' }, { lon: 123, label: 'High tower' }, { lon: 81, label: 'Art deco' },
     { lon: 257, label: 'Glass block' }, { lon: 294, label: 'Brown tower' }, { lon: 316, label: 'Long slab' }],
+  // Enemy snipers (js/counterSnipers.js): points on roof lines read off the photo (parapet edge lon/lat)
+  // and a guessed range. Each game puts a few of them in random nests; they move after firing.
+  nests: [
+    { lon: 124.6, lat: 36.2, dist: 230, label: 'High tower' },
+    { lon: 88.6, lat: 15.2, dist: 150, label: 'Art deco' },
+    { lon: 292.0, lat: 22.15, dist: 200, label: 'Brown tower' },
+    { lon: 314.2, lat: 12.5, dist: 220, label: 'Long slab' },
+    { lon: 41.3, lat: 11.75, dist: 120, label: 'Pale block' },
+  ],
   scoring: { hit: 100, streakBonus: 25, wrong: -150, wrongTimePenalty: 10, timeBonusPerSec: 2 },
   target: { jacket: 'red' },
   people: [],

@@ -186,6 +186,32 @@ export class Sound {
     this.noise(this.sfx, t + 0.05, 0.35, 'bandpass', 1600, 1.5, 0.035, 0.02);
     this.tone(this.sfx, t + 0.42, 1400, 0.04, 0.03, 'square');
   }
+  // ---- counter-snipers ----
+  glint() {     // a thin metallic "ting": light catching a scope lens across the street
+    if (!this.ctx) return; const t = this.ctx.currentTime;
+    this.tone(this.sfx, t, 3520, 0.5, 0.05, 'sine'); this.tone(this.sfx, t + 0.01, 5274, 0.3, 0.025, 'sine');
+  }
+  warn(k) {     // a rising heartbeat tick while an enemy scope is on you (k 0..1)
+    if (!this.ctx) return; const t = this.ctx.currentTime;
+    this.tone(this.sfx, t, 520 + 520 * k, 0.07, 0.06 + 0.05 * k, 'square');
+  }
+  incoming() {  // their round: supersonic crack, then the far-off report, then glass and concrete
+    if (!this.ctx) return; const t = this.ctx.currentTime;
+    this.noise(this.sfx, t, 0.09, 'highpass', 2500, 0.7, 0.9, 0.001);
+    this.noise(this.sfx, t + 0.02, 0.35, 'bandpass', 900, 1.2, 0.4, 0.002);
+    this.tone(this.sfx, t, 70, 0.4, 0.5, 'sine');
+    this.noise(this.sfx, t + 0.55, 1.4, 'lowpass', 300, 0.7, 0.35, 0.01);
+  }
+  sniperDown() { // a heavier, lower chime than a target tag
+    if (!this.ctx) return; const t = this.ctx.currentTime + 0.05;
+    this.noise(this.sfx, t, 0.2, 'lowpass', 400, 1, 0.5);
+    [55, 62, 67, 74, 79].forEach((n, i) => this.tone(this.sfx, t + 0.04 + i * 0.07, NOTE(n), 1.3, 0.09));
+  }
+  whoosh(dur) { // the dart cutting the air in the slow-motion dart cam
+    if (!this.ctx) return; const t = this.ctx.currentTime;
+    const f = this.noise(this.sfx, t, dur, 'bandpass', 600, 2, 0.12, dur * 0.4);
+    f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2400, t + dur);
+  }
   tick() { if (this.ctx) this.tone(this.sfx, this.ctx.currentTime, 1800, 0.03, 0.05, 'square'); }
   breath(inhale) {
     if (!this.ctx) return; const t = this.ctx.currentTime;

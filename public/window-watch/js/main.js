@@ -13,6 +13,19 @@ import { Planet } from './planet.js';
 import { ScopeOptics } from './optics.js';
 import { VERSION, RELEASED } from './version.js';
 import { applyRule } from '../missions/targets.js';
+import { CounterSnipers } from './counterSnipers.js';
+
+// Difficulty tiers: how fast enemy snipers settle their aim, how much time a hit costs you,
+// how much wind there is, how early the spotter talks. Picked on the briefing card.
+const DIFFS = {
+  easy:   { label: 'Easy',   snipers: { count: 2, windup: 4.6, spot: 0.3, rest: 20, grace: 45, size: 1.9, penalty: 8 },  wind: 0,   spotter: 0.8, sniperBonus: 250, sniperTime: 10 },
+  normal: { label: 'Normal', snipers: { count: 2, windup: 3.3, spot: 0.45, rest: 14, grace: 30, size: 1.6, penalty: 12 }, wind: 2.5, spotter: 1,   sniperBonus: 300, sniperTime: 10 },
+  hard:   { label: 'Hard',   snipers: { count: 3, windup: 2.4, spot: 0.6, rest: 10, grace: 18, size: 1.4, penalty: 15 }, wind: 6,  spotter: 1.6, sniperBonus: 400, sniperTime: 8 },
+};
+let diffKey = 'normal';
+try { diffKey = localStorage.getItem('ww-diff') || 'normal'; } catch {}
+if (!DIFFS[diffKey]) diffKey = 'normal';
+let DIFF = DIFFS[diffKey];
 
 // glasses.html (or #glasses): head-tracked look + gesture fire, WebXR when available
 const GLASSES = document.body.classList.contains('glasses') || location.hash.includes('glasses');
@@ -34,6 +47,24 @@ const $ = (id) => document.getElementById(id);
     $(id)?.querySelector('.panel')?.appendChild(e);
   }
 }
+// Overlays for the counter-snipers, dart cam and difficulty picker (shared by index and glasses pages)
+document.head.insertAdjacentHTML('beforeend', `<style>
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,30,40,0) 35%,rgba(255,20,30,.55) 100%)}
+#hurt.on{animation:hurt .9s ease-out}
+@keyframes hurt{0%{opacity:1;background-color:rgba(255,240,230,.35)}12%{background-color:rgba(0,0,0,0)}100%{opacity:0}}
+#threat{position:fixed;left:0;top:0;width:0;height:0;border-left:22px solid #ff3045;border-top:13px solid transparent;border-bottom:13px solid transparent;filter:drop-shadow(0 0 6px #ff3045);opacity:0;pointer-events:none}
+#cine:before,#cine:after{content:"";position:fixed;left:0;right:0;height:0;background:#000;transition:height .35s ease;pointer-events:none;z-index:5}
+#cine:before{top:0}#cine:after{bottom:0}
+#cine.on:before,#cine.on:after{height:11vh}
+#dart{position:fixed;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#fff6e0;box-shadow:0 0 10px 4px rgba(255,220,160,.8);opacity:0;pointer-events:none}
+#diff{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+#diff span{font-size:13px;color:var(--dim);margin-right:4px}
+#diff button{padding:6px 14px;border-radius:999px;border:1px solid #2e3858;font-size:16px;color:var(--dim)}
+#diff button.on{background:#e6eefc;color:#05070f;border-color:#e6eefc}
+#diff small{flex-basis:100%;font-size:14px;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){#hurt.on{animation:none}}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', '<div id="hurt"></div><div id="threat"></div><div id="cine"></div><div id="dart"></div>');
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -56,7 +87,13 @@ const skipIntro = () => { if (intro.mode === 'dive') intro.t0 = performance.now(
 addEventListener('pointerdown', skipIntro); addEventListener('keydown', skipIntro);
 
 const S = mission.scoring;
-const game = { state: 'loading', time: mission.timeLimit, score: 0, shots: 0, hits: 0, wrong: 0, streak: 0, bestStreak: 0, clock: 0, endAt: 0 };
+const game = { state: 'loading', time: mission.timeLimit, score: 0, shots: 0, hits: 0, wrong: 0, streak: 0, bestStreak: 0, clock: 0, endAt: 0, lastTag: -99, doubles: 0, hitsTaken: 0, timeLost: 0 };
+let snipers = null;
+// Wind: a steady direction with gusts. Darts drift with it; the impact marker shows where.
+const wind = { base: 0, dir: 1, speed: 0, t: 0 };
+function newWind() { wind.base = DIFF.wind * (0.45 + 0.55 * Math.random()); wind.dir = Math.random() < 0.5 ? -1 : 1; wind.t = Math.random() * 100; }
+// Dart cam: slow motion, chase the dart out to a counter-sniper (or the last target), hold, come back
+const cam = { on: false, t: 0, slow: 1 };
 const aim = { breath: 1, holding: false, gasp: 0, recoil: 0, swayX: 0, swayY: 0 };
 let debug = location.hash.includes('debug');
 // Where the shot goes: down the scope camera (XR) or the page camera
@@ -121,6 +158,13 @@ function drawCompass(yaw) {
     if (x1 > x0) { cctx.fillStyle = `rgba(255,48,69,${spotter.level >= 3 ? 0.55 : 0.22})`; cctx.fillRect(x0, h * 0.55, x1 - x0, h * 0.45); }
     else { cctx.fillStyle = '#ff3045'; cctx.fillText(d < 0 ? '◀' : '▶', d < 0 ? 8 * dpr : w - 8 * dpr, h * 0.85); }
   }
+  const th = snipers?.threat;
+  if (th) {
+    const d = wrap180(th.nest.lon - yaw), blink = Math.sin(performance.now() / 90) > 0;
+    cctx.fillStyle = blink ? '#ff3045' : '#ffd36b';
+    if (Math.abs(d) <= span / 2) { cctx.beginPath(); cctx.arc(w / 2 + d * ppd, h * 0.72, 5 * dpr, 0, 7); cctx.fill(); }
+    else cctx.fillText(d < 0 ? '◀◀' : '▶▶', d < 0 ? 14 * dpr : w - 14 * dpr, h * 0.72);
+  }
   cctx.fillStyle = '#ff3045'; cctx.beginPath(); cctx.moveTo(w / 2 - 5 * dpr, h); cctx.lineTo(w / 2 + 5 * dpr, h); cctx.lineTo(w / 2, h - 7 * dpr); cctx.fill();
 }
 
@@ -136,7 +180,7 @@ function spotterUpdate(dt) {
   if (spotter.target && spotter.target.state !== 'idle') { spotter.target = null; spotter.level = 0; spotter.quiet = 0; }
   spotter.quiet += dt;
   const late = 1 - game.time / mission.timeLimit;          // 0 at the start, 1 at the buzzer
-  const T = 55 - 30 * late;                               // seconds of silence before the first hint
+  const T = (55 - 30 * late) * DIFF.spotter;                               // seconds of silence before the first hint
   const want = spotter.quiet > T * 2.6 ? 3 : spotter.quiet > T * 1.8 ? 2 : spotter.quiet > T ? 1 : 0;
   if (want <= spotter.level) return;
   spotter.level = want;
@@ -181,15 +225,21 @@ function fire() {
   if (debug) return debugPick();
   game.shots++;
   sound.shot();
+  snipers?.onPlayerShot();
   const dir = new THREE.Vector3(); aimDir(dir);
   // Ballistics: the dart drops on its way. Range comes from picking the city under the
   // crosshair; the dart's real direction is the aim rotated down by the drop angle.
   let delay = 120;
   if (world.pick) {
-    const b = ballistic(world.pick(dir).dist);
+    const b = ballistic(rangeFor(dir));
     delay = Math.max(120, b.time * 1000);
     dropDir(dir, b.drop);
+    driftDir(dir, b.drift);
   }
+  // will this dart reach a counter-sniper, or the last target? Then follow it in slow motion.
+  let sn = snipers?.test(dir);
+  const lastOne = !sn && people.targetsTotal - renderTally() === 1 && people.shoot(dir)?.person?.isTarget;
+  if ((sn || lastOne) && !glasses?.xrActive && !reducedMotion) { startCam(dir, delay / 1000); delay /= cam.slow; }
   let res = people.shoot(dir);
   const lateResolve = !!mission.windows;
   aim.recoil = 1;
@@ -197,8 +247,13 @@ function fire() {
   const t = game.clock;
   // Dart flight time before the effect lands
   setTimeout(() => {
+    if (game.state !== 'playing') return;
+    sn = snipers?.test(dir);
+    if (sn) return sniperHit(sn, dir);
     if (lateResolve) res = people.shoot(dir);
     if (!res) {
+      snipers?.nearMiss(dir);
+      if (cam.on) flash('Missed. They moved.', 'bad');
       effects.miss(dir.clone().multiplyScalar(480));
       sound.miss();
       game.streak = 0;
@@ -210,14 +265,17 @@ function fire() {
       game.hits++; game.streak++; game.bestStreak = Math.max(game.bestStreak, game.streak);
       // a target your spotter had to walk you onto is worth a little less
       const helped = spotter.target === p ? spotter.level : 0;
-      const pts = Math.round((S.hit + S.streakBonus * (game.streak - 1)) * (1 - 0.15 * helped));
+      let pts = Math.round((S.hit + S.streakBonus * (game.streak - 1)) * (1 - 0.15 * helped));
+      // two targets within 5 seconds of each other: a double tap
+      const dbl = game.clock - game.lastTag < 5; game.lastTag = game.clock;
+      if (dbl) { pts += 75; game.doubles++; }
       if (helped || !spotter.target) spotterReset(); else { spotter.quiet = 0; }
       game.score += pts;
       effects.hit(res.point, true); sound.hit();
       popScore(`+${pts}`, 'good');
       const down = renderTally();
-      flash(down === people.targetsTotal ? 'All targets asleep' : game.streak > 1 ? `Tagged ×${game.streak}` : 'Tagged', 'good');
-      if (down === people.targetsTotal) endGame(true);
+      flash(down === people.targetsTotal ? 'All targets asleep' : dbl ? 'Double tap' : game.streak > 1 ? `Tagged ×${game.streak}` : 'Tagged', 'good');
+      if (down === people.targetsTotal) { if (cam.on) cam.after = () => endGame(true); else endGame(true); }
     } else {
       game.wrong++; game.streak = 0;
       game.score += S.wrong; game.time = Math.max(0, game.time - S.wrongTimePenalty);
@@ -230,6 +288,94 @@ function fire() {
   void t;
 }
 
+// A counter-sniper goes down: the big bonus, and some of your time back
+function sniperHit(s, dir) {
+  snipers.knockDown(s);
+  game.hits++; game.streak++; game.bestStreak = Math.max(game.bestStreak, game.streak);
+  const pts = DIFF.sniperBonus + S.streakBonus * (game.streak - 1);
+  game.score += pts; game.time += DIFF.sniperTime;
+  effects.hit(s.lens.clone(), true); sound.sniperDown();
+  popScore(`+${pts}  +${DIFF.sniperTime}s`, 'good');
+  const left = snipers.active.length;
+  flash(left ? `Sniper down · ${left} left` : 'Rooftops clear', 'good');
+  if (!left) spotterSay('That was the last of them. Rooftops are clear.');
+  updateHud(true);
+}
+
+// Enemy sniper events
+const sniperHooks = {
+  firstSeen(s) { if (diffKey !== 'hard' && game.state === 'playing') spotterSay(`Movement on the ${s.nest.label.toLowerCase()} roof. Could be a shooter. Watch for a glint.`); },
+  spotted(s) { sound.glint(); flash(`Glint! ${s.nest.label} roof`, 'bad'); },
+  tick(k) { sound.warn(k); },
+  fired(s) {
+    const p = DIFF.snipers.penalty;
+    game.time = Math.max(0, game.time - p); game.hitsTaken++; game.timeLost += p; game.streak = 0;
+    sound.incoming();
+    popScore(`−${p}s`, 'bad');
+    flash(`Hit from the ${s.nest.label.toLowerCase()}. They're moving.`, 'bad');
+    const v = $('hurt'); v.classList.remove('on'); void v.offsetWidth; v.classList.add('on');
+    aim.recoil = 1.6; aim.gasp = 1.5; setBreath(false);
+    $('scopewrap').classList.remove('kick'); void $('scopewrap').offsetWidth; $('scopewrap').classList.add('kick');
+    updateHud(true);
+  },
+};
+
+// Range for ballistics: the roof under the crosshair if it's a sniper nest, else the photo's range
+function rangeFor(dir) { return snipers?.rangeAt(dir) ?? world.pick(dir).dist; }
+function driftDir(dir, metres) {
+  if (!metres) return;
+  const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+  dir.addScaledVector(right, metres / Math.max(1, rangeFor(dir))).normalize();
+}
+
+// Dart cam
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function startCam(dir, flight) {
+  const { lon, lat } = dirToLonLat(dir);
+  Object.assign(cam, { on: true, t: 0, slow: 0.28, flight: flight / 0.28, hold: 1.6, back: 0.45, after: null,
+    from: { yaw: controls.yaw, pitch: controls.pitch, fov: controls.fov }, to: { yaw: lon, pitch: lat, fov: Math.max(1.5, Math.min(controls.fov / 2.5, 4)) } });
+  controls.enabled = false; setBreath(false);
+  $('cine').classList.add('on'); $('impact').style.visibility = 'hidden';
+  sound.whoosh(cam.flight);
+}
+function updateCam(dt) {
+  cam.t += dt;
+  const f = cam.flight, h = cam.hold, e = (k) => k * k * (3 - 2 * k);
+  let k, fov;
+  if (cam.t < f) { k = e(Math.min(1, cam.t / f)); fov = cam.from.fov * Math.pow(cam.to.fov / cam.from.fov, k); }
+  else if (cam.t < f + h) { k = 1; fov = cam.to.fov; cam.slow = 0.35; }
+  else { k = 1 - e(Math.min(1, (cam.t - f - h) / cam.back)); fov = cam.from.fov * Math.pow(cam.to.fov / cam.from.fov, k); cam.slow = 1; }
+  controls.yaw = cam.from.yaw + wrap180(cam.to.yaw - cam.from.yaw) * k;
+  controls.pitch = cam.from.pitch + (cam.to.pitch - cam.from.pitch) * k;
+  controls.fov = controls.fovTarget = fov;
+  // the dart: a bright speck shrinking into the distance at the centre of the scope
+  const d = $('dart'), fk = Math.min(1, cam.t / f);
+  d.style.opacity = cam.t < f ? 1 - fk * 0.6 : 0;
+  d.style.transform = `translate(-50%,-50%) scale(${1.4 - fk * 1.2})`;
+  if (cam.t >= f + h + cam.back) {
+    Object.assign(cam, { on: false, slow: 1 });
+    controls.yaw = cam.from.yaw; controls.pitch = cam.from.pitch; controls.fov = controls.fovTarget = cam.from.fov;
+    $('cine').classList.remove('on'); d.style.opacity = 0; $('impact').style.visibility = '';
+    if (game.state === 'playing') controls.enabled = true;
+    cam.after?.();
+  }
+}
+
+// Enemy scope on you: a red marker on the scope rim pointing at them, when they're off-centre
+const threatV = new THREE.Vector3();
+function updateThreat() {
+  const th = game.state === 'playing' ? snipers?.threat : null, el = $('threat');
+  if (!th) { el.style.opacity = 0; return; }
+  threatV.copy(th.nest.dir).applyMatrix4(camera.matrixWorldInverse);   // camera space
+  const r = +scope.dataset.r || Math.min(innerWidth, innerHeight) * 0.45;
+  let x = threatV.x, y = threatV.y;
+  const onScreen = threatV.z < 0 && Math.abs(x / -threatV.z) < Math.tan(camera.fov * Math.PI / 360) * camera.aspect * 0.9 && Math.abs(y / -threatV.z) < Math.tan(camera.fov * Math.PI / 360) * 0.9;
+  if (onScreen) { el.style.opacity = 0; return; }
+  const a = Math.atan2(-y, x), k = th.t / th.dur;
+  el.style.opacity = 0.55 + 0.45 * Math.abs(Math.sin(performance.now() / (160 - 100 * k)));
+  el.style.transform = `translate(${innerWidth / 2 + Math.cos(a) * (r - 18)}px, ${innerHeight / 2 + Math.sin(a) * (r - 18)}px) translate(-50%,-50%) rotate(${a}rad)`;
+}
+
 function setBreath(on) {
   if (on && aim.gasp <= 0 && aim.breath > 0.1 && !aim.holding) { aim.holding = true; sound.breath(true); }
   if (!on && aim.holding) { aim.holding = false; sound.breath(false); }
@@ -239,7 +385,8 @@ function setBreath(on) {
 const DART = { speed: mission.dartSpeed ?? 240, g: 9.81 };
 function ballistic(dist) {
   const d = Math.min(Math.max(dist || 0, 1), 400), time = d / DART.speed;
-  return { dist: d, time, drop: Math.atan2(0.5 * DART.g * time * time, d) / (Math.PI / 180) };   // degrees
+  // wind drift: a light dart picks up a good share of the crosswind over its flight
+  return { dist: d, time, drop: Math.atan2(0.5 * DART.g * time * time, d) / (Math.PI / 180), drift: wind.speed * wind.dir * time * 0.6 };   // degrees, metres
 }
 function dropDir(dir, deg) {
   const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
@@ -250,11 +397,12 @@ function updateRange(dt) {
   if (!world.pick || game.state !== 'playing') return;
   rangeT -= dt; if (rangeT > 0) return; rangeT = 0.1;
   const dir = new THREE.Vector3(); aimDir(dir);
-  const r = world.pick(dir), b = ballistic(r.dist);
+  const nest = snipers?.rangeAt(dir), r = nest ? { dist: nest, kind: 1 } : world.pick(dir), b = ballistic(r.dist);
   const far = r.kind === 0 || r.dist > 1500;
-  $('range').textContent = far ? 'Range: —' : `Range ${Math.round(r.dist)} m · drop ${(0.5 * DART.g * b.time * b.time).toFixed(2)} m`;
-  const px = (b.drop / controls.fov) * innerHeight;
-  $('impact').style.transform = `translate(-50%, ${far ? -9999 : px}px)`;
+  const w = DIFF.wind ? ` · wind ${wind.speed.toFixed(1)} m/s ${wind.dir > 0 ? '→' : '←'}` : '';
+  $('range').textContent = (far ? 'Range: —' : `Range ${Math.round(r.dist)} m · drop ${(0.5 * DART.g * b.time * b.time).toFixed(2)} m`) + w;
+  const px = (b.drop / controls.fov) * innerHeight, dx = (Math.atan2(b.drift, b.dist) * 180 / Math.PI / controls.fov) * innerHeight;
+  $('impact').style.transform = far ? 'translate(-50%, -9999px)' : `translate(calc(-50% + ${dx}px), ${px}px)`;
 }
 
 let lastHud = '';
@@ -308,11 +456,13 @@ function startGame() {
   controls.enabled = true;
   renderTally(); updateHud(true);
   flash(`Find every ${mission.targetLabel.toLowerCase()}`);
+  if (snipers && !game.warned) { game.warned = true; setTimeout(() => game.state === 'playing' && spotterSay(`Careful. ${snipers.list.length === 1 ? 'A shooter is' : `${['', 'One', 'Two', 'Three'][snipers.list.length]} shooters are`} working these rooftops. If you see a glint, they've seen you.`), 4000); }
 }
 function resetGame() {
   spotterReset();
-  Object.assign(game, { time: mission.timeLimit, score: 0, shots: 0, hits: 0, wrong: 0, streak: 0, bestStreak: 0 });
+  Object.assign(game, { time: mission.timeLimit, score: 0, shots: 0, hits: 0, wrong: 0, streak: 0, bestStreak: 0, lastTag: -99, doubles: 0, hitsTaken: 0, timeLost: 0, warned: false });
   people.reset();
+  snipers?.reset(); newWind();
   Object.assign(controls, { yaw: mission.start.lon, pitch: mission.start.lat, fov: mission.start.fov, fovTarget: mission.start.fov });
   sound.setTension(0);
 }
@@ -326,14 +476,17 @@ function endGame(won) {
     game.state = 'ended';
     sound.end(won);
     const acc = game.shots ? Math.round((game.hits / game.shots) * 100) : 0;
-    const n = game.hits, all = people.targetsTotal;
+    const n = people.list.filter((p) => p.isTarget && p.state !== 'idle').length, all = people.targetsTotal;
     const rank = n === all && game.wrong === 0 ? 'Silent Night' : n >= all * 0.8 ? 'Krampus’s favourite' : n >= all * 0.5 ? 'Elf on the shelf' : 'Lump of coal';
-    let best = 0; try { best = +localStorage.getItem('hs-best-' + mission.id) || 0; if (game.score > best) localStorage.setItem('hs-best-' + mission.id, game.score); } catch {}
+    const bestKey = 'hs-best-' + mission.id + (diffKey === 'normal' ? '' : '-' + diffKey);
+    let best = 0; try { best = +localStorage.getItem(bestKey) || 0; if (game.score > best) localStorage.setItem(bestKey, game.score); } catch {}
     $('endtitle').textContent = won ? 'Midnight. The street is quiet.' : 'The clock strikes twelve.';
     $('rank').textContent = rank;
     $('stats').innerHTML = [
       ['Asleep', `${n} / ${all}`], ['Score', game.score], ['Accuracy', `${acc}%`], ['Civilians hit', game.wrong],
-      ['Best streak', game.bestStreak], ['Time bonus', bonus ? `+${bonus}` : '–'], ['Personal best', Math.max(best, game.score)],
+      ['Best streak', game.bestStreak], ['Double taps', game.doubles],
+      ...(snipers ? [['Snipers down', `${snipers.downCount} / ${snipers.list.length}`], ['Times hit', game.hitsTaken ? `${game.hitsTaken} (−${game.timeLost}s)` : '0']] : []),
+      ['Time bonus', bonus ? `+${bonus}` : '–'], ['Difficulty', DIFF.label], ['Personal best', Math.max(best, game.score)],
     ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
     $('hud').hidden = true; $('end').hidden = false;
   }, won ? 1600 : 600);
@@ -383,7 +536,9 @@ addEventListener('resize', resize);
 const tmp = new THREE.Vector3();
 let last = performance.now(), focusT = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (cam.on) updateCam(rdt);
+  const dt = rdt * cam.slow;           // slow motion while the dart cam runs
   const playing = game.state === 'playing';
   if (game.state !== 'paused') game.clock += dt;
   glasses?.update(dt);
@@ -391,7 +546,8 @@ function frame(now) {
 
   if (playing) {
     spotterUpdate(dt);
-    game.time -= dt;
+    if (!cam.on) game.time -= dt;       // the clock stops while you watch the dart fly
+    wind.t += dt; wind.speed = wind.base * (0.75 + 0.25 * Math.sin(wind.t * 0.7) + 0.15 * Math.sin(wind.t * 2.3));
     sound.setTension(game.time < 60 ? 1 - game.time / 60 : 0);
     if (game.time <= 0) { game.time = 0; endGame(false); }
   }
@@ -430,6 +586,8 @@ function frame(now) {
   world.screenPPD = viewPx() / controls.fov;
   updateRange(dt);
   if (people) people.update(game.clock, game.state === 'paused' ? 0 : dt);
+  snipers?.update(game.state === 'paused' ? 0 : dt, { playing, fovDeg: controls.fov, viewPx: viewPx() });
+  updateThreat();
   world.update?.(game.clock);
   effects.update(game.state === 'paused' ? 0 : dt, controls.fov);
   if (intro.mode) {
@@ -483,6 +641,9 @@ function frame(now) {
     people = new WindowPeople(scene, mission, world, sprites);
   } else people = isPhoto ? new PhotoPeople(scene, mission, world) : is3D ? new City3DPeople(scene, mission, world) : new People(scene, mission);
   if (is3D) await world.bake();
+  if (mission.nests && !location.hash.includes('nosnipers')) snipers = new CounterSnipers(scene, mission.nests, DIFF.snipers, sniperHooks);
+  newWind();
+  window.__snipers = snipers;
   $('mtitle').textContent = mission.title;
   $('mbrief').textContent = mission.brief;
   $('mtarget').textContent = mission.targetLabel;
@@ -492,10 +653,29 @@ function frame(now) {
   }
   if (mission.tip) $('mtip').textContent = GLASSES ? mission.tip.replace(/\s*Hold Shift to steady\.?/, '') : mission.tip;
   $('mtime').textContent = fmt(mission.timeLimit);
-  try { const b = localStorage.getItem('hs-best-' + mission.id); if (b) $('mbest').textContent = `Personal best: ${b}`; } catch {}
+  const showBest = () => { try { const b = localStorage.getItem('hs-best-' + mission.id + (diffKey === 'normal' ? '' : '-' + diffKey)); $('mbest').textContent = b ? `Personal best (${DIFF.label}): ${b}` : ''; } catch {} };
+  showBest();
+  // difficulty picker, on the briefing card just above Start
+  {
+    const row = document.createElement('div'); row.id = 'diff';
+    row.innerHTML = '<span>Difficulty</span>' + Object.entries(DIFFS).map(([k, d]) => `<button data-k="${k}" class="${k === diffKey ? 'on' : ''}">${d.label}</button>`).join('') + '<small id="diffnote"></small>';
+    $('start').before(row);
+    const note = () => {
+      const d = DIFF, n = d.snipers.count;
+      $('diffnote').textContent = `${n} rooftop snipers · a hit costs ${d.snipers.penalty}s · ${d.wind ? (d.wind > 4 ? 'strong, gusty wind' : 'light wind') : 'no wind'}`;
+    };
+    note();
+    row.addEventListener('click', (e) => {
+      const k = e.target.dataset?.k; if (!k) return;
+      diffKey = k; DIFF = DIFFS[k]; try { localStorage.setItem('ww-diff', k); } catch {}
+      row.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+      if (snipers) { snipers.cfg = DIFF.snipers; snipers.reset(); }
+      newWind(); note(); showBest();
+    });
+  }
   $('debug').hidden = !debug;
   game.state = 'briefing';
-  window.__hs = { controls, people, game, mission, world, aim, spotter, glasses }; // handy in the console
+  window.__hs = { controls, people, game, mission, world, aim, spotter, glasses, camera, snipers }; // handy in the console
   // the opening shot: the whole city as a tiny planet (stereographic projection of the sphere)
   if (!location.hash.includes('noplanet')) {
     await new Promise((r) => setTimeout(r, 50));
