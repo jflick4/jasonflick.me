@@ -49,70 +49,117 @@ vec3 pp_jacket(int i){
 }
 // paint layer: coverage of a shape with distance d, at pixel size px
 #define PP_LAYER(d, c) { float a_ = clamp(0.5 - (d) / px, 0.0, 1.0); col = mix(col, c, a_); cov = max(cov, a_); }
+// "pillow" height from a distance field: 0 at the outline, 1 once R inside. Its slope gives a
+// surface normal, so flat SDF shapes light up as rounded forms.
+float pp_dome(float d, float R){ float k = clamp(-d / R, 0.0, 1.0); return sqrt(1.0 - (1.0 - k) * (1.0 - k)); }
+vec3 pp_normal(float d0, float dx, float dy, float R, float e){
+  float h0 = pp_dome(d0, R);
+  return normalize(vec3(-(pp_dome(dx, R) - h0) / e * R * 0.8, -(pp_dome(dy, R) - h0) / e * R * 0.8, 1.0));
+}
+// ceiling panels above and in front, a cool rim from the window behind the viewer
+float pp_light(vec3 n){ return 0.3 + 0.62 * max(dot(n, normalize(vec3(-0.35, 0.7, 0.62))), 0.0) + 0.12 * pow(1.0 - n.z, 2.0); }
+float pp_torso(vec2 q){
+  vec2 t = q - vec2(0.0, 0.2);
+  t.x /= 1.0 + 0.14 * smoothstep(0.05, 0.45, q.y);                      // shoulders wider than the waist
+  return sdBox(t, vec2(0.18, 0.34), 0.1);
+}
+float pp_arm(vec2 q, vec2 s, vec2 e, vec2 h){ return min(sdSeg(q, s, e, 0.057), sdSeg(q, e, h, 0.049)); }
 vec4 ppPerson(vec2 q, int bits, float seed, float time, float px, float fall){
   px = max(px, 1e-7);
-  // knocked down: tip over the sill and sink below it
   if (fall > 0.0) { float a = min(0.55, fall * 1.4) * (fract(seed * 7.0) > 0.5 ? 1.0 : -1.0); float c = cos(a), s = sin(a);
     q = vec2(c*q.x + s*q.y, -s*q.x + c*q.y); q.y += pow(max(0.0, fall - 0.25), 2.0) * 1.6; }
   q.x += sin(time * 0.7 + seed * 3.0) * 0.008 * q.y;                    // weight shifting
-  if (abs(q.x) > 0.36 || q.y > 1.02 || q.y < -0.4) return vec4(0.0);     // outside the person: done
-  bool fine = px < 0.02;                                                 // detail octaves only once they can show
+  if (abs(q.x) > 0.36 || q.y > 1.02 || q.y < -0.4) return vec4(0.0);
+  bool fine = px < 0.02, alive = fall <= 0.0;
   int jk = bits & 15; bool hat = (bits & 16) != 0, phone = (bits & 32) != 0, mug = (bits & 64) != 0,
     specs = (bits & 128) != 0, scarf = (bits & 256) != 0, puffer = (bits & 512) != 0, tie = (bits & 16384) != 0;
   int sk = (bits >> 10) & 3, hr = (bits >> 12) & 3;
-  vec3 skin = sk == 0 ? vec3(0.87, 0.68, 0.55) : sk == 1 ? vec3(0.66, 0.47, 0.34) : sk == 2 ? vec3(0.45, 0.3, 0.21) : vec3(0.3, 0.2, 0.14);
-  vec3 hair = hr == 0 ? vec3(0.08, 0.06, 0.05) : hr == 1 ? vec3(0.3, 0.19, 0.1) : hr == 2 ? vec3(0.62, 0.5, 0.32) : vec3(0.55, 0.55, 0.55);
+  bool longHair = fract(seed * 3.7) < 0.4;
+  vec3 skin = sk == 0 ? vec3(0.86, 0.66, 0.53) : sk == 1 ? vec3(0.68, 0.48, 0.35) : sk == 2 ? vec3(0.47, 0.31, 0.22) : vec3(0.3, 0.2, 0.15);
+  vec3 hair = hr == 0 ? vec3(0.06, 0.05, 0.045) : hr == 1 ? vec3(0.27, 0.17, 0.09) : hr == 2 ? vec3(0.6, 0.47, 0.29) : vec3(0.55, 0.54, 0.52);
   vec3 J = pp_jacket(jk), col = vec3(0.0); float cov = 0.0;
+  float e = max(px, 0.002);
   float bob = sin(time * 1.3 + seed) * 0.004;
-  vec2 hc = vec2(sin(time * 0.4 + seed * 5.0) * 0.01, 0.72 + bob);       // head centre
-  // arms first (behind the hands, beside the torso)
-  vec2 rh = phone ? vec2(0.1, 0.64) : vec2(0.2, -0.04), re = phone ? vec2(0.25, 0.32) : vec2(0.25, 0.2);
-  vec2 lh = mug ? vec2(-0.05, 0.32) : vec2(-0.2, -0.04), le = mug ? vec2(-0.25, 0.24) : vec2(-0.25, 0.2);
-  vec3 sleeve = J * 0.82;
-  PP_LAYER(min(sdSeg(q, vec2(0.18, 0.5), re, 0.058), sdSeg(q, re, rh, 0.05)), sleeve)
-  PP_LAYER(min(sdSeg(q, vec2(-0.18, 0.5), le, 0.058), sdSeg(q, le, lh, 0.05)), sleeve)
-  // torso, with lapels and a shirt V, or a quilted puffer
-  vec2 tq = q - vec2(0.0, 0.2); float dt = sdBox(tq, vec2(0.2, 0.34), 0.08);
-  vec3 tc = J;
-  if (puffer) tc *= 0.78 + 0.22 * sin(3.14159 * fract(q.y / 0.075));
-  else {
-    float v = abs(q.x) - (0.56 - q.y) * 0.3;
-    if (q.y > 0.28 && v < 0.0) tc = mix(vec3(0.9, 0.9, 0.88), vec3(0.1, 0.12, 0.2), tie && abs(q.x) < 0.017 ? 1.0 : 0.0);
-    tc *= 1.0 - 0.25 * smoothstep(0.012, 0.0, abs(v));               // lapel edge
-  }
-  // cloth: plain weave of 1.1 mm threads, fibres, then octaves (only once you can see them)
+  // little actions, driven only by the clock and the seed: sip, look around, lean into the phone
+  float cyc = fract(time / (7.0 + 4.0 * fract(seed * 1.3)) + seed), sip = mug && alive ? smoothstep(0.0, 0.08, cyc) * smoothstep(0.32, 0.22, cyc) : 0.0;
+  float look = alive ? sin(time * 0.31 + seed * 9.0) * 0.022 : 0.0;
+  float tilt = phone ? 0.12 : 0.0;
+  vec2 hc = vec2(sin(time * 0.4 + seed * 5.0) * 0.008 + (phone ? -0.012 : 0.0), 0.72 + bob - sip * 0.01);
+  vec2 rh = phone ? vec2(0.1, 0.64) : vec2(0.19, -0.05), re = phone ? vec2(0.25, 0.32) : vec2(0.24, 0.2);
+  vec2 lh = mug ? mix(vec2(-0.05, 0.32), hc + vec2(-0.02, -0.08), sip) : vec2(-0.19, -0.05), le = mug ? mix(vec2(-0.25, 0.24), vec2(-0.2, 0.36), sip) : vec2(-0.24, 0.2);
+  vec2 rs = vec2(0.19, 0.5), ls = vec2(-0.19, 0.5);
+  // cloth detail, shared by every garment
   vec2 th = q / 0.0011, ci = floor(th), cf = fract(th); float ov = mod(ci.x + ci.y, 2.0);
   float weave = ((0.55 + 0.45 * sin(3.14159 * (ov > 0.5 ? cf.y : cf.x))) - 0.62) * (1.0 - smoothstep(0.00025, 0.0007, px));
-  float clothD = 1.0 + 0.8 * weave + (fine ? 0.7 * pp_detail(q * (ov > 0.5 ? vec2(0.15, 3.0) : vec2(3.0, 0.15)), px) * (1.0 - smoothstep(0.004, 0.02, px)) : 0.0);
-  tc *= 0.72 + 0.28 * smoothstep(0.0, 0.09, -dt);                         // rounder: darker towards the outline
-  PP_LAYER(dt, tc * clothD)
-  PP_LAYER(sdBox(q - vec2(0.0, 0.6 + bob), vec2(0.045, 0.06), 0.02), skin * 0.85)
-  if (scarf) { PP_LAYER(sdBox(q - vec2(0.0, 0.56), vec2(0.11, 0.035), 0.025), vec3(0.72, 0.1, 0.12) * clothD)
-               PP_LAYER(sdBox(q - vec2(0.06, 0.44), vec2(0.03, 0.1), 0.012), vec3(0.65, 0.08, 0.1) * clothD) }
+  float clothD = 1.0 + 0.8 * weave + (fine ? 0.6 * pp_detail(q * (ov > 0.5 ? vec2(0.15, 3.0) : vec2(3.0, 0.15)), px) * (1.0 - smoothstep(0.004, 0.02, px)) : 0.0);
+  // folds: soft low-frequency creases, more at the elbows and the waist
+  float folds = fine ? 0.08 * sin(q.y * 60.0 + 7.0 * pp_n(q * 9.0 + seed)) * (pp_n(q * 5.0 + seed * 2.0)) : 0.0;
+  // long hair falls behind the shoulders
+  if (longHair) PP_LAYER(sdBox(q - vec2(hc.x, 0.6), vec2(0.115, 0.16), 0.08), hair * 0.7)
+  // arms, rounded
+  float dra = pp_arm(q, rs, re, rh), dla = pp_arm(q, ls, le, lh);
+  vec3 nra = pp_normal(dra, pp_arm(q + vec2(e, 0.0), rs, re, rh), pp_arm(q + vec2(0.0, e), rs, re, rh), 0.05, e);
+  vec3 nla = pp_normal(dla, pp_arm(q + vec2(e, 0.0), ls, le, lh), pp_arm(q + vec2(0.0, e), ls, le, lh), 0.05, e);
+  PP_LAYER(dra, J * 0.92 * pp_light(nra) * (clothD + folds))
+  PP_LAYER(dla, J * 0.92 * pp_light(nla) * (clothD + folds))
+  // torso
+  float dt = pp_torso(q);
+  vec3 nt = pp_normal(dt, pp_torso(q + vec2(e, 0.0)), pp_torso(q + vec2(0.0, e)), 0.13, e);
+  vec3 tc = J;
+  if (puffer) { float b = fract(q.y / 0.075); tc *= 0.74 + 0.26 * sin(3.14159 * b); nt = normalize(nt + vec3(0.0, cos(3.14159 * b) * 0.5, 0.0)); }
+  else {
+    float v = abs(q.x) - (0.56 - q.y) * 0.17;
+    if (q.y > 0.3 && v < 0.0) tc = mix(vec3(0.78, 0.78, 0.76) * (0.8 + 0.2 * smoothstep(0.3, 0.5, q.y)), vec3(0.1, 0.12, 0.2), tie && abs(q.x) < 0.017 + (0.5 - q.y) * 0.02 ? 1.0 : 0.0);
+    tc *= 1.0 - 0.3 * smoothstep(0.01, 0.0, abs(v)) - 0.15 * smoothstep(0.03, 0.0, abs(v + 0.015)) * step(0.3, q.y);   // lapel edge and its shadow
+    // buttons
+    tc *= 1.0 - 0.5 * step(length(vec2(q.x, mod(q.y + 0.03, 0.12) - 0.06)), 0.009) * step(q.y, 0.3);
+  }
+  float ao = 0.6 + 0.4 * smoothstep(0.0, 0.06, min(dra, dla));            // arms shade the body next to them
+  ao *= 0.75 + 0.25 * smoothstep(0.0, 0.08, length(q - vec2(hc.x, 0.6)) - 0.07);   // under the chin
+  PP_LAYER(dt, tc * pp_light(nt) * ao * (clothD + folds))
+  // collar standing up around the neck
+  PP_LAYER(max(sdBox(q - vec2(0.0, 0.565), vec2(0.085, 0.035), 0.02), -(0.54 - q.y + abs(q.x) * 0.5 - 0.01)), J * 0.75 * clothD)
+  float dn = sdBox(q - vec2(hc.x * 0.5, 0.6 + bob), vec2(0.043, 0.06), 0.02);
+  PP_LAYER(dn, skin * 0.72 * (0.8 + 0.2 * smoothstep(0.66, 0.58, q.y)))
+  if (scarf) { PP_LAYER(sdBox(q - vec2(0.0, 0.56), vec2(0.11, 0.035), 0.025), vec3(0.7, 0.1, 0.12) * clothD * (0.85 + 0.15 * sin(q.x * 90.0)))
+               PP_LAYER(sdBox(q - vec2(0.06, 0.44), vec2(0.03, 0.1), 0.012), vec3(0.62, 0.08, 0.1) * clothD) }
   // hands, phone, mug
-  PP_LAYER(length(q - rh) - 0.045, skin)
-  PP_LAYER(length(q - lh) - 0.045, skin)
-  if (phone) { PP_LAYER(sdBox(q - vec2(0.085, 0.69), vec2(0.022, 0.046), 0.006), vec3(0.05))
-               PP_LAYER(length(q - rh) - 0.04, skin) }
-  if (mug) { PP_LAYER(abs(length(q - vec2(0.02, 0.36)) - 0.028) - 0.007, vec3(0.92))
-             PP_LAYER(sdBox(q - vec2(-0.03, 0.36), vec2(0.04, 0.05), 0.008), vec3(0.93, 0.92, 0.88))
-             PP_LAYER(length(q - lh) - 0.04, skin) }
-  // head: face, hair, eyes, glasses, hat
+  vec3 nh = vec3(0.0, 0.3, 1.0);
+  PP_LAYER(length((q - rh) * vec2(1.0, 0.85)) - 0.043, skin * 0.95 * pp_light(normalize(vec3((q - rh) * 12.0, 1.0))))
+  PP_LAYER(length((q - lh) * vec2(1.0, 0.85)) - 0.043, skin * 0.95 * pp_light(normalize(vec3((q - lh) * 12.0, 1.0))))
+  if (phone) { PP_LAYER(sdBox(q - vec2(0.085, 0.69), vec2(0.022, 0.046), 0.006), vec3(0.04) + vec3(0.15) * step(0.03, q.y - 0.66) * step(q.x, 0.1))
+               PP_LAYER(length(q - rh - vec2(0.0, 0.01)) - 0.036, skin * 0.9) }
+  if (mug) { vec2 mc = lh + vec2(0.025, 0.04);
+             PP_LAYER(abs(length(q - mc - vec2(0.05, 0.0)) - 0.024) - 0.006, vec3(0.9))
+             float dm = sdBox(q - mc, vec2(0.036, 0.048), 0.008);
+             PP_LAYER(dm, vec3(0.93, 0.91, 0.87) * (0.7 + 0.3 * smoothstep(0.04, -0.03, q.x - mc.x)))
+             PP_LAYER(length(q - lh) - 0.036, skin * 0.9) }
+  // head
   vec2 hq = (q - hc) * vec2(1.0, 0.86);
   float dh = length(hq) - 0.1;
-  vec3 face = skin * (0.92 + 0.12 * (q.y - hc.y) / 0.1) * (0.75 + 0.25 * smoothstep(0.0, 0.05, -dh)) * (1.0 + (fine ? 0.15 * pp_detail(q * 3.0, px) * (1.0 - smoothstep(0.003, 0.01, px)) : 0.0));
-  PP_LAYER(min(length(q - hc - vec2(0.1, -0.01)) - 0.022, length(q - hc - vec2(-0.1, -0.01)) - 0.022), skin * 0.85)   // ears
+  vec3 nhd = normalize(vec3(hq / 0.1 * 0.9 + vec2(look * 6.0, 0.0), 0.6));
+  vec2 f = q - hc - vec2(look, 0.0);                                    // face coordinates follow the gaze
+  vec3 face = skin * pp_light(nhd);
+  face *= 1.0 - 0.18 * exp(-pow((f.x) / 0.012, 2.0) - pow((f.y + 0.02) / 0.03, 2.0)) * step(0.0, -f.x);   // nose shadow
+  face *= 1.0 - 0.22 * (exp(-dot((f - vec2(-0.035, 0.008)) / vec2(0.025, 0.014), (f - vec2(-0.035, 0.008)) / vec2(0.025, 0.014))) + exp(-dot((f - vec2(0.035, 0.008)) / vec2(0.025, 0.014), (f - vec2(0.035, 0.008)) / vec2(0.025, 0.014))));  // eye sockets
+  face = mix(face, skin * vec3(0.78, 0.55, 0.5), 0.6 * exp(-pow(f.x / 0.022, 2.0) - pow((f.y + 0.055) / 0.007, 2.0)));               // lips
+  if (fine) face *= 1.0 + 0.1 * pp_detail(q * 3.0, px) * (1.0 - smoothstep(0.003, 0.01, px));
+  PP_LAYER(min(length(q - hc - vec2(0.098, -0.01)) - 0.02, length(q - hc - vec2(-0.098, -0.01)) - 0.02), skin * 0.75)   // ears
   PP_LAYER(dh, face)
-  float hairD = max(dh - 0.008, -(q.y - hc.y - 0.035 + 0.03 * abs(q.x - hc.x) * 0.0 - 0.012 * sin((q.x - hc.x) * 40.0 + seed)));
-  PP_LAYER(hairD, hair * (1.0 + (fine ? 0.4 * pp_detail(vec2(q.x * 12.0, q.y), px) : 0.0)))
-  vec2 e1 = hc + vec2(-0.035, 0.005), e2 = hc + vec2(0.035, 0.005);
-  PP_LAYER(min(length(q - e1), length(q - e2)) - 0.009, vec3(0.08))
-  PP_LAYER(min(length(q - e1), length(q - e2)) - 0.0035, vec3(0.9))
-  PP_LAYER(sdBox(q - hc - vec2(0.0, -0.055), vec2(0.022, 0.003), 0.002), skin * 0.55)                              // mouth
-  if (specs) PP_LAYER(min(min(abs(length(q - e1) - 0.024), abs(length(q - e2) - 0.024)) - 0.0035, sdBox(q - hc - vec2(0.0, 0.007), vec2(0.012, 0.002), 0.001)), vec3(0.06))
-  if (hat) { PP_LAYER(sdTri(q, hc + vec2(-0.1, 0.07), hc + vec2(0.1, 0.07), hc + vec2(0.17, 0.24)), vec3(0.8, 0.1, 0.12) * clothD)
-             PP_LAYER(sdBox(q - hc - vec2(0.0, 0.075), vec2(0.115, 0.022), 0.016), vec3(0.95) * (1.0 + (fine ? 0.3 * pp_detail(q * 4.0, px) : 0.0)))
-             PP_LAYER(length(q - hc - vec2(0.17, 0.24)) - 0.03, vec3(0.95)) }
+  // eyes: small dark irises with a glint, brows above
+  vec2 e1 = hc + vec2(-0.034 + look * 1.2, 0.008), e2 = hc + vec2(0.034 + look * 1.2, 0.008);
+  PP_LAYER(min(length((q - e1) * vec2(1.0, 2.0)), length((q - e2) * vec2(1.0, 2.0))) - 0.0085, skin * 0.35 + vec3(0.42))
+  PP_LAYER(min(length(q - e1 - vec2(look * 0.3, 0.0)), length(q - e2 - vec2(look * 0.3, 0.0))) - 0.0048, vec3(0.1, 0.07, 0.05))
+  PP_LAYER(min(sdSeg(q, e1 + vec2(-0.016, 0.022), e1 + vec2(0.014, 0.025), 0.004), sdSeg(q, e2 + vec2(-0.014, 0.025), e2 + vec2(0.016, 0.022), 0.004)), hair * 0.8)
+  if (specs) PP_LAYER(min(min(abs(length(q - e1) - 0.022), abs(length(q - e2) - 0.022)) - 0.0028, sdBox(q - (e1 + e2) * 0.5, vec2(0.012, 0.0018), 0.001)), vec3(0.05))
+  // hair: a cap with a wavy hairline (side parting from the seed)
+  float part = (fract(seed * 5.3) - 0.5) * 0.08;
+  float hl = hc.y + 0.03 + 0.015 * sin((q.x - hc.x + part) * 30.0 + seed) - 0.02 * smoothstep(0.06, 0.1, abs(q.x - hc.x));
+  float hairD = max(length(hq * vec2(1.0, 0.98)) - 0.108, hl - q.y);
+  PP_LAYER(hairD, hair * pp_light(nhd) * 1.1 * (1.0 + (fine ? 0.4 * pp_detail(vec2(q.x * 12.0, q.y), px) : 0.0)))
+  if (hat) { PP_LAYER(sdTri(q, hc + vec2(-0.1, 0.07), hc + vec2(0.1, 0.07), hc + vec2(0.17, 0.24)), vec3(0.78, 0.1, 0.12) * clothD * (0.75 + 0.25 * smoothstep(0.17, 0.0, q.x - hc.x)))
+             PP_LAYER(sdBox(q - hc - vec2(0.0, 0.075), vec2(0.115, 0.022), 0.016), vec3(0.93) * (1.0 + (fine ? 0.3 * pp_detail(q * 4.0, px) : 0.0)))
+             PP_LAYER(length(q - hc - vec2(0.17, 0.24)) - 0.03, vec3(0.93)) }
   return vec4(col, cov);
 }`;
 
@@ -124,7 +171,7 @@ export function personSDF(x, y, bits) {
   const [rhx, rhy] = phone ? [0.1, 0.64] : [0.2, -0.04], [rex, rey] = phone ? [0.25, 0.32] : [0.25, 0.2];
   const [lhx, lhy] = mug ? [-0.05, 0.32] : [-0.2, -0.04], [lex, ley] = mug ? [-0.25, 0.24] : [-0.25, 0.2];
   return Math.min(
-    box(x, y - 0.2, 0.2, 0.34, 0.08), box(x, y - 0.6, 0.045, 0.06, 0.02), Math.hypot(x, (y - 0.72) * 0.86) - 0.1,
+    box(x / (1 + 0.14 * Math.min(1, Math.max(0, (y - 0.05) / 0.4))), y - 0.2, 0.18, 0.34, 0.1), box(x, y - 0.6, 0.045, 0.06, 0.02), Math.hypot(x, (y - 0.72) * 0.86) - 0.1,
     seg(x, y, 0.18, 0.5, rex, rey, 0.058), seg(x, y, rex, rey, rhx, rhy, 0.05),
     seg(x, y, -0.18, 0.5, lex, ley, 0.058), seg(x, y, lex, ley, lhx, lhy, 0.05),
     bits & 16 ? box(x, y - 0.85, 0.12, 0.1, 0.03) : 1,
