@@ -16,6 +16,8 @@ import { applyRule } from '../missions/targets.js';
 import { CounterSnipers } from './counterSnipers.js';
 import { FormulaLayer } from './formula.js';
 import { SearchGrid } from './searchGrid.js';
+import { PointPeople, makePopulation, ruleCatalogue } from './pointPeople.js';
+import { RULES } from '../missions/targets.js';
 
 // Difficulty tiers: how fast enemy snipers settle their aim, how much time a hit costs you,
 // how much wind there is, how early the spotter talks. Picked on the briefing card.
@@ -38,6 +40,11 @@ let glasses = null;
 const MISSIONS = { jhb: '../missions/jhb.js', layers: '../missions/layers-test.js', photo: '../missions/photo-test.js', xmas: '../missions/mission01.js', street3d: '../missions/street.js' };
 const key = Object.keys(MISSIONS).find((k) => location.hash.includes(k));
 const mission = (await import(key ? MISSIONS[key] : '../missions/jhb.js')).default;
+// Density test. #swarm: 600 people, 200 of them targets, each stored as a point + attribute bits and
+// drawn by formula (js/pointPeople.js). #swarm-conventional: the same crowd as sprite meshes.
+const SWARM = location.hash.includes('swarm') && mission.id === 'jhb' ? (location.hash.includes('conventional') ? 'conventional' : 'points') : null;
+if (SWARM) Object.assign(mission, { crowd: { targets: 200, decoys: 400 }, title: SWARM === 'points' ? 'Rush Hour (600 point people)' : 'Rush Hour (conventional sprites)',
+  briefTemplate: 'Density test. Every lit office is full: 600 people, and {n} of them are {who}. Tag as many as you can. Watch the frame rate in the corner.' });
 
 const $ = (id) => document.getElementById(id);
 // which build is this: version and release time on the loading and briefing cards
@@ -72,6 +79,8 @@ $('range')?.insertAdjacentHTML('afterend', '<div id="mathhud"></div>');
 document.body.insertAdjacentHTML('beforeend', '<div id="hurt"></div><div id="threat"></div><div id="cine"></div><div id="dart"></div>');
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.info.autoReset = false;     // counted per frame (the optics pass renders twice)
+const perf = { fps: 60, ms: 16.7, calls: 0, peopleCalls: 0, shotMs: 0 };
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
@@ -220,7 +229,7 @@ function popScore(text, kind) {
 }
 function renderTally() {
   const down = people.list.filter((p) => p.isTarget && p.state !== 'idle').length;
-  $('tally').innerHTML = people.list.filter((p) => p.isTarget).map((_, i) => `<i class="${i < down ? 'on' : ''}"></i>`).join('');
+  $('tally').innerHTML = people.targetsTotal > 30 ? '' : people.list.filter((p) => p.isTarget).map((_, i) => `<i class="${i < down ? 'on' : ''}"></i>`).join('');
   $('left').textContent = `${down} / ${people.targetsTotal}`;
   return down;
 }
@@ -246,7 +255,9 @@ function fire() {
   let sn = snipers?.test(dir);
   const lastOne = !sn && people.targetsTotal - renderTally() === 1 && people.shoot(dir)?.person?.isTarget;
   if ((sn || lastOne) && !glasses?.xrActive && !reducedMotion) { startCam(dir, delay / 1000); delay /= cam.slow; }
+  const ts0 = performance.now();
   let res = people.shoot(dir);
+  perf.shotMs = performance.now() - ts0;
   const lateResolve = !!mission.windows;
   aim.recoil = 1;
   $('scopewrap').classList.remove('kick'); void $('scopewrap').offsetWidth; $('scopewrap').classList.add('kick');
@@ -471,6 +482,11 @@ function updateMathHud() {
     const st = grid.stats();
     rows.push(`<b class="g">GRID L${st.level}</b> ${st.hotCells} hot · ${Math.round(st.ruledOut * 100)}% ruled out · sweep ${fmt(Math.max(0, grid.nextIn))}`);
   }
+  if (people && (SWARM || location.hash.includes('perf'))) {
+    const meshes = people.list.reduce((n, p) => n + p.meshes.length, 0), sheets = new Set(people.list.map((p) => p.sprite?.tex).filter(Boolean)).size;
+    const how = SWARM === 'points' || !meshes ? '1 mesh, 0 sprite sheets (formula)' : `${meshes.toLocaleString()} meshes, ${sheets} sprite sheets`;
+    rows.push(`<b class="f">PERF</b> ${perf.fps.toFixed(0)} fps · ${perf.ms.toFixed(1)} ms/frame · ${perf.calls} draw calls · ${people.list.length} people (${people.targetsTotal} targets) as ${how} · last hit test ${perf.shotMs.toFixed(2)} ms${people.lastCandidates != null ? ` (${people.lastCandidates} checked)` : ''}`);
+  }
   const k = rows.join('<br>');
   if (k !== mathKey) { el.innerHTML = k; mathKey = k; }
 }
@@ -576,7 +592,10 @@ const dbTmp = new THREE.Vector2();
 const tmp = new THREE.Vector3(), aimTmp = new THREE.Vector3();
 let last = performance.now(), focusT = 0, nativeRatio = 0;
 function frame(now) {
-  const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+  const raw = (now - last) / 1000;
+  const rdt = Math.min(0.05, raw); last = now;
+  perf.ms += (raw * 1000 - perf.ms) * 0.05; perf.fps = 1000 / Math.max(1, perf.ms);
+  perf.calls = renderer.info.render.calls; renderer.info.reset();
   if (cam.on) updateCam(rdt);
   const dt = rdt * cam.slow;           // slow motion while the dart cam runs
   const playing = game.state === 'playing';
@@ -689,12 +708,24 @@ function frame(now) {
     const base = mission.sprites.replace(/[^/]*$/, '');
     // a fresh cast every game: only the people this mission places are downloaded
     const all = await (await fetch(mission.sprites)).json(), pick = (a, n) => a.sort(() => Math.random() - 0.5).slice(0, n);
-    applyRule(mission, all);                       // what to find this game
     mission.seed = Math.floor(Math.random() * 1e9);  // and where everyone is
-    const isT = mission.isTarget;
-    const cast = [...pick(all.filter(isT), mission.crowd.targets), ...pick(all.filter((s) => !isT(s)), mission.crowd.decoys)];
-    const sprites = await loadSprites(base, cast);
-    people = new WindowPeople(scene, mission, world, sprites);
+    if (SWARM === 'points') {
+      // no sprites at all: the rule picks the attribute, the people are bits
+      applyRule(mission, ruleCatalogue(RULES, mission.crowd.targets));
+      const crowd = mission.crowd; mission.crowd = { targets: 0, decoys: 0 };
+      const wp = new WindowPeople(scene, mission, world, []);
+      mission.crowd = crowd;
+      const rnd = Math.random;
+      people = new PointPeople(scene, mission, world, wp, makePopulation(mission.rule, crowd.targets, crowd.decoys, rnd).sort(() => rnd() - 0.5), rnd);
+    } else {
+      const want = mission.crowd.targets; if (SWARM) mission.crowd.targets = 12;   // the 100 sprite sheets hold ~20 of each kind; they repeat
+      applyRule(mission, all);                       // what to find this game
+      mission.crowd.targets = want;
+      const isT = mission.isTarget;
+      const cast = [...pick(all.filter(isT), mission.crowd.targets), ...pick(all.filter((s) => !isT(s)), mission.crowd.decoys)];
+      const sprites = await loadSprites(base, cast);
+      people = new WindowPeople(scene, mission, world, sprites);
+    }
   } else people = isPhoto ? new PhotoPeople(scene, mission, world) : is3D ? new City3DPeople(scene, mission, world) : new People(scene, mission);
   if (is3D) await world.bake();
   if (mission.windows && isPhoto) {

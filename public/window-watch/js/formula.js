@@ -22,6 +22,7 @@
 // the spiral's eye, so precision is relative too and the zoom goes on to ~10⁹×.
 import * as THREE from 'three';
 import { lonLatToDir, dirToLonLat } from './world.js';
+import { personGLSL } from './pointPeople.js';
 
 const N = 6;                  // windows evaluated per frame (the ones nearest the crosshair)
 
@@ -40,6 +41,8 @@ uniform vec4 uBox[N];          // the person in this window: s0, t0, width, heig
 uniform vec4 uPer[N];          // frame, frames, tilt, fade
 uniform sampler2D uS0, uS1, uS2, uS3, uS4, uS5, uPano;
 uniform float uK, uTime, uDebug;
+uniform vec4 uPt[N], uPt2[N];    // a point person in this window: (on, x, bits, seed), (fall start or -1, fade, lift, 0)
+${personGLSL}
 
 float h21(vec2 p){ p = mod(p, 289.0); vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -212,6 +215,14 @@ void main(){
       }
     }
   }
+  // a point person (js/pointPeople.js): the same formula, now in exact metres
+  if (uPt[i].x > 0.5) {
+    vec2 q = vec2(m.x - uPt[i].y, (W.y - m.y) - uPt2[i].z);
+    float fall = uPt2[i].x >= 0.0 ? uTime - uPt2[i].x : 0.0;
+    vec4 pp = ppPerson(q, int(uPt[i].z), uPt[i].w, uTime, px, fall);
+    vec3 pc = pp.rgb * mix(vec3(0.24, 0.27, 0.34), vec3(1.0, 0.9, 0.78), light) * vec3(0.86, 0.9, 0.95);
+    col = mix(col, pc, pp.a * uPt2[i].y);
+  }
   // glass: the photo's own colour here (blurred: it is only the low frequencies now), as a
   // reflection, stronger when the room is dark, plus a soft sky streak across the pane
   vec3 dir = ray; float lon = atan(dir.z, dir.x), lat = asin(clamp(dir.y, -1.0, 1.0));
@@ -259,7 +270,7 @@ export class FormulaLayer {
       uWin: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uWin2: { value: Array.from({ length: N }, () => new THREE.Vector4()) },
       uEx: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uEy: { value: Array.from({ length: N }, () => new THREE.Vector3()) },
       uEz: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uWarm: { value: Array.from({ length: N }, () => new THREE.Vector3()) },
-      uBox: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uPer: { value: Array.from({ length: N }, () => new THREE.Vector4()) },
+      uBox: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uPt: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uPt2: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uPer: { value: Array.from({ length: N }, () => new THREE.Vector4()) },
       uPano: { value: world.sources[0].tex }, uK: { value: 0 }, uTime: { value: 0 }, uDebug: { value: 0 },
     };
     for (let i = 0; i < N; i++) this.u['uS' + i] = { value: black };
@@ -353,6 +364,9 @@ export class FormulaLayer {
         u.uWin2.value[i].set(w.screens, U.uFlash.value, 0, 0);
         u['uS' + i].value = U.uSprite.value;
       } else { u.uBox.value[i].set(0, 0, 0, 0); u.uWin2.value[i].set(w.screens, 0, 0, 0); }
+      const pp = this.people.pointIn?.(w.i);
+      if (pp && pp.state !== 'down') { u.uPt.value[i].set(1, pp.ax, pp.bits, pp.seed); u.uPt2.value[i].set(pp.state === 'falling' ? pp.t0 : -1, pp.fade, w.lift, 0); }
+      else u.uPt.value[i].set(0, 0, 0, 0);
     });
     if (this.spiralOn && fov < 0.05 && sp.c.angleTo(aim) < sp.rad) this.spiralSeen = true;
   }
