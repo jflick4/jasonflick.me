@@ -19,7 +19,7 @@ export class Controls {
     el.addEventListener('pointermove', (e) => this.move(e));
     el.addEventListener('pointerup', (e) => this.up(e));
     el.addEventListener('pointercancel', (e) => this.ptrs.delete(e.pointerId));
-    el.addEventListener('wheel', (e) => { e.preventDefault(); if (this.enabled) this.zoomBy(Math.exp(e.deltaY * 0.0015)); }, { passive: false });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); if (this.enabled) this.zoomBy(Math.exp(e.deltaY * (this.fov < 0.5 ? 0.004 : 0.0015))); }, { passive: false });
     addEventListener('keydown', (e) => {
       if (!this.enabled) return;
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.onFire(); }
@@ -86,8 +86,10 @@ export class Controls {
     if (k.has('ArrowRight') || k.has('KeyD')) this.yaw += s;
     if (k.has('ArrowUp') || k.has('KeyW')) this.pitch += s;
     if (k.has('ArrowDown') || k.has('KeyS')) this.pitch -= s;
-    if (k.has('KeyE') || k.has('Equal') || k.has('NumpadAdd')) this.zoomBy(Math.exp(-2.2 * dt));
-    if (k.has('KeyQ') || k.has('Minus') || k.has('NumpadSubtract')) this.zoomBy(Math.exp(2.2 * dt));
+    // past the photo (only where the formula layer allows it) zoom runs 3× faster: there are many more decades to cover
+    const zr = this.fov < 0.5 ? 6.6 : 2.2;
+    if (k.has('KeyE') || k.has('Equal') || k.has('NumpadAdd')) this.zoomBy(Math.exp(-zr * dt));
+    if (k.has('KeyQ') || k.has('Minus') || k.has('NumpadSubtract')) this.zoomBy(Math.exp(zr * dt));
     if (this.ptrs.size === 0) {
       this.yaw += this.vel.x * dt; this.pitch += this.vel.y * dt;
       const d = Math.exp(-dt * 7); this.vel.x *= d; this.vel.y *= d;

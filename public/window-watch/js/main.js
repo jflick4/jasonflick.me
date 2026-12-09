@@ -14,6 +14,8 @@ import { ScopeOptics } from './optics.js';
 import { VERSION, RELEASED } from './version.js';
 import { applyRule } from '../missions/targets.js';
 import { CounterSnipers } from './counterSnipers.js';
+import { FormulaLayer } from './formula.js';
+import { SearchGrid } from './searchGrid.js';
 
 // Difficulty tiers: how fast enemy snipers settle their aim, how much time a hit costs you,
 // how much wind there is, how early the spotter talks. Picked on the briefing card.
@@ -63,7 +65,10 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #diff button.on{background:#e6eefc;color:#05070f;border-color:#e6eefc}
 #diff small{flex-basis:100%;font-size:14px;color:var(--dim)}
 @media (prefers-reduced-motion:reduce){#hurt.on{animation:none}}
+#mathhud{font-size:13px;color:#bfe9ff;font-variant-numeric:tabular-nums;line-height:1.4;text-shadow:0 1px 4px #000;max-width:min(560px,82vw);margin-top:2px}
+#mathhud b{letter-spacing:.06em;margin-right:6px}#mathhud b.f{color:#6ff3ff}#mathhud b.g{color:#ffc46b}
 </style>`);
+$('range')?.insertAdjacentHTML('afterend', '<div id="mathhud"></div>');
 document.body.insertAdjacentHTML('beforeend', '<div id="hurt"></div><div id="threat"></div><div id="cine"></div><div id="dart"></div>');
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -87,8 +92,9 @@ const skipIntro = () => { if (intro.mode === 'dive') intro.t0 = performance.now(
 addEventListener('pointerdown', skipIntro); addEventListener('keydown', skipIntro);
 
 const S = mission.scoring;
-const game = { state: 'loading', time: mission.timeLimit, score: 0, shots: 0, hits: 0, wrong: 0, streak: 0, bestStreak: 0, clock: 0, endAt: 0, lastTag: -99, doubles: 0, hitsTaken: 0, timeLost: 0 };
+const game = { state: 'loading', time: mission.timeLimit, elapsed: 0, score: 0, shots: 0, hits: 0, wrong: 0, streak: 0, bestStreak: 0, clock: 0, endAt: 0, lastTag: -99, doubles: 0, hitsTaken: 0, timeLost: 0 };
 let snipers = null;
+let formula = null, grid = null;     // the maths layers (js/formula.js, js/searchGrid.js)
 // Wind: a steady direction with gusts. Darts drift with it; the impact marker shows where.
 const wind = { base: 0, dir: 1, speed: 0, t: 0 };
 function newWind() { wind.base = DIFF.wind * (0.45 + 0.55 * Math.random()); wind.dir = Math.random() < 0.5 ? -1 : 1; wind.t = Math.random() * 100; }
@@ -405,15 +411,23 @@ function updateRange(dt) {
   $('impact').style.transform = far ? 'translate(-50%, -9999px)' : `translate(calc(-50% + ${dx}px), ${px}px)`;
 }
 
+// 60° of view = 1×. Past the photo the numbers get silly, so they get suffixes.
+function magText() {
+  const m = 60 / controls.fov;
+  if (m < 100) return `${m.toFixed(1)}×`;
+  if (m < 1e4) return `${Math.round(m).toLocaleString()}×`;
+  const u = [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'k']].find(([v]) => m >= v);
+  return `${(m / u[0]).toPrecision(3)} ${u[1]}×`.replace(' k×', 'k×');
+}
 let lastHud = '';
 function updateHud(force) {
-  const key = `${Math.ceil(game.time)}|${game.score}|${(60 / controls.fov).toFixed(1)}`;
+  const key = `${Math.ceil(game.time)}|${game.score}|${magText()}`;
   if (!force && key === lastHud) return;
   lastHud = key;
   $('timer').textContent = fmt(Math.ceil(game.time));
   $('timer').classList.toggle('low', game.time <= 60);
   $('score').textContent = game.score;
-  $('mag').textContent = `${(60 / controls.fov).toFixed(1)}×`;
+  $('mag').textContent = magText();
   $('zoomknob').style.bottom = `${controls.zoom01 * 100}%`;
 }
 
@@ -435,7 +449,31 @@ function debugPick() {
   markA = null;
   console.log('[person]', s); navigator.clipboard?.writeText(s).catch(() => {}); flash('Person copied to clipboard');
 }
+// F: show where the formula layer is drawing (cyan). M: switch it off to see the photo alone. G: hide the search grid.
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyF' && formula) { formula.debug = !formula.debug; flash(formula.debug ? 'Formula pixels shown in cyan' : 'Formula tint off'); }
+  if (e.code === 'KeyM' && formula) { formula.enabled = !formula.enabled; flash(formula.enabled ? 'Formula layer ON' : 'Photo only: formula layer OFF'); }
+  if (e.code === 'KeyG' && grid) { grid.hidden = !grid.hidden; flash(grid.hidden ? 'Search grid hidden' : 'Search grid shown'); }
+});
 addEventListener('keydown', (e) => { if (e.code === 'Backquote') { debug = !debug; $('debug').hidden = !debug; } });
+
+// ---------------------------------------------------------------- maths readout
+// One small panel: when the photo has run out and formulas are drawing, and what the grid knows.
+let mathKey = '';
+function updateMathHud() {
+  const el = $('mathhud'); if (!el) return;
+  const rows = [];
+  if (formula?.enabled && (formula.k > 0.01 || (formula.spiralOn && controls.fov < 3))) {
+    const pct = Math.round(formula.k * 100);
+    rows.push(`<b class="f">∑ FORMULA ${formula.k > 0.01 ? pct + '%' : ''}</b> photo out of pixels ×${nativeRatio.toFixed(1)} · ${formula.count} window${formula.count === 1 ? '' : 's'} evaluated${formula.spiralOn ? ' · spiral' : ''}`);
+  } else if (formula && !formula.enabled) rows.push('<b>PHOTO ONLY</b> formula layer off (M)');
+  if (grid?.on && !grid.hidden) {
+    const st = grid.stats();
+    rows.push(`<b class="g">GRID L${st.level}</b> ${st.hotCells} hot · ${Math.round(st.ruledOut * 100)}% ruled out · sweep ${fmt(Math.max(0, grid.nextIn))}`);
+  }
+  const k = rows.join('<br>');
+  if (k !== mathKey) { el.innerHTML = k; mathKey = k; }
+}
 
 // ---------------------------------------------------------------- game flow
 function startGame() {
@@ -460,7 +498,8 @@ function startGame() {
 }
 function resetGame() {
   spotterReset();
-  Object.assign(game, { time: mission.timeLimit, score: 0, shots: 0, hits: 0, wrong: 0, streak: 0, bestStreak: 0, lastTag: -99, doubles: 0, hitsTaken: 0, timeLost: 0, warned: false });
+  grid?.reset(); if (formula) formula.spiralSeen = game.spiralBonus = false;
+  Object.assign(game, { time: mission.timeLimit, elapsed: 0, score: 0, shots: 0, hits: 0, wrong: 0, streak: 0, bestStreak: 0, lastTag: -99, doubles: 0, hitsTaken: 0, timeLost: 0, warned: false });
   people.reset();
   snipers?.reset(); newWind();
   Object.assign(controls, { yaw: mission.start.lon, pitch: mission.start.lat, fov: mission.start.fov, fovTarget: mission.start.fov });
@@ -533,8 +572,9 @@ function resize() {
 addEventListener('resize', resize);
 
 // ---------------------------------------------------------------- loop
-const tmp = new THREE.Vector3();
-let last = performance.now(), focusT = 0;
+const dbTmp = new THREE.Vector2();
+const tmp = new THREE.Vector3(), aimTmp = new THREE.Vector3();
+let last = performance.now(), focusT = 0, nativeRatio = 0;
 function frame(now) {
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
   if (cam.on) updateCam(rdt);
@@ -546,7 +586,7 @@ function frame(now) {
 
   if (playing) {
     spotterUpdate(dt);
-    if (!cam.on) game.time -= dt;       // the clock stops while you watch the dart fly
+    if (!cam.on) { game.time -= dt; game.elapsed += dt; }      // the clock stops while you watch the dart fly
     wind.t += dt; wind.speed = wind.base * (0.75 + 0.25 * Math.sin(wind.t * 0.7) + 0.15 * Math.sin(wind.t * 2.3));
     sound.setTension(game.time < 60 ? 1 - game.time / 60 : 0);
     if (game.time <= 0) { game.time = 0; endGame(false); }
@@ -556,7 +596,7 @@ function frame(now) {
   if (aim.holding) { aim.breath -= dt / 4; if (aim.breath <= 0) { aim.breath = 0; aim.gasp = 2; setBreath(false); flash('Out of breath', 'bad'); } }
   else aim.breath = Math.min(1, aim.breath + dt * 0.3);
   aim.gasp = Math.max(0, aim.gasp - dt);
-  const amp = (GLASSES ? 0.04 : 0.09) * (aim.holding ? 0.1 : aim.gasp > 0 ? 3 : 1);
+    const amp = (GLASSES ? 0.04 : 0.09) * (aim.holding ? 0.1 : aim.gasp > 0 ? 3 : 1);
   const t = game.clock;
   const tx = amp * (Math.sin(t * 0.9) + 0.45 * Math.sin(t * 2.3 + 1.7));
   const ty = amp * (0.8 * Math.sin(t * 1.25 + 1) + 0.35 * Math.sin(t * 3.1));
@@ -569,21 +609,37 @@ function frame(now) {
   // Photo maps: the zoom limit follows how much real detail the image has where you aim
   if (isPhoto && world.sources) {
     const ppd = world.ppdAt(((controls.yaw % 360) + 360) % 360 / 360, controls.pitch / 180 + 0.5);
-    const want = THREE.MathUtils.clamp(viewPx() / (ppd * (mission.world.maxUpscale ?? 4)), 1, 20);
-    controls.minFov += (want - controls.minFov) * Math.min(1, dt * 4);
+    let want = THREE.MathUtils.clamp(viewPx() / (ppd * (mission.world.maxUpscale ?? 4)), 1, 20);
+    nativeRatio = (viewPx() / controls.fov) / ppd;          // screen pixels per photo pixel, where you aim
+    // where there is a window to evaluate, the formula layer lets the zoom go on past the photo
+    if (formula && !glasses?.xrActive) want = formula.zoomLimit(lonLatToDir(controls.yaw, controls.pitch, aimTmp), want);
+    controls.minFov = Math.exp(THREE.MathUtils.lerp(Math.log(controls.minFov), Math.log(want), Math.min(1, dt * 4)));
     if (controls.fovTarget < controls.minFov) controls.fovTarget = controls.minFov;
   }
   if (glasses?.xrActive) glasses.xrFrame(dt);     // head pose -> scope camera + controls.yaw/pitch
   else {
     camera.fov = controls.fov;
     camera.updateProjectionMatrix();
-    camera.lookAt(lonLatToDir(controls.yaw + aim.swayX, controls.pitch + aim.swayY + kick, tmp));
+    // below 1° of view (only reachable where the formula layer takes over) sway shrinks with the view, or deep zoom would be unwatchable
+    const ss = Math.min(1, controls.fov);
+    camera.lookAt(lonLatToDir(controls.yaw + aim.swayX * ss, controls.pitch + (aim.swayY + kick) * ss, tmp));
   }
 
   focusT -= dt;
   if (focusT <= 0) { focusT = 0.12; world.updateFocus(controls.yaw, controls.pitch, controls.fov, camera.aspect, innerHeight * renderer.getPixelRatio()); }
 
   world.screenPPD = viewPx() / controls.fov;
+  if (formula) {
+    const db = renderer.getDrawingBufferSize(dbTmp);
+    formula.update({ camera, Hpx: db.y, Wpx: db.x, fov: controls.fov, aim: camera.getWorldDirection(aimTmp), nativeRatio, time: game.clock, xr: glasses?.xrActive || !!intro.mode });
+    if (formula.spiralSeen && !game.spiralBonus && playing) {
+      game.spiralBonus = true; game.score += 100; popScore('+100', 'good');
+      flash('The Spiral Window: it never runs out', 'good'); updateHud(true);
+    }
+  }
+  grid?.update(game.state === 'paused' ? 0 : dt, { elapsed: game.elapsed, timeLimit: mission.timeLimit, playing, aimLon: controls.yaw, aimLat: controls.pitch,
+    fov: controls.fov, viewPx: viewPx(), scopeFrac: (+scope.dataset.r || innerHeight * 0.45) / (innerHeight / 2) });
+  updateMathHud();
   updateRange(dt);
   if (people) people.update(game.clock, game.state === 'paused' ? 0 : dt);
   snipers?.update(game.state === 'paused' ? 0 : dt, { playing, fovDeg: controls.fov, viewPx: viewPx() });
@@ -641,6 +697,16 @@ function frame(now) {
     people = new WindowPeople(scene, mission, world, sprites);
   } else people = isPhoto ? new PhotoPeople(scene, mission, world) : is3D ? new City3DPeople(scene, mission, world) : new People(scene, mission);
   if (is3D) await world.bake();
+  if (mission.windows && isPhoto) {
+    formula = new FormulaLayer(scene, world, people);
+    if (formula.spiral) mission.landmarks.push({ lon: formula.spiralLonLat.lon, label: 'Spiral' });
+    grid = new SearchGrid(scene, people, { hooks: { onSweep(g, first) {
+      if (game.state !== 'playing') return;
+      const st = g.stats();
+      if (first) spotterSay('Search grid is up. Dark cells have no windows, so nobody to find there. Each sweep tightens it.');
+      else spotterSay(`Sweep in. ${st.hotCells} cell${st.hotCells === 1 ? '' : 's'} still hot, ${Math.round(st.ruledOut * 100)}% of the windows ruled out. Readings are noisy.`);
+    } } });
+  }
   if (mission.nests && !location.hash.includes('nosnipers')) snipers = new CounterSnipers(scene, mission.nests, DIFF.snipers, sniperHooks);
   newWind();
   window.__snipers = snipers;
@@ -675,7 +741,7 @@ function frame(now) {
   }
   $('debug').hidden = !debug;
   game.state = 'briefing';
-  window.__hs = { controls, people, game, mission, world, aim, spotter, glasses, camera, snipers }; // handy in the console
+  window.__hs = { controls, people, game, mission, world, aim, spotter, glasses, camera, snipers, formula, grid }; // handy in the console
   // the opening shot: the whole city as a tiny planet (stereographic projection of the sphere)
   if (!location.hash.includes('noplanet')) {
     await new Promise((r) => setTimeout(r, 50));

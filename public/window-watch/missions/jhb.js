@@ -9,7 +9,7 @@ export default {
   // the target changes every game (missions/targets.js): {n} and {who} are filled in from the rule
   briefTemplate: 'Johannesburg, dusk. The city is emptying out, but not every office. {n} {who} are still at work, in buildings all around you. Tranquilize every one before the lights go out.',
   brief: '', targetLabel: 'Red jacket',
-  tip: 'Look all the way around. They move between windows, so lead a walking target. Shooters on the rooftops: a glint means one has you, so tag them first for a bonus and time back. Hold Shift to steady.',
+  tip: 'Look all the way around. They move between windows, so lead a walking target. Shooters on the rooftops: a glint means one has you, so tag them first for a bonus and time back. Hold Shift to steady. After 20 seconds a search grid comes up and tightens with every sweep. And one window on the office block holds a golden spiral: zoom into it as far as you like.',
   timeLimit: 300,
   weather: 'none',
   ambience: 'dusk',          // wind and gusts, a far-off city hum, the music box on top
