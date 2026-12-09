@@ -73,6 +73,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #diff small{flex-basis:100%;font-size:14px;color:var(--dim)}
 @media (prefers-reduced-motion:reduce){#hurt.on{animation:none}}
 #mathhud{font-size:13px;color:#bfe9ff;font-variant-numeric:tabular-nums;line-height:1.4;text-shadow:0 1px 4px #000;max-width:min(560px,82vw);margin-top:2px}
+#mathtip a{color:#6ff3ff}#mathtip b{color:#6ff3ff}
 #mathhud b{letter-spacing:.06em;margin-right:6px}#mathhud b.f{color:#6ff3ff}#mathhud b.g{color:#ffc46b}
 </style>`);
 $('range')?.insertAdjacentHTML('afterend', '<div id="mathhud"></div>');
@@ -749,6 +750,14 @@ function frame(now) {
     document.querySelector('#targetchip span').textContent = `Target: ${mission.targetLabel.toLowerCase()}`;
   }
   if (mission.tip) $('mtip').textContent = GLASSES ? mission.tip.replace(/\s*Hold Shift to steady\.?/, '') : mission.tip;
+  // the maths, on the briefing card: what to press, and the density test
+  if (formula && !GLASSES) {
+    const m = document.createElement('p'); m.className = 'small'; m.id = 'mathtip';
+    m.innerHTML = SWARM ? 'Every person here is a point and a few bits, drawn by formula. <a href="#" id="swarmlink">Back to the normal mission</a>'
+      : '<b>Maths:</b> F shows where formulas take over from the photo · M photo only · G hides the grid · <a href="#" id="swarmlink">Density test: 600 people</a>';
+    $('mtip').after(m);
+    $('swarmlink').addEventListener('click', (e) => { e.preventDefault(); location.hash = SWARM ? '' : 'swarm'; location.reload(); });
+  }
   $('mtime').textContent = fmt(mission.timeLimit);
   const showBest = () => { try { const b = localStorage.getItem('hs-best-' + mission.id + (diffKey === 'normal' ? '' : '-' + diffKey)); $('mbest').textContent = b ? `Personal best (${DIFF.label}): ${b}` : ''; } catch {} };
   showBest();

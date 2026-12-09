@@ -130,13 +130,16 @@ vec3 nautilus(vec2 v, float px){
   float fu = fract(u), fw = fract(w);
   float wall = 1.0 - smoothstep(0.0, max(pu * 1.5, 0.035), min(fu, 1.0 - fu));
   float sept = (1.0 - smoothstep(0.0, max(pw * 1.5, 0.03), min(fw, 1.0 - fw))) * smoothstep(0.08, 0.2, fu) * smoothstep(0.08, 0.2, 1.0 - fu);
-  vec3 nacre = 0.55 + 0.45 * cos(6.2831853 * (fu * 0.55 + fw * 0.12 + vec3(0.0, 0.33, 0.67)));
-  vec3 shell = mix(vec3(0.95, 0.78, 0.45), vec3(0.85, 0.58, 0.3), fu) * (0.55 + 0.45 * fu);   // dark at the inner wall of each whorl
-  vec3 col = mix(shell, nacre * vec3(1.0, 0.9, 0.8), 0.28);
+  vec3 nacre = 0.6 + 0.4 * cos(6.2831853 * (fu * 0.55 + fw * 0.12 + vec3(0.0, 0.33, 0.67)));
+  // a real nautilus: cream shell with brown flame stripes on the outer part of each whorl, pearly inside
+  vec3 shell = mix(vec3(0.95, 0.9, 0.8), vec3(0.88, 0.8, 0.66), fu) * (0.6 + 0.4 * fu);
+  float flame = smoothstep(0.45, 0.55, fract(w * 0.5 + 0.25 * sin(6.2831853 * fu))) * smoothstep(0.35, 0.75, fu) * (1.0 - smoothstep(0.08, 0.3, pw));
+  shell = mix(shell, vec3(0.52, 0.27, 0.12), flame * 0.75);
+  vec3 col = mix(shell, nacre * vec3(1.0, 0.95, 0.9), 0.15 * (1.0 - fu));
   col = mix(col, vec3(0.28, 0.14, 0.06), max(wall, sept * 0.8));
   // too many whorls in one pixel: show their average instead of noise (so the eye looks like an eye)
   float avg = smoothstep(0.18, 0.5, pu);
-  return mix(col, vec3(0.62, 0.45, 0.26), avg);
+  return mix(col, vec3(0.78, 0.66, 0.5), avg);
 }
 
 void main(){
