@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>The Retreat Lab | Ottawa edition</title>
+<style>
+:root{--paper:#f6f4ed;--ink:#203d35;--muted:#61716a;--line:#d9ded5;--white:#fffef9;--green:#17634d;--spa:#449d91;--act:#628bc6;--lux:#bd934b;--int:#9c7cae;--dist:#537c61;--shadow:0 9px 30px #243e3010; color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.035em}h1{font-size:clamp(42px,8vw,74px);line-height:1.02}h2{font-size:29px;line-height:1.15}h3{font-size:17px}a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:3px}button,input,textarea,select{font:inherit}button,a,input,textarea,select,summary{touch-action:manipulation}button{cursor:pointer;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:9px;padding:9px 13px;font-weight:650;line-height:1.3}button:hover{border-color:var(--green)}button:disabled{opacity:.5;cursor:not-allowed}button.active,button.primary{background:var(--green);color:#fff;border-color:var(--green)}button.active:hover,button.primary:hover{background:#124d3d}input:not([type=range]):not([type=checkbox]),select,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 10px;color:var(--ink)}textarea{resize:vertical;min-height:74px}input[type=range]{width:100%;accent-color:var(--green)}input[type=checkbox]{accent-color:var(--green);width:17px;height:17px}label{display:block;font-size:13px;font-weight:650}label small{font-weight:400}small,.muted{color:var(--muted);font-size:12px}.wrap{max-width:1160px;margin:auto;padding:0 22px}.hero{background:#173e33;color:#fcf8eb;padding:38px 0 34px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:330px;height:330px;right:-90px;bottom:-210px;border:1px solid #ffffff30;border-radius:50%;box-shadow:0 0 0 32px #ffffff0b,0 0 0 66px #ffffff08,0 0 0 100px #ffffff06;pointer-events:none}.kicker{font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:750;color:#b8d9c6}.hero p{color:#deebdf;max-width:660px;margin:14px 0 22px;font-size:16px}.hero-actions{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1}.hero-actions button{border-color:#ffffff50;background:#ffffff12;color:white}.hero-actions .light{background:#f8f4e7;color:#173e33}.page{padding:24px 22px 48px}.box{background:var(--white);border:1px solid var(--line);border-radius:15px;padding:20px;box-shadow:var(--shadow);margin-bottom:16px}.flex{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.identity{display:grid;grid-template-columns:minmax(170px,1fr) minmax(200px,2fr);gap:18px;align-items:center}.sync{display:flex;gap:8px;align-items:center;font-size:13px}.dot{width:9px;height:9px;border-radius:50%;background:#b8a26a;flex:none}.dot.good{background:#42a477}.dot.bad{background:#c36c52}.tiny{font-size:12px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.stat{background:#fffefa;border:1px solid var(--line);border-radius:12px;padding:12px}.stat strong{font-size:23px;display:block;line-height:1.2}.stat span{color:var(--muted);font-size:12px}.leader{display:grid;gap:9px;margin-top:14px}.leadrow{display:grid;grid-template-columns:minmax(90px,1.6fr) minmax(45px,2fr) 28px;align-items:center;gap:10px;font-size:13px}.track{height:9px;border-radius:9px;background:#e6ebe4;overflow:hidden}.track i{display:block;height:100%;border-radius:9px;background:var(--green)}.criteria{display:grid;grid-template-columns:repeat(5,1fr);gap:15px;margin:15px 0}.criterion{background:#f1f3ec;border-radius:9px;padding:10px}.criterion label{display:flex;justify-content:space-between;align-items:center;gap:4px}.criterion output{font-variant-numeric:tabular-nums}.filters{display:grid;grid-template-columns:2fr 1.1fr 1fr;gap:10px;margin:16px 0}.toggle-line{display:flex;flex-wrap:wrap;gap:15px;align-items:center}.check{display:inline-flex;gap:7px;align-items:center;cursor:pointer;font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.resort{border:1px solid var(--line);background:var(--white);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;min-width:0}.resort[open]{border-color:#a3bdac}.resort summary{display:block;cursor:pointer;list-style:none;padding:16px}.resort summary::-webkit-details-marker{display:none}.topline{display:flex;align-items:flex-start;gap:9px}.rank{display:grid;place-items:center;width:29px;height:29px;background:#ebf0e8;border-radius:8px;font-weight:750;font-size:13px;flex:none}.rtitle{flex:1;min-width:0}.rtitle h3{font-size:17px;line-height:1.25}.rtitle .tiny{margin-top:3px}.score{font-size:19px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.1;text-align:right}.score span{display:block;font-size:9px;color:var(--muted);font-weight:500;margin-top:4px;text-transform:uppercase;letter-spacing:.06em}.tag{font-size:11px;background:#eaf1e7;border-radius:5px;padding:3px 7px;font-weight:650;display:inline-block;color:#345e48}.tag.warn{background:#f7edd8;color:#795b2b}.meta{margin:10px 0 12px;display:flex;flex-wrap:wrap;gap:5px}.bars{display:grid;gap:5px}.bar{display:grid;grid-template-columns:74px 1fr 37px;gap:7px;align-items:center;font-size:12px}.segments{display:flex;gap:3px}.segments span{height:8px;background:#e9ece5;border-radius:3px;flex:1;overflow:hidden}.segments span i{display:block;height:100%}.value{text-align:right;font-variant-numeric:tabular-nums;font-size:11px;color:var(--muted)}.rowbottom{display:flex;justify-content:space-between;gap:8px;margin-top:12px;color:var(--muted);font-size:12px}.card-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:0 16px 15px}.card-actions button{font-size:12px;padding:8px 10px}.details{border-top:1px solid var(--line);padding:15px 16px 18px}.details p{font-size:14px;margin-bottom:10px}.links{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0;font-size:13px}.comment{background:#f3f4ed;border-radius:9px;padding:9px 11px;margin:7px 0;overflow-wrap:anywhere}.comment b{font-size:12px}.comment p{margin:3px 0 0;white-space:pre-wrap}.comment .tiny{margin-left:6px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.wide{grid-column:1/-1}.rate-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}.rate-grid select{padding:7px}.subheading{font-weight:750;font-size:13px;margin:14px 0 5px}.inline-form{display:flex;gap:7px;align-items:flex-end;margin-top:10px}.inline-form textarea{min-height:45px}.empty{padding:25px;text-align:center;color:var(--muted);grid-column:1/-1;border:1px dashed var(--line);border-radius:12px}.expand-link{font-weight:650;color:var(--green)}.comparison{overflow:auto;max-width:100%}table{border-collapse:collapse;min-width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top;min-width:105px}thead th{background:#eef2ea}tbody th{min-width:115px;position:sticky;left:0;background:var(--white);z-index:1}.note{background:#edf1e8;border-left:3px solid #8ca995;padding:10px 12px;border-radius:6px;font-size:12px;color:#3d5346}.danger{color:#9d493a}.flash{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);max-width:90vw;background:#173e33;color:white;border-radius:10px;padding:11px 16px;box-shadow:0 6px 25px #0003;z-index:10;font-size:13px}.hidden,[hidden]{display:none!important}footer{margin-top:22px;font-size:12px;color:var(--muted)}dialog{border:1px solid var(--line);border-radius:15px;max-width:min(590px,calc(100% - 24px));width:100%;padding:22px;background:var(--white);color:var(--ink)}dialog::backdrop{background:#142c24a6}dialog .form-grid{margin:12px 0}button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #739c80;outline-offset:3px}
+@media(max-width:740px){.wrap{padding-left:15px;padding-right:15px}.page{padding-top:15px}.hero{padding:28px 0}.box{padding:15px}.identity{grid-template-columns:1fr;gap:9px}.grid{grid-template-columns:1fr}.criteria{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filters{grid-template-columns:1fr 1fr}.filters>label:first-child{grid-column:1/-1}.stat{padding:9px}.stat strong{font-size:21px}.rate-grid{grid-template-columns:repeat(2,1fr)}.form-grid{gap:9px}.card-actions button{flex-grow:1}.hero-actions button{min-height:42px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+<div class="kicker">Ottawa edition &nbsp; / &nbsp; A small-group escape</div>
+<h1>The Retreat Lab</h1>
+<p>Ten starting ideas. Three decision-makers. One great place to get away, have some fun and think together.</p>
+<div class="hero-actions"><button id="share" class="light">Copy invitation link</button><button id="addTop">+ Suggest a resort</button><button id="compareTop">Compare selected</button></div>
+</div></header>
+<main class="wrap page">
+<section class="box identity" aria-label="Your profile">
+<div><label for="nickname">Your nickname (use the same one on every device)</label><input id="nickname" maxlength="32" autocomplete="nickname" placeholder="e.g. Alex"><div class="tiny">No account needed. Use different nicknames for each person.</div></div>
+<div><div class="sync" aria-live="polite"><span class="dot" id="statusDot"></span><strong id="status">Connecting to the shared board...</strong><button id="refresh">Refresh</button></div><p class="tiny" id="syncHelp">All suggestions, votes, visits, ratings and comments sync here. Anyone with the invitation can view and edit the board. Please don't post private information.</p></div>
+</section>
+<section class="box" aria-label="Group results">
+<div class="flex between"><h2>Group pulse</h2><button id="export">Copy group summary</button></div>
+<div class="stats"><div class="stat"><strong id="countSites">10</strong><span>Destinations</span></div><div class="stat"><strong id="countPeople">0</strong><span>Contributors</span></div><div class="stat"><strong id="countVotes">0</strong><span>Total upvotes</span></div></div>
+<div id="leaders" class="leader"><p class="muted">No votes yet. Upvote as many places as you would genuinely consider.</p></div>
+</section>
+<section class="box">
+<div class="flex between"><h2>What matters most?</h2><button id="resetWeights">Reset weights</button></div>
+<p class="muted" style="margin-top:6px">Adjust these sliders to personalize the fit score. Your filters and comparison selections stay on your device. Group votes and submitted ratings are shared.</p>
+<div id="weights" class="criteria"></div>
+<div class="note">Fit combines spa, activities, luxury, intimacy and drive time. The time score is 5/5 at 20 minutes or less, then falls to 0/5 at 100 minutes. Missing ratings are excluded from the weighted average and incomplete resorts sort below complete ones when sorted by fit. Initial scores are subjective estimates; submitted group ratings replace the estimates for the rated criteria. No prices or availability have been verified.</div>
+</section>
+<section aria-label="Resort directory">
+<div class="flex between"><div><h2>Explore the shortlist</h2><div class="tiny">Tap any resort to expand its details and discussion.</div></div><button class="primary" id="add">+ Add a place</button></div>
+<div class="filters">
+<label>Search<input id="search" placeholder="Name, location, activity..." type="search"></label>
+<label>Sort by<select id="sort"><option value="research">Research ranking</option><option value="fit">Personal fit</option><option value="votes">Group upvotes</option><option value="distance">Shortest drive</option><option value="new">Recently suggested</option></select></label>
+<label>Drive limit<select id="limit"><option value="all">All distances</option><option value="60">Up to 60 min</option><option value="75">Up to 75 min</option><option value="90">Up to 90 min</option></select></label>
+</div>
+<div class="toggle-line" style="margin-bottom:13px"><label class="check"><input id="votedOnly" type="checkbox"> Group-voted only</label><label class="check"><input id="visitedOnly" type="checkbox"> Someone's been there</label><button id="expandAll">Expand all</button><button id="collapseAll">Collapse all</button><span class="tiny" id="shown"></span></div>
+<div class="grid" id="cards"></div>
+</section>
+<section class="box" id="compareSection" style="margin-top:18px" aria-label="Side by side comparison">
+<div class="flex between"><h2>Side-by-side comparison</h2><div class="flex"><button id="compareLeaders">Top 3 by votes</button><button id="clearCompare">Clear</button></div></div>
+<p class="muted" style="margin:7px 0 12px">Choose Compare on up to four cards. New suggestions can be compared exactly like the original ten.</p>
+<div id="comparison" class="comparison"></div>
+</section>
+<section class="box"><h2>Before we book</h2><p style="margin:8px 0">Use the comments to gather answers on each finalist.</p><div class="note">Can they host 10–15 overnight guests (individual rooms vs. sharing)? Is there a private meeting room and group dinner? Are spa passes included? Which activities run on our dates? What's the all-in group quote, deposit and cancellation policy?</div></section>
+<footer>Starting research: December 14, 2026. Distances are approximate mapped driving distances and times from Parliament Hill, central Ottawa, excluding traffic delays and stops. Confirm current services, group capacity, dates and availability with the property. Submitted ratings and distances are suggestions, not verified facts. Invitation-only by possession of link, not a password-protected site. Shared records expire one year after the last edit.</footer>
+</main>
+<dialog id="siteDialog"><form id="siteForm"><div class="flex between"><h2 id="dialogTitle">Suggest a resort</h2><button type="button" id="closeDialog" aria-label="Close">×</button></div><p class="muted" style="margin-top:6px">Add what you know. Leave unknown fields blank and fill them in later.</p>
+<div class="form-grid">
+<label class="wide">Resort name<input required name="title" maxlength="90" placeholder="Resort or hotel"></label>
+<label>Location<input name="location" maxlength="90" placeholder="Town, province"></label>
+<label>Website<input name="link" type="url" maxlength="300" placeholder="https://..."></label>
+<label>Distance from Ottawa (km)<input name="km" type="number" min="0" max="2000" step="1" placeholder="Optional"></label>
+<label>Drive time (minutes)<input name="minutes" type="number" min="0" max="1440" step="1" placeholder="Optional"></label>
+<label class="wide">Why it's worth considering<textarea name="description" maxlength="600" placeholder="Spa, rooms, activities, meeting spaces, pros and cons..."></textarea></label>
+</div><div class="subheading">Starting scores (optional)</div><div id="newRatings" class="rate-grid"></div>
+<div class="flex between"><button type="button" id="cancelDialog">Cancel</button><button type="submit" class="primary" id="saveSite">Add to shared board</button></div>
+</form></dialog>
+<div class="flash hidden" id="toast" role="status"></div>
+<script>
+"use strict";
+const BASE=[
+{id:"wakefield",title:"Wakefield Mill Hotel & Spa",location:"Wakefield, QC",km:35,minutes:30,scores:[4,4,4,5],tag:"Best all-around fit",link:"https://wakefieldmill.com/",description:"An intimate historic mill beside a waterfall with 42 rooms, full-service spa, fine dining and private meeting rooms. Gatineau Park hiking, skiing and outdoor adventures.",caveat:"Ask about a private accommodation building or room block and Waterfall Gallery meeting space."},
+{id:"montebello",title:"Fairmont Le Château Montebello",location:"Montebello, QC",km:84,minutes:58,scores:[4,5,5,3],tag:"Best complete resort",link:"https://www.chateau-montebello.com/",description:"Grand log château with enormous fireplace, spa, indoor pool, curling, golf, snowshoeing, skiing and outdoor adventures. Extensive resort and meeting facilities.",caveat:"A larger resort; arrange a private meeting room and dinner. From Nepean it may be closer to 70 minutes."},
+{id:"chelsea",title:"Lofts du Village + Nordik Spa",location:"Chelsea, QC",km:16,minutes:17,scores:[5,4,4,4],tag:"Best spa-centered trip",link:"https://loftsduvillage.ca/",extraLink:"https://chelsea.lenordik.com/",description:"Modern boutique lofts with Nordik Spa-Nature nearby, village restaurants and Gatineau Park. Thermal baths, saunas, relaxation and outdoor activities.",caveat:"Spa and accommodation are separate. Confirm group spa access, meeting space and transport between venues."},
+{id:"cartier",title:"Château Cartier Hotel & Resort",location:"Aylmer, Gatineau, QC",km:8,minutes:13,scores:[5,4,3,3],tag:"Thermal spa + golf",link:"https://www.chateaucartier.com/",extraLink:"https://www.koenaspa.com/",description:"Kōena thermal spa, golf, dining, private meeting facilities and hotel rooms. A very convenient day-and-overnight option.",caveat:"Hotel experience is less secluded and the rooms are less luxurious than the spa."},
+{id:"perth",title:"Perth Parkside Hotel & Spa",location:"Perth, ON",km:86,minutes:64,scores:[4,3,4,4],tag:"Best southwest spa hotel",link:"https://www.perthparkside.com/",description:"Full-service spa, saltwater indoor pool, sauna, meeting facilities and historic Perth. Nearby golf, kayaking, shops and walking.",caveat:"Slightly beyond an hour from downtown, but closer from west Ottawa. Confirm seasonal activities."},
+{id:"strathmere",title:"Strathmere Country Estate",location:"North Gower, ON",km:39,minutes:32,scores:[null,4,3,5],tag:"Private countryside",link:"https://strathmere.com/",description:"200-acre country estate, farm-to-table meals, country accommodation, yoga, campfires and nature. A private-feeling group venue.",caveat:"The previous independent spa operator closed in April 2026; replacement not confirmed. Spa score intentionally unknown."},
+{id:"brookstreet",title:"Brookstreet Hotel",location:"Kanata, ON",km:25,minutes:26,scores:[4,4,4,2],tag:"Best west-end convenience",link:"https://www.brookstreethotel.com/",description:"Full-service spa, golf, pools, games room, fine dining, live jazz and extensive meeting facilities.",caveat:"More of a polished corporate hotel than an isolated countryside retreat."},
+{id:"lac-leamy",title:"Hilton Lac-Leamy",location:"Gatineau, QC",km:6,minutes:14,scores:[4,4,5,2],tag:"Luxury + evening entertainment",link:"https://www.hilton.com/en/hotels/yowhihh-hilton-lac-leamy/",description:"Upscale hotel with large spa, indoor and outdoor pools, casino, entertainment, restaurants and meeting rooms.",caveat:"Excellent amenities but not especially intimate or remote."},
+{id:"calabogie",title:"Calabogie Peaks Resort",location:"Calabogie, ON",km:108,minutes:75,scores:[2,5,3,4],tag:"Best outdoor adventure",link:"https://calabogie.com/",description:"Mountain-and-lake resort with downhill skiing, trails, golf, swimming, beach and seasonal water sports.",caveat:"Less spa-oriented and more rustic; beyond the one-hour downtown target, potentially closer from the west end."},
+{id:"calumet",title:"Calumet Falls Retreat & Spa",location:"Grenville-sur-la-Rouge, QC",km:103,minutes:68,scores:[5,3,4,5],tag:"Most memorable wildcard",link:"https://calumetfalls.com/",description:"Private waterfalls, thermal pools, wellness activities, private chefs and a small-scale retreat atmosphere.",caveat:"Not 15 individual hotel rooms: confirm sleeping arrangements, capacity, private use and transport."}
+].map((s,i)=>({...s,rank:i+1}));
+const LABELS=["Spa","Activities","Luxury","Intimacy","Drive time"], COLORS=["#449d91","#628bc6","#bd934b","#9c7cae","#537c61"];
+const $=id=>document.getElementById(id);
+const key=location.hash.slice(1);
+const validKey=/^[a-f0-9]{48}$/.test(key);
+const scope="retreat-lab:"+key.slice(0,12)+":";
+function saved(k,d){try{return JSON.parse(localStorage.getItem(scope+k))??d}catch{return d}}
+function save(k,v){try{localStorage.setItem(scope+k,JSON.stringify(v))}catch{}}
+const defaults=[5,4,4,5,5];
+let weights=saved("weights",defaults.slice());
+if(!Array.isArray(weights)||weights.length!==5||weights.some(n=>!Number.isFinite(n)||n<0||n>5))weights=defaults.slice();
+let selected=new Set(saved("compare",[]).slice(0,4));
+let opened=new Set(), records=[], ready=false, busy=false, lastRead=0, editId=null, toastTimer=0, signature="", stale=false;
+let drafts=new Map();
+$("nickname").value=saved("name","");
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeLink=x=>{try{const u=new URL(x);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:""}catch{return ""}};
+const nick=()=>$("nickname").value.trim().replace(/[\u0000-\u001f\u007f]/g," ").slice(0,32);
+const member=()=>encodeURIComponent(nick().normalize("NFKC").toLowerCase());
+const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,"0")).join("");
+const num=n=>typeof n==="number"&&Number.isFinite(n);
+const timeScore=m=>num(m)?Math.max(0,Math.min(5,5*(100-m)/80)):null;
+const nice=n=>num(n)?(Number.isInteger(n)?n.toString():n.toFixed(1)):"—";
+const drive=s=>(num(s.km)?s.km+" km":"? km")+" · "+(num(s.minutes)?s.minutes+" min":"? min");
+const act=(s,t)=>records.filter(r=>r.site===s.id&&r.type===t);
+const votes=s=>act(s,"vote").length;
+const mine=(s,t)=>act(s,t).some(r=>r.member===member());
+function sites(){
+  return BASE.concat(records.filter(r=>r.type==="site").map(r=>({id:r.site,title:r.title,location:r.location,link:r.link,description:r.description,km:r.km,minutes:r.minutes,scores:r.scores,tag:"Community suggestion",rank:99,at:r.at,author:r.name,custom:true})));
+}
+function metrics(s){
+  const group=act(s,"rating");
+  return Array.from({length:4},(_,i)=>{
+    const vals=group.map(r=>r.scores?.[i]).filter(num);
+    return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:(s.scores?.[i]??null);
+  }).concat(timeScore(s.minutes));
+}
+function fit(s){
+  const vals=metrics(s);let total=0,used=0,possible=0;
+  vals.forEach((v,i)=>{possible+=weights[i];if(num(v)){used+=weights[i];total+=v*weights[i]}});
+  return {value:used?Math.round(total/used*20):null,complete:used===possible&&used>0};
+}
+function sortSites(a,b,by){
+  if(by==="votes")return votes(b)-votes(a)||sortSites(a,b,"fit");
+  if(by==="distance")return (a.minutes??9999)-(b.minutes??9999)||a.rank-b.rank;
+  if(by==="new")return (b.at||0)-(a.at||0)||a.rank-b.rank;
+  if(by==="fit"){const x=fit(a),y=fit(b);return Number(y.complete)-Number(x.complete)||(y.value??-1)-(x.value??-1)||a.rank-b.rank}
+  return a.rank-b.rank||(b.at||0)-(a.at||0);
+}
+function notify(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hidden"),4200)}
+function status(message,type){$("status").textContent=message;$("statusDot").className="dot "+(type||"")}
+async function request(payload){
+  const res=await fetch("/api/retreat-lab",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,...payload}),cache:"no-store"});
+  let data;try{data=await res.json()}catch{throw Error("Shared board is unavailable ("+res.status+").")}
+  if(!res.ok)throw Error(data.error||"Shared board unavailable.");
+  if(!Array.isArray(data.records))throw Error("Invalid board response.");
+  return data.records;
+}
+function updateRecords(data,force){
+  records=data.filter(r=>r&&typeof r==="object");
+  const sig=JSON.stringify(records.map(r=>JSON.stringify(r)).sort());
+  if(force||sig!==signature){signature=sig;stale=false;render()} 
+}
+function rememberDrafts(){
+  document.querySelectorAll("textarea[data-comment]").forEach(t=>{if(t.value)drafts.set(t.dataset.comment,t.value);else drafts.delete(t.dataset.comment)});
+}
+async function refresh(force=false){
+  if(!validKey||busy)return;
+  if(!force&&(document.hidden||document.querySelector("#siteDialog[open]")||document.activeElement?.matches("input,textarea,select")))return;
+  busy=true;
+  try{
+    const data=await request({op:"read"});ready=true;lastRead=Date.now();status("Shared board connected","good");
+    updateRecords(data,force);
+  }catch(e){ready=false;status(e.message,"bad");render()}
+  finally{busy=false}
+}
+function requireName(){if(!nick()){notify("Choose your nickname first.");$("nickname").focus();return false}save("name",nick());return true}
+async function mutate(payload){
+  if(!validKey){notify("Open the full invitation link to collaborate.");return false}
+  if(!requireName())return false;
+  if(busy){notify("The board is syncing. Try again in a moment.");return false}
+  busy=true;status("Saving to shared board...");
+  try{const data=await request({...payload,name:nick()});ready=true;lastRead=Date.now();status("Shared board connected","good");updateRecords(data,true);return true}
+  catch(e){status(e.message,"bad");notify(e.message);return false}
+  finally{busy=false}
+}
+function bar(v,i){
+  const parts=Array.from({length:5},(_,j)=>'<span><i style="width:'+Math.max(0,Math.min(100,(v===null?0:v-j)*100))+'%;background:'+COLORS[i]+'"></i></span>').join("");
+  return '<div class="bar"><span>'+LABELS[i]+'</span><div class="segments" role="img" aria-label="'+esc(num(v)?nice(v)+" out of 5":"Unknown")+'">'+parts+'</div><span class="value">'+(num(v)?nice(v)+"/5":"N/A")+'</span></div>';
+}
+function ratingFields(values,cls){
+  return LABELS.slice(0,4).map((l,i)=>'<label>'+l+'<select '+cls+'="'+i+'"><option value="">Unknown</option>'+[0,1,2,3,4,5].map(n=>'<option value="'+n+'"'+(values?.[i]===n?' selected':'')+'>'+n+'/5</option>').join("")+'</select></label>').join("");
+}
+function readRates(el,attr){return Array.from(el.querySelectorAll("["+attr+"]")).map(x=>x.value===""?null:Number(x.value))}
+function participants(rs){const m=new Map();rs.forEach(r=>{if(r.member&&r.name)m.set(r.member,r.name)});return [...m.values()]}
+function renderGroup(ss){
+  $("countSites").textContent=ss.length;
+  $("countPeople").textContent=participants(records).length;
+  $("countVotes").textContent=records.filter(r=>r.type==="vote").length;
+  const top=ss.filter(s=>votes(s)>0).sort((a,b)=>sortSites(a,b,"votes")).slice(0,5);
+  $("leaders").innerHTML=top.length?top.map(s=>'<div class="leadrow"><a href="#card-'+esc(s.id)+'" data-jump="'+esc(s.id)+'">'+esc(s.title)+'</a><div class="track"><i style="width:'+100*votes(s)/Math.max(3,votes(top[0]))+'%"></i></div><b>'+votes(s)+'</b></div>').join(""):'<p class="muted">No votes yet. Upvote as many places as you would genuinely consider.</p>';
+}
+function card(s,index){
+  const m=metrics(s),f=fit(s),v=act(s,"vote"),visited=act(s,"visited"),comments=act(s,"comment").sort((a,b)=>a.at-b.at), ratings=act(s,"rating");
+  const ownRate=ratings.find(r=>r.member===member());
+  const link=safeLink(s.link), extra=safeLink(s.extraLink), map="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(s.title+" "+(s.location||""));
+  const people=xs=>esc(participants(xs).join(", "));
+  return '<article class="resort" id="card-'+esc(s.id)+'" data-id="'+esc(s.id)+'"><details '+(opened.has(s.id)?"open":"")+'><summary><div class="topline"><div class="rank">'+(index+1)+'</div><div class="rtitle"><h3>'+esc(s.title)+'</h3><div class="tiny">'+esc(s.location||"Location to be added")+'</div></div><div class="score">'+(f.value??"—")+'<span>'+(f.complete?"Fit /100":"Provisional")+'</span></div></div><div class="meta"><span class="tag">'+esc(s.tag)+'</span><span class="tag '+(num(s.minutes)&&s.minutes<=60?"":"warn")+'">'+esc(drive(s))+'</span>'+(s.custom?'<span class="tag">Added by '+esc(s.author)+'</span>':'')+'</div><div class="bars">'+m.map(bar).join("")+'</div><div class="rowbottom"><span>'+votes(s)+' upvote'+(votes(s)===1?'':'s')+' · '+comments.length+' comment'+(comments.length===1?'':'s')+' · '+visited.length+' visited</span><span class="expand-link">Details ▾</span></div></summary><div class="details"><p>'+esc(s.description||"No details yet — add some in the discussion.")+'</p>'+(s.caveat?'<div class="note">'+esc(s.caveat)+'</div>':'')+'<div class="links">'+(link?'<a href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Official site ↗</a>':'')+(extra?'<a href="'+esc(extra)+'" target="_blank" rel="noopener noreferrer">Spa website ↗</a>':'')+'<a href="'+esc(map)+'" target="_blank" rel="noopener noreferrer">Find on map ↗</a>'+(s.custom?'<button data-action="edit" data-site="'+esc(s.id)+'">Edit resort details</button>':'')+'</div><div class="tiny"><b>Upvoted by:</b> '+(people(v)||"Nobody yet")+'<br><b>Been there:</b> '+(people(visited)||"Nobody yet")+'</div><div class="subheading">Your own ratings</div><div class="tiny">'+ratings.length+' contributor'+(ratings.length===1?'':'s')+' rated this place. Shared ratings replace research estimates for each rated criterion.</div><div class="rate-grid" data-ratingbox="'+esc(s.id)+'">'+ratingFields(ownRate?.scores||[],"data-rate")+'</div><button data-action="rating" data-site="'+esc(s.id)+'">Save my ratings</button><div class="subheading">Discussion ('+comments.length+')</div>'+(comments.map(c=>'<div class="comment"><b>'+esc(c.name)+'</b><span class="tiny">'+esc(new Date(c.at).toLocaleDateString("en-CA",{month:"short",day:"numeric"}))+'</span><p>'+esc(c.comment)+'</p></div>').join("")||'<p class="muted">What should we know about this place?</p>')+'<form class="inline-form" data-commentform="'+esc(s.id)+'"><textarea data-comment="'+esc(s.id)+'" maxlength="800" required placeholder="Share an idea, experience or question..." aria-label="Your comment">'+esc(drafts.get(s.id)||"")+'</textarea><button type="submit">Post</button></form></div></details><div class="card-actions"><button data-action="vote" data-site="'+esc(s.id)+'" class="'+(mine(s,"vote")?"active":"")+'" aria-pressed="'+mine(s,"vote")+'">'+(mine(s,"vote")?"▲ Upvoted":"△ Upvote")+' ('+votes(s)+')</button><button data-action="visited" data-site="'+esc(s.id)+'" class="'+(mine(s,"visited")?"active":"")+'" aria-pressed="'+mine(s,"visited")+'">'+(mine(s,"visited")?"✓ Been there":"□ Been there")+'</button><button data-action="compare" data-site="'+esc(s.id)+'" class="'+(selected.has(s.id)?"active":"")+'" aria-pressed="'+selected.has(s.id)+'">'+(selected.has(s.id)?"✓ Compare":"Compare")+'</button></div></article>';
+}
+function renderCompare(ss){
+  const list=[...selected].map(id=>ss.find(s=>s.id===id)).filter(Boolean);
+  $("compareTop").textContent="Compare selected ("+list.length+")";
+  if(!list.length){$("comparison").innerHTML='<div class="empty">Select two to four destinations above to compare them here.</div>';return}
+  const rows=[["Location",s=>s.location||"—"],["Distance from Ottawa",s=>drive(s)],["Personal fit",s=>(fit(s).value??"—")+(fit(s).complete?" /100":" (provisional)")],...LABELS.map((l,i)=>[l,s=>num(metrics(s)[i])?nice(metrics(s)[i])+"/5":"Unknown"]),["Upvotes",s=>votes(s)],["Been there",s=>participants(act(s,"visited")).join(", ")||"—"],["Key details",s=>s.description||"—"],["Things to confirm",s=>s.caveat||"Check rooms, meeting spaces, spa and availability."]];
+  $("comparison").innerHTML='<table><thead><tr><th>Criterion</th>'+list.map(s=>'<th>'+esc(s.title)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th>'+list.map(s=>'<td>'+esc(r[1](s))+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+}
+function render(){
+  rememberDrafts();
+  const ss=sites();renderGroup(ss);renderCompare(ss);
+  const q=$("search").value.toLowerCase().trim(), limit=$("limit").value, sort=$("sort").value;
+  const filtered=ss.filter(s=>(!q||[s.title,s.location,s.description,s.tag,s.caveat].join(" ").toLowerCase().includes(q))&&(limit==="all"||(num(s.minutes)&&s.minutes<=Number(limit)))&&(!$("votedOnly").checked||votes(s)>0)&&(!$("visitedOnly").checked||act(s,"visited").length>0)).sort((a,b)=>sortSites(a,b,sort));
+  $("shown").textContent=filtered.length+" of "+ss.length+" shown";
+  $("cards").innerHTML=filtered.length?filtered.map(card).join(""):'<div class="empty">No destinations match those filters. Try changing the drive limit or search.</div>';
+  $("cards").querySelectorAll("details").forEach(d=>d.addEventListener("toggle",()=>{const id=d.closest("article").dataset.id;if(d.open)opened.add(id);else opened.delete(id)}));
+  $("cards").querySelectorAll("[data-commentform]").forEach(f=>f.addEventListener("submit",async e=>{e.preventDefault();const t=f.querySelector("textarea"), id=f.dataset.commentform, comment=t.value.trim();if(!comment)return;const ok=await mutate({op:"comment",site:id,id:uid(),comment});if(ok){drafts.delete(id);const next=$("cards").querySelector('textarea[data-comment="'+id+'"]');if(next)next.value="";notify("Comment posted.")}}));
+}
+function openSite(id){
+  if(!validKey){notify("Open the full invitation link to suggest resorts.");return}
+  if(!requireName())return;
+  const s=id?sites().find(x=>x.id===id):null;
+  if(id&&!s?.custom)return;
+  editId=id||null;const f=$("siteForm");f.reset();
+  $("dialogTitle").textContent=id?"Edit suggested resort":"Suggest a resort";
+  $("saveSite").textContent=id?"Save changes":"Add to shared board";
+  for(const k of ["title","location","link","km","minutes","description"])f.elements.namedItem(k).value=s?.[k]??"";
+  $("newRatings").innerHTML=ratingFields(s?.scores||[],"data-newrate");
+  $("siteDialog").showModal();f.elements.namedItem("title").focus();
+}
+$("siteForm").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget, button=$("saveSite");if(button.disabled)return;
+  const v=k=>f.elements.namedItem(k).value.trim(),n=k=>v(k)===""?null:Number(v(k));
+  button.disabled=true;
+  try{const id=editId||uid(),ok=await mutate({op:editId?"edit":"add",site:id,details:{title:v("title"),location:v("location"),link:v("link"),description:v("description"),km:n("km"),minutes:n("minutes"),scores:readRates(f,"data-newrate")}});
+  if(ok){$("siteDialog").close();opened.add(id);$("search").value="";$("limit").value="all";$("votedOnly").checked=false;$("visitedOnly").checked=false;$("sort").value="new";render();document.getElementById("card-"+id)?.scrollIntoView({block:"start"});notify("Resort saved to the shared board.")}}
+  finally{button.disabled=false}
+});
+$("cards").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-action]");if(!b)return;
+  const id=b.dataset.site,s=sites().find(x=>x.id===id);if(!s)return;
+  const op=b.dataset.action;
+  if(op==="compare"){if(selected.has(id))selected.delete(id);else if(selected.size<4)selected.add(id);else{notify("Choose up to four resorts to compare.");return}save("compare",[...selected]);render();return}
+  if(op==="edit"){openSite(id);return}
+  if(op==="rating"){await mutate({op:"rating",site:id,scores:readRates($("card-"+id),"data-rate")});return}
+  if(op==="vote"||op==="visited")await mutate({op,site:id,on:!mine(s,op)});
+});
+$("leaders").addEventListener("click",e=>{
+  const a=e.target.closest("[data-jump]");if(!a)return;e.preventDefault();$("search").value="";$("limit").value="all";$("votedOnly").checked=false;$("visitedOnly").checked=false;opened.add(a.dataset.jump);render();$("card-"+a.dataset.jump)?.scrollIntoView({block:"start"});
+});
+function renderWeights(){
+  $("weights").innerHTML=LABELS.map((l,i)=>'<div class="criterion"><label for="w'+i+'">'+l+' <output id="o'+i+'">'+weights[i]+'</output></label><input type="range" id="w'+i+'" min="0" max="5" step="1" value="'+weights[i]+'" aria-label="'+l+' importance"></div>').join("");
+  LABELS.forEach((l,i)=>$("w"+i).addEventListener("input",e=>{weights[i]=Number(e.target.value);$("o"+i).textContent=weights[i];save("weights",weights);render()}));
+}
+async function copyText(text){
+  try{await navigator.clipboard.writeText(text);notify("Copied!")}catch{const t=document.createElement("textarea");t.value=text;document.body.append(t);t.select();const ok=document.execCommand("copy");t.remove();notify(ok?"Copied!":"Copy from your browser address bar.")}
+}
+$("share").onclick=()=>validKey?copyText(location.origin+location.pathname+"#"+key):notify("This page needs its full invitation link.");
+$("export").onclick=()=>{
+  const ss=sites().sort((a,b)=>sortSites(a,b,"votes"));
+  copyText("RETREAT LAB — group summary\n"+(ready?"":"(Shared data not currently connected; may be out of date.)\n")+ss.map(s=>s.title+" — "+drive(s)+" — "+votes(s)+" vote(s)"+(participants(act(s,"visited")).length?" — visited by "+participants(act(s,"visited")).join(", "):"")).join("\n")+"\n\nBoard: "+location.origin+location.pathname+"#"+key);
+};
+$("nickname").addEventListener("change",()=>{save("name",nick());render()});
+$("resetWeights").onclick=()=>{weights=defaults.slice();save("weights",weights);renderWeights();render()};
+["search","sort","limit","votedOnly","visitedOnly"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",render));
+$("refresh").onclick=()=>refresh(true);
+$("add").onclick=$("addTop").onclick=()=>openSite(null);
+$("closeDialog").onclick=$("cancelDialog").onclick=()=>$("siteDialog").close();
+$("compareTop").onclick=()=>$("compareSection").scrollIntoView({block:"start"});
+$("clearCompare").onclick=()=>{selected.clear();save("compare",[]);render()};
+$("compareLeaders").onclick=()=>{const ss=sites().sort((a,b)=>sortSites(a,b,"votes"));selected=new Set(ss.slice(0,3).map(s=>s.id));save("compare",[...selected]);render()};
+$("expandAll").onclick=()=>{document.querySelectorAll("#cards details").forEach(d=>{opened.add(d.closest("article").dataset.id);d.open=true})};
+$("collapseAll").onclick=()=>{opened.clear();document.querySelectorAll("#cards details").forEach(d=>d.open=false)};
+renderWeights();render();
+if(validKey){refresh(true);setInterval(()=>{if(!document.hidden&&Date.now()-lastRead>18000)refresh()},20000);window.addEventListener("focus",()=>refresh())}
+else{status("Full invitation link required for collaboration","bad");$("syncHelp").textContent="You can browse the original research, but votes, visits and new suggestions need the full invitation link."}
+</script>
+</body>
+</html>
