@@ -4,15 +4,15 @@ import Image from "next/image";
 import { getProjects, allTags } from "@/lib/content";
 import { Container, Eyebrow, PageHeader, Split, SectionTitle } from "@/components/ui";
 import { ProjectBrowser } from "@/components/ProjectBrowser";
-import { statusLabel } from "@/components/ProjectCard";
+import { projectHref, statusLabel } from "@/components/ProjectCard";
 
 export const metadata: Metadata = {
   title: "Experiment",
-  description: "Companies, robots, world models, physics sims. Built to experiment.",
+  description: "Companies, robots, world models, games. Built to experiment.",
 };
 
 export default function ExperimentPage() {
-  const all = getProjects();
+  const all = getProjects().filter((p) => p.meta.door !== "wonder");
   const isCompany = (p: (typeof all)[number]) => p.meta.tags.includes("Companies");
   const projects = all.filter((p) => !isCompany(p));
   const companies = all.filter(isCompany);
@@ -25,13 +25,13 @@ export default function ExperimentPage() {
       <PageHeader
         eyebrow="Experiment"
         title="Built to experiment."
-        lede="Companies, robots, world models, physics sims. Some of these made money. Most of them made me happy. All of them taught me something."
+        lede="Companies, robots, world models, games. Some of these made money. Most of them made me happy. All of them taught me something."
       />
 
       {featured ? (
         <Container className="pb-8">
           <Link
-            href={`/experiment/${featured.meta.slug}`}
+            href={projectHref(featured.meta)}
             className="grid grid-cols-1 items-center gap-6 rounded-md bg-ink p-7 text-paper md:grid-cols-12 md:p-10"
           >
             <div className="flex flex-col gap-3.5 md:col-span-7">

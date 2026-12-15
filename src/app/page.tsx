@@ -8,15 +8,20 @@ import giveback from "../../content/giveback.json";
 import book from "../../content/book.json";
 
 export default function Home() {
-  const projects = getProjects().filter((p) => p.meta.status === "active").slice(0, 3);
+  const all = getProjects();
+  const projects = all.filter((p) => p.meta.status === "active" && p.meta.door !== "wonder").slice(0, 3);
+  const questions = all.filter((p) => p.meta.door === "wonder");
+  const clock = questions.find((p) => p.meta.slug === "simulation-clock");
   const essays = getEssays({ includeDrafts: true }).slice(0, 3);
   const now = getMarkdown("now.md").data as { word: string; building: string; where: string; updated: string };
   const [thisYear, ...pastYears] = site.wordOfTheYear;
 
   const doorItems: Record<string, { label: string; href: string }[]> = {
     wonder: [
+      ...(clock ? [{ label: "Do we live in a simulation? The Simulation Clock", href: "/wonder/simulation-clock" }] : []),
+      ...questions.filter((p) => p !== clock).slice(0, 1).map((p) => ({ label: p.meta.title, href: `/wonder/${p.meta.slug}` })),
       { label: `${book.eyebrow}: ${book.title}`, href: "/wonder" },
-      ...essays.slice(0, 2).map((e) => ({ label: e.meta.title, href: e.meta.draft ? "/wonder" : `/wonder/${e.meta.slug}` })),
+      ...essays.slice(0, 1).map((e) => ({ label: e.meta.title, href: e.meta.draft ? "/wonder" : `/wonder/${e.meta.slug}` })),
     ],
     experiment: projects.map((p) => ({ label: p.meta.title, href: `/experiment/${p.meta.slug}` })),
     "all-of-it": [

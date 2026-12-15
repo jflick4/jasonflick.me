@@ -1,6 +1,7 @@
 ---
 title: Project Indra
 summary: A simulated active medium where spirals, stripes and self-healing structures all turn out to be governed by one length scale, λ*. From local rules toward a material universe with a single constant.
+door: wonder
 status: active
 tags: [Physics, AI]
 featured: true

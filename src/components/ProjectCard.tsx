@@ -16,11 +16,16 @@ export function statusLabel(s: ProjectMeta["status"]) {
   return STATUS_LABEL[s];
 }
 
+/** Where a project's page lives: Wonder for the questions, Experiment for everything else. */
+export function projectHref(meta: Pick<ProjectMeta, "slug" | "door">) {
+  return `/${meta.door === "wonder" ? "wonder" : "experiment"}/${meta.slug}`;
+}
+
 export function ProjectCard({ meta }: { meta: ProjectMeta }) {
   const live = meta.status === "active" || meta.status === "ongoing";
   return (
     <Link
-      href={`/experiment/${meta.slug}`}
+      href={projectHref(meta)}
       className="flex min-h-[300px] flex-col gap-3.5 rounded-md bg-card p-7 transition-colors hover:bg-card-deep"
     >
       {meta.image ? (

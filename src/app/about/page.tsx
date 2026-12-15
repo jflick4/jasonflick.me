@@ -95,6 +95,10 @@ export default function AboutPage() {
               <Link href="/experiment" className="border-b border-accent text-accent">
                 Experiment
               </Link>
+              ; the physics and the math live under{" "}
+              <Link href="/wonder" className="border-b border-accent text-accent">
+                Wonder
+              </Link>
               .
             </p>
           </section>

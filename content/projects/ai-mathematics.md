@@ -1,6 +1,7 @@
 ---
 title: AI-solved mathematics
 summary: Working alongside AI systems on open mathematical problems — and documenting what it looks like when a machine does the part that used to take a human a decade.
+door: wonder
 status: active
 tags: [AI, Math]
 order: 4

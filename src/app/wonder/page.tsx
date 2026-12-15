@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getEssays, formatDate } from "@/lib/content";
+import { getEssays, getProjects, formatDate } from "@/lib/content";
 import { Container, Eyebrow, PageHeader, Split, SectionTitle, Button } from "@/components/ui";
+import { ProjectCard } from "@/components/ProjectCard";
 import book from "../../../content/book.json";
 
 export const metadata: Metadata = {
   title: "Wonder",
-  description: "Essays, physics, consciousness, and the questions Jason Flick can't put down.",
+  description: "Physics, math, the simulation question, and essays on what Jason Flick can't put down.",
 };
 
 export default function WonderPage() {
+  const questions = getProjects().filter((p) => p.meta.door === "wonder");
   const published = getEssays();
   const drafts = getEssays({ includeDrafts: true }).filter((e) => e.meta.draft);
 
@@ -18,8 +20,26 @@ export default function WonderPage() {
       <PageHeader
         eyebrow="Wonder"
         title="Wired to wonder."
-        lede="Essays and notes on physics, consciousness, building things, and the questions I can't put down. Written slowly. Updated when I change my mind."
+        lede="Physics, math, consciousness, and the questions I can't put down. Some I chase with simulations and AI labs, some with essays. All of it gets updated when I change my mind."
       />
+
+      {/* The questions being worked on */}
+      {questions.length ? (
+        <Container className="pb-14">
+          <div className="flex flex-col gap-2 pb-6">
+            <h2 className="font-display text-[32px] font-normal tracking-[-0.01em]">Open questions</h2>
+            <span className="max-w-[640px] text-sm leading-relaxed text-muted">
+              Do we live in a simulation? Why does the universe like the shapes it likes? What happens when a
+              machine does the math? The ones I&apos;m actually running experiments on.
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            {questions.map((p) => (
+              <ProjectCard key={p.meta.slug} meta={p.meta} />
+            ))}
+          </div>
+        </Container>
+      ) : null}
 
       {/* The book */}
       <Container className="pb-14">
@@ -69,7 +89,7 @@ export default function WonderPage() {
         ) : (
           <div className="rounded-md bg-card p-8">
             <p className="font-display text-[24px] font-light leading-snug">
-              Nothing published yet. The first few are in the works, below.
+              No essays published yet. The first few are in the works, below.
             </p>
           </div>
         )}

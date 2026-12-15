@@ -1,6 +1,7 @@
 ---
 title: The P = NP lab
 summary: An autonomous research lab on my desktop that assumes, for the sake of argument, that P = NP, and then goes looking for the mechanism. Mostly it finds walls. That's the point of writing them down.
+door: wonder
 status: active
 tags: [AI, Math]
 order: 4.5

@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   async redirects() {
     return [
+      // The physics and math work moved from Experiment to Wonder.
+      ...["indra", "ai-mathematics", "sat-lab", "simulation-clock"].map((slug) => ({
+        source: `/experiment/${slug}`,
+        destination: `/wonder/${slug}`,
+        permanent: true,
+      })),
       { source: "/experiment/large-world-model", destination: "/experiment/robot-arm", permanent: true },
       { source: "/experiment/dobot-magician-python", destination: "/experiment/robot-arm", permanent: true },
     ];

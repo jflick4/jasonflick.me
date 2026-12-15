@@ -1,6 +1,7 @@
 ---
 title: The Simulation Clock
 summary: A Drake-style equation for the odds that we live in a simulation, wired to real physics results so the number can move as evidence comes in. Today it reads about 7%.
+door: wonder
 status: active
 tags: [Physics, Math, AI]
 order: 4.6

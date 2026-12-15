@@ -11,6 +11,8 @@ export interface ProjectMeta {
   title: string;
   summary: string;
   status: ProjectStatus;
+  /** Which door the project lives behind. Defaults to Experiment. */
+  door?: "wonder" | "experiment";
   tags: string[];
   year?: string;
   featured?: boolean;
