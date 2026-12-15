@@ -1,6 +1,6 @@
 ---
-title: The Simulation Clock
-summary: A Drake-style equation for the odds that we live in a simulation, wired to real physics results so the number can move as evidence comes in. Today it reads about 7%.
+title: Do we live in a simulation?
+summary: The Simulation Clock is a Drake-style equation for the odds, wired to real physics results so the number can move as evidence comes in. Today it reads about 7%.
 door: wonder
 status: active
 tags: [Physics, Math, AI]
@@ -58,6 +58,19 @@ The short version:
   - we build conscious simulations ourselves;
   - someone finds a real glitch;
   - you fully adopt the self-indication assumption, which favours worlds with more observers in them.
+
+## Which way is it trending?
+
+A reading only means something next to earlier ones, and the clock is new. So I ran the same model backwards. For each decade since 1926, the dials are set to what someone could have defended at the time, and the evidence log is cut off at that year. Then it runs forwards ten years.
+
+![A hundred years of the odds, and the next ten: the clock's reading back-cast for each decade from 1926, with a projection to 2036](/simulation-clock/simulation-history.png)
+
+- **For eighty years it only went up.** It starts under a tenth of a percent in 1926 and climbs about a point a decade. No experiment was involved. Turing, ENIAC, Moore's law and Feynman just made the idea thinkable.
+- **It peaked near 8% around 2006 to 2016.** Then the first searches that could have caught a glitch started coming back empty. Eight of them have taken about 1.2 points off. That is the only data in the whole curve.
+- **The next ten years are a tug of war.** AI is making machine consciousness a live question, which pushes the dials up faster than empty searches pull them down. The best guess for 2036 is about 8.4%. If nothing moves but the searches, it's about 6%.
+- **Two things would end the slow drift.** If we build minds we judge conscious, the reading jumps to about 50%. If someone finds a real glitch, about 87%.
+
+The past dial settings are judgments, and they are the whole of the back-cast. They are listed decade by decade on [the clock itself](/simulation-clock), so you can argue with each one.
 
 ## The rules
 

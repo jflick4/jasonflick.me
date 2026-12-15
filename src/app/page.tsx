@@ -18,7 +18,7 @@ export default function Home() {
 
   const doorItems: Record<string, { label: string; href: string }[]> = {
     wonder: [
-      ...(clock ? [{ label: "Do we live in a simulation? The Simulation Clock", href: "/wonder/simulation-clock" }] : []),
+      ...(clock ? [{ label: clock.meta.title, href: "/wonder/simulation-clock" }] : []),
       ...questions.filter((p) => p !== clock).slice(0, 1).map((p) => ({ label: p.meta.title, href: `/wonder/${p.meta.slug}` })),
       { label: `${book.eyebrow}: ${book.title}`, href: "/wonder" },
       ...essays.slice(0, 1).map((e) => ({ label: e.meta.title, href: e.meta.draft ? "/wonder" : `/wonder/${e.meta.slug}` })),

@@ -29,8 +29,8 @@ export default function WonderPage() {
           <div className="flex flex-col gap-2 pb-6">
             <h2 className="font-display text-[32px] font-normal tracking-[-0.01em]">Open questions</h2>
             <span className="max-w-[640px] text-sm leading-relaxed text-muted">
-              Do we live in a simulation? Why does the universe like the shapes it likes? What happens when a
-              machine does the math? The ones I&apos;m actually running experiments on.
+              The questions I&apos;m not just reading about. Each of these has a model, a lab or a simulation
+              running behind it.
             </span>
           </div>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
