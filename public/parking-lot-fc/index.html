@@ -223,6 +223,19 @@ body.quad #hud4{display:grid}
 #scrTitle .logo{gap:9px}
 .gmg{gap:6px}
 #scrTitle::after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none}
+.logo .ed{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.logo .ed:active{transform:scale(.96)}
+.ed .bulb{position:absolute;width:5px;height:5px;border-radius:50%;margin:-2.5px 0 0 -2.5px;background:var(--b);box-shadow:0 0 6px var(--b),0 0 2px #fff;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){.ed .bulb{animation:bulb 1.2s steps(1) infinite}.ed .bulb:nth-child(even){animation-delay:-.6s}}
+@keyframes bulb{50%{background:#2a2024;box-shadow:none}}
+.ed.goo::after{content:'🫠';position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:14px}
+/* the goo easter egg: deliberately NOT 8-bit. Smooth, glossy, high-res. */
+#goo{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none;touch-action:none}
+#goo.live{pointer-events:auto}
+#goo[hidden],#gooX[hidden],#gooTip[hidden]{display:none}
+#gooX{position:fixed;z-index:61;top:max(14px,env(safe-area-inset-top,0px));right:14px;padding:10px 16px;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);color:#fff;font:600 15px/1 -apple-system,system-ui,Segoe UI,sans-serif;letter-spacing:0;text-shadow:0 1px 2px rgba(0,0,0,.4);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#gooTip{position:fixed;z-index:61;left:50%;bottom:max(24px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:10px 18px;border-radius:999px;background:rgba(10,10,20,.45);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font:500 14px/1.2 -apple-system,system-ui,Segoe UI,sans-serif;white-space:nowrap;animation:gooTip 4s ease both}
+@keyframes gooTip{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 .hol-xmas .logo .l1{color:#fff;text-shadow:0 0 6px #ff3048,0 0 14px #ff3048,0 0 30px rgba(54,217,106,.55)}
 .hol-xmas .logo .l2{background:#d0203a;color:#fff;box-shadow:4px 4px 0 #0b3a1e}
 .hol-xmas .logo .v2{color:#fff;opacity:.85}
@@ -381,7 +394,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="logo">
       <div class="l1">PARKING LOT</div>
       <div class="l2">F.C.<span class="v2">V3</span></div>
-      <div class="ed" id="edition">HOLIDAY EDITION</div>
+      <div class="ed" id="edition" role="button" tabindex="0">HOLIDAY EDITION</div>
       <p>Street soccer after dark. Your car = boot.</p>
     </div>
     <div class="gm" id="gmTitle"></div>
@@ -568,6 +581,9 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
   </div>
 </section>
 
+<canvas id="goo" hidden></canvas>
+<button id="gooX" type="button" hidden>✕&nbsp; Clean up</button>
+<div id="gooTip" hidden>Tilt your phone · drag the goo · shake it</div>
 <script>
 (() => {
 'use strict';
@@ -575,6 +591,12 @@ const $ = id => document.getElementById(id);
 const HOLIDAY = new Date() < new Date(2027, 0, 1) ? 'xmas' : 'ny';         // V3: Christmas until New Year's Day (the phone's own clock), then 2027
 document.documentElement.classList.add('hol-' + HOLIDAY);
 $('edition').textContent = HOLIDAY === 'xmas' ? '🎄 HOLIDAY EDITION 🎄' : '✨ 2027 EDITION ✨';
+{ // blinky lights round the edition badge
+  const ed = $('edition'), cols = HOLIDAY === 'xmas' ? ['#ff4054', '#36d96a', '#ffd23a', '#36a9ff'] : ['#ffd23a', '#ffffff', '#ff5fc8', '#5fd4ff'], pts = [];
+  for (let k = 0; k <= 10; k++) pts.push([k * 10, 0], [k * 10, 100]);
+  pts.push([0, 50], [100, 50]);
+  pts.forEach(([x, y], k) => { const b = document.createElement('i'); b.className = 'bulb'; b.style.left = x + '%'; b.style.top = y + '%'; b.style.setProperty('--b', cols[k % cols.length]); ed.appendChild(b); });
+}
 
 /* ================= world constants ================= */
 /* The pitch is data. `duel` is the 2-player portrait pitch; `quad` is a square pitch with a small goal on each of
@@ -1450,6 +1472,116 @@ function makeBackground(T) {
   return c;
 }
 
+/* ================= GOO: the holiday easter egg =================
+   Tap the edition badge. Hundreds of particles pour out as one glossy liquid: a tiny particle fluid (pressure + cohesion +
+   viscosity on a spatial hash), drawn as a metaball field that is lit per pixel (normals from the field, a key light and a
+   specular hot spot), then smoothed up to full screen. Gravity follows the phone's tilt; fingers shove it; a shake splashes it.
+   Once found it stays unlocked: every goal after that splatters goo down the screen. */
+const GOO = { on: false, live: false, P: [], gx: 0, gy: 0.2, ptr: null, raf: 0, t: 0, drain: false, cv: null, sc: null, sx: null, img: null, W: 0, H: 0, k: 2 };
+function gooSize() {
+  const c = $('goo'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  GOO.W = innerWidth; GOO.H = innerHeight; c.width = Math.round(GOO.W * dpr); c.height = Math.round(GOO.H * dpr);
+  GOO.cv = c.getContext('2d'); GOO.cv.setTransform(dpr, 0, 0, dpr, 0, 0); GOO.cv.imageSmoothingEnabled = true; GOO.cv.imageSmoothingQuality = 'high';
+  GOO.fw = Math.ceil(GOO.W / GOO.k); GOO.fh = Math.ceil(GOO.H / GOO.k);
+  GOO.sc = document.createElement('canvas'); GOO.sc.width = GOO.fw; GOO.sc.height = GOO.fh; GOO.sx = GOO.sc.getContext('2d');
+  GOO.img = GOO.sx.createImageData(GOO.fw, GOO.fh); GOO.F = new Float32Array(GOO.fw * GOO.fh); GOO.Hf = new Float32Array(GOO.fw * GOO.fh);
+}
+function gooAdd(x, y, n, spread, vy) {
+  for (let i = 0; i < n && GOO.P.length < 520; i++) GOO.P.push({ x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * spread, vx: (Math.random() - 0.5) * 3, vy: vy + (Math.random() - 0.5) * 2, h: (GOO.t * 140 + Math.random() * 25) % 360 });
+}
+function gooStep() {
+  const P = GOO.P, n = P.length, h = 14, h2 = h * h, grid = new Map(), W = GOO.W, H = GOO.H;
+  for (let i = 0; i < n; i++) { const p = P[i], key = ((p.x / h) | 0) * 4096 + ((p.y / h) | 0); let c = grid.get(key); if (!c) grid.set(key, c = []); c.push(i); }
+  for (let i = 0; i < n; i++) {
+    const p = P[i], cx = (p.x / h) | 0, cy = (p.y / h) | 0;
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      const c = grid.get((cx + ox) * 4096 + cy + oy); if (!c) continue;
+      for (const j of c) {
+        if (j <= i) continue;
+        const q = P[j], dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
+        if (d2 >= h2 || d2 < 1e-6) continue;
+        const d = Math.sqrt(d2), u = 1 - d / h, nx = dx / d, ny = dy / d;
+        const f = u * u * 5.5 - (d > h * 0.6 ? u * 0.35 : 0);              // push apart when squeezed, pull together at the edge: goo
+        p.x -= nx * f; p.y -= ny * f; q.x += nx * f; q.y += ny * f;
+        const rvx = q.vx - p.vx, rvy = q.vy - p.vy, vis = u * 0.08;          // viscosity: neighbours drag each other along
+        p.vx += rvx * vis; p.vy += rvy * vis; q.vx -= rvx * vis; q.vy -= rvy * vis;
+      }
+    }
+  }
+  const pt = GOO.ptr;
+  for (let i = n - 1; i >= 0; i--) {
+    const p = P[i];
+    p.vx += GOO.gx; p.vy += GOO.drain ? 0.5 : GOO.gy; p.vx *= 0.985; p.vy *= 0.985;
+    if (pt) { const dx = p.x - pt.x, dy = p.y - pt.y, d2 = dx * dx + dy * dy; if (d2 < 4900) { const d = Math.sqrt(d2) || 1, k = (1 - d / 70); p.vx += dx / d * k * 2.2 + pt.vx * k * 0.5; p.vy += dy / d * k * 2.2 + pt.vy * k * 0.5; } }
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 6) { p.x = 6; p.vx *= -0.3; } else if (p.x > W - 6) { p.x = W - 6; p.vx *= -0.3; }
+    if (p.y < 6) { p.y = 6; p.vy *= -0.3; }
+    if (p.y > H - 6) { if (GOO.drain || !GOO.live) { if (p.y > H + 40) P.splice(i, 1); } else { p.y = H - 6; p.vy *= -0.2; p.vx *= 0.9; } }
+  }
+}
+function gooDraw() {
+  const { fw, fh, F, Hf, k, img } = GOO, d = img.data, R = 9, R2 = R * R;
+  F.fill(0); Hf.fill(0);
+  for (const p of GOO.P) {                                                 // splat each particle into the field (and its colour)
+    const cx = p.x / k, cy = p.y / k, x0 = Math.max(0, (cx - R) | 0), x1 = Math.min(fw - 1, (cx + R + 1) | 0), y0 = Math.max(0, (cy - R) | 0), y1 = Math.min(fh - 1, (cy + R + 1) | 0);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const dx = x - cx, dy = y - cy, q = 1 - (dx * dx + dy * dy) / R2; if (q <= 0) continue;
+      const w = q * q * q, o = y * fw + x; F[o] += w; Hf[o] += w * p.h;
+    }
+  }
+  const T = 0.55, L = [-0.45, -0.65, 0.62];
+  for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+    const o = y * fw + x, f = F[o], a4 = o * 4;
+    if (f < T * 0.85) { d[a4 + 3] = 0; continue; }
+    const hf = v => Math.sqrt(Math.min(1.2, Math.max(0, v - T * 0.85)));          // a dome-shaped surface over the field: flat on top, round at the edges
+    const fl = hf(F[o - (x > 0 ? 1 : 0)]), fr = hf(F[o + (x < fw - 1 ? 1 : 0)]), fu = hf(F[o - (y > 0 ? fw : 0)]), fd = hf(F[o + (y < fh - 1 ? fw : 0)]);
+    let nx = (fl - fr) * 2.2, ny = (fu - fd) * 2.2, nz = 1; const nl = Math.sqrt(nx * nx + ny * ny + 1); nx /= nl; ny /= nl; nz /= nl;
+    const dif = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), hz = nz + 1, hx = nx - 0.45, hy = ny - 0.65, hl = Math.sqrt(hx * hx + hy * hy + hz * hz);
+    const spec = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), 40) * 0.9;
+    const hue = Hf[o] / f, c = hsl(hue, 0.9, 0.52), deep = Math.min(1, (f - T) / 4), sh = (0.4 + 0.7 * dif) * (1 - 0.25 * deep), rim = Math.pow(1 - nz, 2) * 0.5;
+    d[a4] = Math.min(255, c[0] * sh + 255 * (spec + rim * 0.3)); d[a4 + 1] = Math.min(255, c[1] * sh + 255 * (spec + rim * 0.3)); d[a4 + 2] = Math.min(255, c[2] * sh + 255 * (spec + rim * 0.5));
+    d[a4 + 3] = Math.min(255, Math.max(0, (f - T * 0.85) / (T * 0.3)) * 255) * 0.96;
+  }
+  GOO.sx.putImageData(img, 0, 0);
+  GOO.cv.clearRect(0, 0, GOO.W, GOO.H);
+  GOO.cv.drawImage(GOO.sc, 0, 0, fw * k, fh * k);
+}
+function hsl(h, s, l) { h = ((h % 360) + 360) % 360 / 60; const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h % 2 - 1)), m = l - c / 2; const [r, g, b] = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x]; return [(r + m) * 255, (g + m) * 255, (b + m) * 255]; }
+function gooFrame() {
+  GOO.t += 1 / 60;
+  if (GOO.pour > 0) { GOO.pour--; gooAdd(GOO.px, GOO.py, 5, 10, -2); }
+  gooStep(); gooStep(); gooDraw();
+  if (!GOO.P.length && !GOO.live && !GOO.pour) { gooStop(); return; }
+  GOO.raf = requestAnimationFrame(gooFrame);
+}
+function gooStart() { if (GOO.on) return; GOO.on = true; gooSize(); $('goo').hidden = false; GOO.raf = requestAnimationFrame(gooFrame); }
+function gooStop() { cancelAnimationFrame(GOO.raf); GOO.on = false; GOO.live = false; GOO.drain = false; GOO.P = []; $('goo').hidden = true; $('goo').classList.remove('live'); $('gooX').hidden = true; }
+function gooEgg() {                              // the badge was tapped
+  try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) {}
+  const r = $('edition').getBoundingClientRect();
+  GOO.live = true; GOO.drain = false; GOO.px = r.left + r.width / 2; GOO.py = r.top + r.height / 2; GOO.pour = 90;
+  gooStart(); $('goo').classList.add('live'); $('gooX').hidden = false;
+  const tip = $('gooTip'); tip.hidden = false; tip.style.animation = 'none'; void tip.offsetWidth; tip.style.animation = '';
+  if (!store.goo) { store.goo = true; save(); }
+  $('edition').classList.add('goo'); buzz([30, 30, 30]);
+}
+function gooSplat() {                            // after it's been found: a goal splatters goo down the screen
+  if (!store.goo || REDUCED || GOO.live) return;
+  GOO.drain = false; gooStart();
+  for (let k = 0; k < 5; k++) gooAdd(GOO.W * (0.15 + Math.random() * 0.7), GOO.H * (0.1 + Math.random() * 0.25), 22, 26, 1);
+  setTimeout(() => { if (!GOO.live) GOO.drain = true; }, 1600);
+}
+$('edition').addEventListener('click', e => { e.stopPropagation(); gooEgg(); });
+$('edition').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gooEgg(); } });
+$('gooX').addEventListener('click', () => { GOO.live = false; GOO.drain = true; $('goo').classList.remove('live'); $('gooX').hidden = true; $('gooTip').hidden = true; });
+$('goo').addEventListener('pointerdown', e => { GOO.ptr = { x: e.clientX, y: e.clientY, vx: 0, vy: 0 }; try { $('goo').setPointerCapture(e.pointerId); } catch (er) {} });
+$('goo').addEventListener('pointermove', e => { if (!GOO.ptr) return; GOO.ptr.vx = e.clientX - GOO.ptr.x; GOO.ptr.vy = e.clientY - GOO.ptr.y; GOO.ptr.x = e.clientX; GOO.ptr.y = e.clientY; });
+for (const ev of ['pointerup', 'pointercancel']) $('goo').addEventListener(ev, () => { GOO.ptr = null; });
+window.addEventListener('deviceorientation', e => { if (!GOO.on || e.gamma == null) return; const g = 0.22; GOO.gx = Math.sin(e.gamma * Math.PI / 180) * g; GOO.gy = Math.max(-g, Math.sin(Math.max(-90, Math.min(90, e.beta)) * Math.PI / 180) * g); });
+window.addEventListener('devicemotion', e => { const a = e.acceleration; if (!GOO.live || !a || a.x == null) return; const m = Math.hypot(a.x, a.y); if (m > 14) for (const p of GOO.P) { p.vx += (Math.random() - 0.5) * m * 0.6 - a.x * 0.3; p.vy -= Math.random() * m * 0.5; } });
+window.addEventListener('resize', () => { if (GOO.on) gooSize(); });
+if (store.goo) $('edition').classList.add('goo');
+
 /* ================= render ================= */
 const cv = $('cv'), ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
@@ -2292,7 +2424,7 @@ function celebrate(side, c, touch, done) {
     setStatus(own ? 'OWN GOAL' : nameOf(side) + ' SCORES', own ? 'Gifted by ' + nameOf(touch) + '.' : 'Instant replay coming up.');
     bx = 120; by = side === 'blue' ? FT - 6 : FB + 6; dir = side === 'blue' ? Math.PI / 2 : -Math.PI / 2;
   }
-  sfx('goal'); buzz([60, 40, 120]);
+  sfx('goal'); buzz([60, 40, 120]); gooSplat();
   burst(bx, by, 120, [col, '#ffffff', '#ffd23a', '#ff5fc8'], 3.2, 70, 2, 2.2, dir);
   for (const p of G.parts.slice(-120)) p.g = 0.05;
   G.shake += 5;
