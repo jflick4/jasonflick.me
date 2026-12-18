@@ -258,11 +258,25 @@ body.quad #hud4{display:grid}
 @keyframes twinkle{50%{filter:brightness(1.7) hue-rotate(60deg)}}
 @keyframes flick{0%,17%,21%,61%,64%,100%{opacity:1}19%,62.5%{opacity:.35}}
 .modes{display:flex;flex-direction:column;gap:8px}
-.try{display:flex;justify-content:flex-end;margin-top:-4px}
-.try button{max-width:210px;padding:11px 14px;background:var(--neon);border:2px solid #ffc4ea;color:#2a0018;text-align:right;font-family:var(--f-display);font-size:11px;line-height:1.4;box-shadow:0 4px 0 #8a1c63,0 0 16px rgba(255,79,184,.5)}
-.try small{display:block;margin-top:6px;font-family:inherit;font-size:clamp(5px,1.75vw,7px);line-height:1.5;letter-spacing:.02em;color:#4d0f35;white-space:nowrap}
-.try button{max-width:100%}
-.try button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a1c63,0 0 16px rgba(255,79,184,.5)}
+.try{display:flex;justify-content:center;margin-top:-2px}
+.try button{display:flex;align-items:center;gap:12px;max-width:100%;padding:8px 16px;background:transparent;border:2px solid var(--neon);color:#ff9ad6;font-family:var(--f-display);font-size:10px;line-height:1.4;box-shadow:0 3px 0 #4a0f36}
+.try small{display:block;font-family:inherit;line-height:1.5;color:#ffc4ea;white-space:nowrap}
+.try button:active{transform:translateY(2px);box-shadow:0 1px 0 #4a0f36}
+/* the 2-player button is the main door: bigger, and your games sit right in it */
+.mode.big{padding:14px;gap:9px;border:3px solid #5fd4ff;background:linear-gradient(#141030,#0d0a22);box-shadow:0 5px 0 #1f6a85,0 0 22px rgba(95,212,255,.22);cursor:pointer}
+.mode.big:active{transform:translateY(3px);box-shadow:0 2px 0 #1f6a85}
+.mode.big .k{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.mode.big .k .go{font-size:13px;padding:6px 8px;background:#5fd4ff;color:#06222e}
+.go2g{display:flex;flex-wrap:wrap;gap:6px}
+.go2g[hidden]{display:none}
+.gch{display:flex;align-items:center;gap:6px;max-width:100%;padding:7px 9px;background:#0a0716;border:2px solid var(--c);box-shadow:0 2px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:8px;line-height:1.3;white-space:nowrap}
+.gch:active{transform:translateY(2px);box-shadow:none}
+.gch .dt{flex:none;width:8px;height:8px;border-radius:50%;background:#4a4466}
+.gch.go{background:#0f2414}
+.gch.go .dt{background:#8dff7a;box-shadow:0 0 8px #8dff7a}
+@media (prefers-reduced-motion:no-preference){.gch.go .dt{animation:blink 1s steps(2) infinite}}
+.gch .st{color:#8dff7a}
+.gch.more{border-style:dashed;color:var(--dim);border-color:var(--edge)}
 @keyframes tryPop{0%,100%{transform:none;filter:none}50%{transform:scale(1.09);filter:brightness(1.35);box-shadow:0 4px 0 #8a1c63,0 0 34px rgba(255,79,184,1)}}
 @media (prefers-reduced-motion:no-preference){.try button.blink{animation:tryPop .5s ease-in-out .7s 3}}
 .mode{display:flex;flex-direction:column;gap:6px;text-align:left;padding:10px 12px;background:#110c22;border:2px solid var(--edge);box-shadow:0 4px 0 #06040d}
@@ -278,8 +292,8 @@ body.quad #hud4{display:grid}
 .how.ico i .pi{width:18px;height:18px}
 .how.ico i,.try .vs i{font-style:normal;font-family:system-ui,sans-serif}
 .how.ico i{flex:none;width:20px;text-align:center;font-size:15px;color:var(--sodium)}
-.try small.vs{font-size:9px;letter-spacing:.06em}
-.try small.vs i{font-size:16px;vertical-align:middle;margin:0 2px}
+.try small.vs{font-size:8px;letter-spacing:.06em}
+.try small.vs i{font-size:14px;vertical-align:middle;margin:0 2px}
 .chip.emo{font-size:18px;padding:5px 2px;font-family:system-ui,sans-serif;line-height:1.2}
 .btn{display:block;width:100%;padding:14px 12px;background:var(--sodium);color:#1d1300;border:0;box-shadow:0 4px 0 #8a5a12;font-family:var(--f-display);font-size:11px;line-height:1.4}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5a12}
@@ -399,7 +413,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     </div>
     <div class="gm" id="gmTitle"></div>
     <div class="modes">
-      <button class="mode" id="go2" type="button" style="--c:#5fd4ff"><span class="k">2 PLAYERS</span><span class="d">🔗 Send a link. Play live or turn by turn.</span><span class="badge" id="txBadge" hidden></span></button>
+      <div class="mode big" id="go2" role="button" tabindex="0" style="--c:#5fd4ff"><span class="k"><span>2 PLAYERS</span><span class="go">▶</span></span><span class="d">🔗 Send a friend a link. Play live or turn by turn.</span><div class="go2g" id="go2g" hidden></div><span class="badge" id="txBadge" hidden></span></div>
       <button class="mode" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k">4 PLAYERS</span></button>
     </div>
     <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small class="vs">VS <i>🧑</i> OR <i>💻</i></small></button></div>
@@ -2476,7 +2490,7 @@ function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
 function startDemo() {
   G.epoch++; G.mode = 'demo'; G.view = 'blue'; G.match = null; NET.leaveGame(); liveStop();
   loadMatch(newMatch(3, 'blue'));
-  showScreen('scrTitle'); renderTitleModes();
+  showScreen('scrTitle'); renderTitleModes(); renderGoChips(); if (HOSTED && !TXT.g) refreshGames(false);
   loadCounts();
 }
 let setupMode = 'couch', setupLocal = false;      // setupMode is what's being set up: 'couch' (two people, one phone), 'cpu', or 'text'
@@ -2728,6 +2742,29 @@ function gameRows(q) {
   }
   return rows;
 }
+/* your 2-player games as chips right inside the big button: green pulse = your move. Tap one to jump straight in. */
+function renderGoChips() {
+  const box = $('go2g'); if (!box) return;
+  const rows = HOSTED ? gameRows(false) : [];
+  box.textContent = ''; box.hidden = !rows.length; if (!rows.length) return;
+  rows.sort((a, b) => (b.go || b.fresh ? 1 : 0) - (a.go || a.fresh ? 1 : 0));
+  const show = rows.slice(0, 3);
+  for (const r of show) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gch' + (r.go || r.fresh ? ' go' : '');
+    b.style.setProperty('--c', r.color);
+    const nm = r.who.replace(/^VS /, ''), waiting = /^WAITING/.test(r.who);
+    b.append(Object.assign(document.createElement('span'), { className: 'dt' }), document.createTextNode(waiting ? '⏳ INVITE' : nm));
+    if (r.go || r.fresh) b.append(Object.assign(document.createElement('span'), { className: 'st', textContent: '▶' }));
+    b.title = r.st; b.setAttribute('aria-label', (waiting ? 'Invite not used yet' : 'Game vs ' + nm) + (r.go || r.fresh ? ', your move' : ''));
+    b.addEventListener('click', e => { e.stopPropagation(); triedIt(); auInit(); sfx('blip'); r.open(); });
+    box.appendChild(b);
+  }
+  if (rows.length > show.length) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gch more'; b.textContent = '+' + (rows.length - show.length);
+    b.addEventListener('click', e => { e.stopPropagation(); auInit(); sfx('blip'); showGames(false); });
+    box.appendChild(b);
+  }
+}
 function showGames(q, noRefresh) {
   gamesQ = !!q;
   const rows = gameRows(q);
@@ -2756,7 +2793,7 @@ async function refreshGames(q) {                                       // ask th
       if (gi && (gi.st !== g[gid].st || gi.opp !== g[gid].opp || !!gi.go !== !!g[gid].go)) { Object.assign(g[gid], gi); changed = true; }
     } catch (e) {}
   }));
-  if (changed) { save(); if (!$('scrText').hidden && TXT.screen === 'home' && gamesQ === !!q) showGames(q, true); }
+  if (changed) { save(); renderGoChips(); if (!$('scrText').hidden && TXT.screen === 'home' && gamesQ === !!q) showGames(q, true); }
 }
 function newGameFlow(q) {
   if (q) { newQuadGame(); return; }
@@ -2876,7 +2913,7 @@ async function mailPoll() {
 }
 function mailRender() {
   const n = Object.keys(MAIL.fresh).length, bd = $('txBadge');
-  bd.hidden = !n; bd.textContent = n === 1 ? '● 1 NEW MOVE' : '● ' + n + ' NEW MOVES';
+  bd.hidden = true; void n; renderGoChips();                     // new moves now show as green chips inside the 2-player button
   if (!$('scrText').hidden && TXT.screen === 'home') showTextHome();
   const g = TXT.g, rem = g && MAIL.fresh[g.gid];
   if (G.mode !== 'text' || !rem || (G.phase !== 'wait' && G.phase !== 'over')) return;
@@ -4073,6 +4110,7 @@ $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnl
 function triedIt() { if (!store.tried) { store.tried = true; save(); } $('goLocal').classList.remove('blink'); }
 if (!store.tried && (store.tryBlinks || 0) < 3) { store.tryBlinks = (store.tryBlinks || 0) + 1; save(); $('goLocal').classList.add('blink'); $('goLocal').addEventListener('animationend', () => $('goLocal').classList.remove('blink'), { once: true }); }
 $('goLocal').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); openSetup('local'); });
+$('go2').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('go2').click(); } });
 $('go2').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); if (HOSTED) showGames(false); else { showScreen('scrOnline'); netStart(); } });
 $('go4').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); showGames(true); });
 $('txBack').onclick = () => startDemo();
