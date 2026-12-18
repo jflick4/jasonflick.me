@@ -334,6 +334,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <li>Jammed on a wall? Slide to <b>MOVE</b>, then aim from any open spot. Slide to <b>X</b> to drop the car.</li>
       <li><b>TURBO:</b> tap anywhere once it's rolling, or slide to <b>⚡</b> while aiming to launch with it.</li>
       <li>Hold a reaction (<b>HONK</b>, <b>NICE</b>…) and slide to pick how you mean it.</li>
+      <li>Your middle car is the <b>STRIKER</b>: bigger, heavier and quicker.</li>
       <li>First to <b>3</b> wins. Own goals count.</li>
     </ol>
     <p class="tiny"><button class="linkbtn" id="goApp" type="button" hidden>GET THE APP · TURN ALERTS</button></p>
@@ -514,11 +515,16 @@ let W, H, FL, FR, FT, FB, GL, GR, GD, GT, GB;     // active pitch: size, interio
 let SIDES, NC, BI, SEGS;
 let RS = 1;                                       // canvas pixels per pitch pixel (the four-player pitch is drawn at 2x so a zoomed camera stays sharp)                          // active sides, number of cars, index of the ball, wall segments
 const SUB = 4;
-const TYPES = [
+const TYPES_V1 = [
   { key: 'suv',   name: 'BRICK',  r: 8.5, m: 4.0, vmax: 5.6 },
   { key: 'coupe', name: 'STREET', r: 8.0, m: 3.0, vmax: 6.6 },
   { key: 'wedge', name: 'WEDGE',  r: 7.5, m: 2.2, vmax: 7.6 },
 ];
+/* version 2: the middle car of the three is the STRIKER. A little bigger, heavier and faster than the old BRICK it replaces.
+   (Version-1 games keep the BRICK so old links replay the same.) useRules() points TYPES at the set the game plays with. */
+const TYPES_V2 = [{ key: 'striker', name: 'STRIKER', r: 9, m: 4.6, vmax: 7.0 }, TYPES_V1[1], TYPES_V1[2]];
+let TYPES = TYPES_V1;
+const VMAX_ANY = [0, 1, 2].map(k => Math.max(TYPES_V1[k].vmax, TYPES_V2[k].vmax));
 const BALL = { r: 4.5, m: 1 };
 const NITRO = 3.2, VCAP = 14;
 /* Rulesets. A match with no `v` is a version-1 game and plays with exactly the numbers the game launched with, so old links,
@@ -570,7 +576,8 @@ function makeRU(v, o) {
   const gm = v === 2 ? modeOf(o) : 0, M = MODES[gm];
   return (RU_CACHE[key] = {
     v, o, wall: v === 2, gm, theme: M.key,                            // v2 opening: all three cars across the goal mouth
-    carR: on('small') ? [7, 6.5, 6] : [8.5, 8, 7.5],                  // hit circles (the sprites don't change)
+    carR: v === 2 ? (on('small') ? [7.5, 6.5, 6] : [9, 8, 7.5]) : [8.5, 8, 7.5],   // hit circles (the sprites don't change); v2 car 0 is the bigger STRIKER
+    types: v === 2 ? TYPES_V2 : TYPES_V1,
     ballR: on('beach') ? 8.5 : 4.5, ballM: (on('beach') ? 0.55 : 1) * (M.bm || 1), beach: on('beach'),
     fc: M.fc || (on('ice') ? [0.978, 0.011] : [0.972, 0.014]), fb: M.fb || (on('ice') ? [0.986, 0.005] : [0.981, 0.006]),   // speed * k - c every tick
     wb: on('bounce') ? 0.96 : 0.78, wc: on('bounce') ? 0.85 : 0.5,    // wall bounce: ball, cars
@@ -585,7 +592,7 @@ const pickRules = r => ({ v: r && r.v === 1 ? 1 : 2, o: r && r.v === 1 ? 0 : (((
 const NO_OBS = [];
 const obsOf = ru => (ru.obs ? ru.obs[A_.kind] : NO_OBS), zonesOf = ru => (ru.zones ? ru.zones[A_.kind] : NO_OBS);
 const rulesOfMatch = m => (m && m.v === 2 ? { v: 2, o: (m.o | 0) & RULE_ALL } : { v: 1, o: 0 });
-function useRules(m) { RU = rulesOf(m); if (arenaReady) BG = bgFor(A_.kind, RU.theme); }
+function useRules(m) { RU = rulesOf(m); TYPES = RU.types; if (arenaReady) BG = bgFor(A_.kind, RU.theme); }
 const capOf = (dm, i) => (RU.dmg && dm && dm[i] > 0 ? DMG_CAP[Math.min(DMG_MAX, dm[i])] : 1);   // fraction of full power a car has left
 const PAINTS = [
   ['NEON BLUE', '#36a9ff'], ['RACING RED', '#ff4054'], ['TOXIC LIME', '#8fe33a'], ['SUNSET', '#ff8a2a'],
@@ -690,8 +697,8 @@ const ARENAS = {
       const { FL, FR, FT, FB, GL, GR } = ARENAS.quad, c = 160, out = [];
       let L = [[-12, 10, 0], [12, 10, 0], [0, 66, 0]];
       if (ru && ru.wall) {                 // v2: the two keepers seal the goal mouth whatever size the cars are
-        const [r0, r1] = ru.carR, g = ((GR - GL) - 2 * (r0 + r1)) / 3;
-        L = [[r3(-(GR - GL) / 2 + g + r0), r0 + 1.5, 0], [r3((GR - GL) / 2 - g - r1), r1 + 1.5, 0], [0, 66, 0]];
+        const [, r1, r2] = ru.carR, g = ((GR - GL) - 2 * (r1 + r2)) / 3;        // the STRIKER (car 0) goes out front; the other two keep goal
+        L = [[0, 66, 0], [r3(-(GR - GL) / 2 + g + r1), r1 + 1.5, 0], [r3((GR - GL) / 2 - g - r2), r2 + 1.5, 0]];
       }
       const at = (p, u, v) => p === 0 ? [c + u, FB - v] : p === 1 ? [FL + v, c + u] : p === 2 ? [c - u, FT + v] : [FR - v, c - u];
       const face = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
@@ -914,7 +921,7 @@ function validLast(l, side) {                  // judged from the board's own si
   const lo = 3 * k;
   if (!Number.isInteger(l.car) || l.car < lo || l.car > lo + 2) return false;
   if (!Number.isFinite(l.vx) || !Number.isFinite(l.vy)) return false;
-  const vm = TYPES[l.car % 3].vmax + 0.01;
+  const vm = VMAX_ANY[l.car % 3] + 0.01;
   return l.vx * l.vx + l.vy * l.vy <= vm * vm;
 }
 
@@ -1071,6 +1078,20 @@ const MAPS = {
     'DDDDDDDDDDDDDDDDD',
     '..KKKK.....KKKK..',
   ],
+  striker: [                                    // the SUV body, a size up, with racing stripes nose to tail
+    '..KKKK.......KKKK..',
+    'DDDDDDDDDDDDDDDDDDD',
+    'DBBBBBBBBBBBBBBBBBD',
+    'TBWWBBBBBBBBBBWWWBH',
+    'BBWWLLLLLLLLLLWWWBB',
+    'SSWWSSSSSSSSSSWWWSS',
+    'SSWWSSSSSSSSSSWWWSS',
+    'BBWWLLLLLLLLLLWWWBB',
+    'TBWWBBBBBBBBBBWWWBH',
+    'DBBBBBBBBBBBBBBBBBD',
+    'DDDDDDDDDDDDDDDDDDD',
+    '..KKKK.......KKKK..',
+  ],
   wedge: [
     '..KKK......KKK...',
     'KDDDDDDDDDDDDD...',
@@ -1097,7 +1118,7 @@ function carSprite(type, hex, parked) {
   const base = hex2rgb(hex), lum = 0.299 * base[0] + 0.587 * base[1] + 0.114 * base[2];
   const pal = { B: rgbs(base), D: rgbs(mix(base, [10, 8, 20], 0.42)), L: rgbs(mix(base, [255, 255, 255], 0.3)), S: lum > 165 ? '#1a1726' : '#f3f0ea',
     W: '#1b2440', w: '#6d8cc4', H: parked ? '#8c8466' : '#fff4b0', T: parked ? '#5a2228' : '#ff2a3c', K: '#0d0b14' };
-  const c = mk(17, 11), x = c.getContext('2d');
+  const c = mk(MAPS[type][0].length, MAPS[type].length), x = c.getContext('2d');
   MAPS[type].forEach((row, y) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch === '.') continue; x.fillStyle = pal[ch]; x.fillRect(i, y, 1, 1); } });
   return c;
 }
@@ -1421,11 +1442,11 @@ function drawWeather(f) {
 }
 function drawCar(i, o) {
   const sp = sprite(i);
-  ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y)); ctx.rotate(o.h); ctx.drawImage(sp.s, -8, -5); ctx.restore();
+  ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y)); ctx.rotate(o.h); ctx.drawImage(sp.s, -(sp.s.width >> 1), -(sp.s.height >> 1)); ctx.restore();
 }
 function drawShadow(i, o) {
   const sp = sprite(i);
-  ctx.save(); ctx.translate(Math.round(o.x) + 1, Math.round(o.y) + 2); ctx.rotate(o.h); ctx.drawImage(sp.sh, -8, -5); ctx.restore();
+  ctx.save(); ctx.translate(Math.round(o.x) + 1, Math.round(o.y) + 2); ctx.rotate(o.h); ctx.drawImage(sp.sh, -(sp.sh.width >> 1), -(sp.sh.height >> 1)); ctx.restore();
 }
 function drawHeadlights(o) {
   ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.h);
