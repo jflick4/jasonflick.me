@@ -130,11 +130,38 @@ body.quad #hud4{display:grid}
 .alrow .st.done{color:var(--dim)}
 .alrow .meta{font-size:10px;line-height:1.3;color:var(--dim)}
 #alFind{width:100%;box-sizing:border-box}
-.turbo{display:block;width:100%;padding:15px 8px 13px;border:0;background:linear-gradient(#ffc24a,#ff7a2a);color:#2a1100;font-family:var(--f-display);font-size:17px;line-height:1.2;letter-spacing:.12em;text-align:center;box-shadow:0 5px 0 #8a3a0a,0 0 20px rgba(255,140,40,.7);animation:turboPulse .55s steps(2) infinite;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.turbo small{display:block;margin-top:6px;font-family:var(--f-display);font-size:7px;letter-spacing:.08em;opacity:.8}
+.erow{position:relative}
+.turbo{position:absolute;inset:-3px 0;z-index:2;display:flex;align-items:center;justify-content:center;width:100%;padding:0 8px;border:0;background:linear-gradient(#ffc24a,#ff7a2a);color:#2a1100;font-family:var(--f-display);font-size:14px;line-height:1.2;letter-spacing:.12em;text-align:center;box-shadow:0 5px 0 #8a3a0a,0 0 20px rgba(255,140,40,.7);animation:turboPulse .55s steps(2) infinite;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.turbo small{display:inline;margin-left:10px;font-family:var(--f-display);font-size:7px;letter-spacing:.08em;opacity:.8}
 .turbo:active{transform:translateY(3px);box-shadow:0 2px 0 #8a3a0a}
 @keyframes turboPulse{50%{filter:brightness(1.3);box-shadow:0 5px 0 #8a3a0a,0 0 34px rgba(255,180,70,1)}}
-#bar.turboOn #emotes{display:none}
+#bar.turboOn #emotes{visibility:hidden}
+#emotes.locked .chip:not(#menuBtn){opacity:.45}
+.tpad{position:absolute;bottom:4%;width:72px;height:72px;border-radius:50%;border:3px solid rgba(255,179,64,.55);background:radial-gradient(rgba(255,160,50,.28),rgba(255,120,30,.08));color:rgba(255,214,120,.8);font-size:30px;line-height:66px;text-align:center;box-shadow:0 0 18px rgba(255,140,40,.35);display:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;z-index:3}
+#tpadL{left:3%}
+#tpadR{right:3%}
+#stage.turboOn .tpad{display:block;animation:tpad .55s steps(2) infinite}
+.tpad:active{background:rgba(255,170,60,.5)}
+@keyframes tpad{50%{border-color:rgba(255,214,120,.85);box-shadow:0 0 28px rgba(255,170,60,.6)}}
+/* reactions: press a chip, choices fan out like the aim icons, slide or tap to send */
+#rxFly{position:fixed;inset:0;z-index:40;pointer-events:none;background:linear-gradient(transparent 50%,rgba(6,4,13,.82) 82%)}
+#rxFly[hidden]{display:none}
+#rxFly.sticky{pointer-events:auto}
+.rxo{position:absolute;width:68px;margin:-24px 0 0 -34px;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:auto;transition:left .14s cubic-bezier(.2,.9,.3,1.25),top .14s cubic-bezier(.2,.9,.3,1.25),opacity .1s;touch-action:none}
+.rxo .em{display:block;width:44px;height:44px;line-height:40px;font-size:24px;text-align:center;background:#0d0a1c;border:2px solid #8b84b0;box-shadow:2px 3px 0 rgba(0,0,0,.6);box-sizing:border-box}
+.rxo .lb{font-family:var(--f-display);font-size:7px;line-height:1.35;text-align:center;padding:3px 3px;max-width:68px;box-sizing:border-box;background:#0d0a1cdd;color:var(--t)}
+.rxo.hot .em{border-color:#fff;transform:scale(1.18);box-shadow:0 0 0 2px var(--t),2px 3px 0 rgba(0,0,0,.6)}
+.chip.open{border-color:#fff;color:#fff}
+.bub{display:flex;align-items:center;gap:8px}
+.bub .bem{font-size:20px;line-height:1}
+.bub.rx{background:#0d0a1c;border:2px solid var(--c);color:var(--t)}
+.bub.rx .bnm{color:var(--c)}
+.bub.rx.r{animation:pop .3s steps(4) both,shk .32s .3s steps(4) 2}
+@keyframes shk{25%{transform:translateX(calc(-50% - 4px))}75%{transform:translateX(calc(-50% + 4px))}}
+.rxp{position:absolute;font-size:22px;line-height:1;pointer-events:none;z-index:5;animation:rxp var(--d,1.3s) cubic-bezier(.15,.7,.4,1) both}
+@keyframes rxp{0%{transform:translate(-50%,-50%) scale(.2) rotate(0);opacity:0}15%{opacity:1}70%{opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(var(--s,1)) rotate(var(--r));opacity:0}}
+.rxbig{position:absolute;left:50%;font-size:64px;line-height:1;pointer-events:none;z-index:5;animation:rxbig 1.5s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes rxbig{0%{transform:translateX(-50%) scale(0) rotate(-25deg);opacity:0}18%{transform:translateX(-50%) scale(1.25) rotate(8deg);opacity:1}30%{transform:translateX(-50%) scale(1) rotate(0)}80%{opacity:1}100%{transform:translateX(-50%) translateY(-18px) scale(1.05);opacity:0}}
 .chip{flex:1;min-width:0;padding:10px 2px;background:var(--panel);border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;font-family:var(--f-display);font-size:7px;line-height:1.3;white-space:nowrap}
 .chip:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
 #menuBtn{flex:0 0 auto;padding:10px 9px;background:var(--sodium);border-color:var(--sodium);color:#1d1300}
@@ -232,8 +259,9 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 #txLink,#onLink{text-transform:none;font-family:"Courier New",monospace;font-size:13px;color:var(--ink)}
 #onLink{text-transform:none;font-family:var(--f-body);font-size:13px;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){
-  .logo .l1,#stT.hot,#rtag i,.turbo{animation:none}
-  #flash .big,.bub{animation:none}
+  .logo .l1,#stT.hot,#rtag i,.turbo,#stage.turboOn .tpad{animation:none}
+  #flash .big,.bub,.bub.rx.r,.rxbig{animation:none}
+  .rxp{display:none}
 }
 </style>
 
@@ -263,12 +291,15 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="bub" id="bubL" hidden></div>
     <div class="bub" id="bubR" hidden></div>
     <div id="toast" hidden></div>
+    <button class="tpad" id="tpadL" type="button" aria-label="Turbo">⚡</button>
+    <button class="tpad" id="tpadR" type="button" aria-label="Turbo">⚡</button>
   </main>
   <footer id="bar">
     <div id="nudge" hidden><span>Want a buzz when it's your turn?</span><button id="nudgeGo" type="button">TURN ON ALERTS</button><button class="x" id="nudgeNo" type="button" aria-label="Not now">×</button></div>
     <div id="status"><div id="stT">KICK OFF</div><div id="stS">Pick a mode to start.</div></div>
     <button class="invite" id="invite" type="button" hidden>SEND YOUR FRIEND THE LINK</button>
-    <button class="turbo" id="turbo" type="button" hidden><span>TURBO!</span><small>TAP NOW FOR A SPEED BOOST</small></button>
+    <div class="erow">
+    <button class="turbo" id="turbo" type="button" hidden><span>⚡ TURBO!</span><small>TAP ANYWHERE</small></button>
     <div class="row" id="emotes">
       <button class="chip" data-emo="0" type="button">HONK</button>
       <button class="chip" data-emo="1" type="button">NICE</button>
@@ -276,7 +307,9 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="chip" data-emo="3" type="button">TOO EASY</button>
       <button class="chip" id="menuBtn" type="button" aria-label="Settings">SETTINGS</button>
     </div>
+    </div>
   </footer>
+  <div id="rxFly" hidden></div>
 </div>
 
 <!-- TITLE -->
@@ -300,7 +333,8 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <ol class="how">
       <li><b>Drag back</b> from one of your cars, aim, let go.</li>
       <li>Jammed on a wall? Slide to <b>MOVE</b>, then aim from any open spot. Slide to <b>X</b> to drop the car.</li>
-      <li><b>Tap TURBO</b> once while it's rolling for a speed boost.</li>
+      <li><b>TURBO:</b> tap anywhere once it's rolling, or slide to <b>⚡</b> while aiming to launch with it.</li>
+      <li>Hold a reaction (<b>HONK</b>, <b>NICE</b>…) and slide to pick how you mean it.</li>
       <li>First to <b>3</b> wins. Own goals count.</li>
     </ol>
     <p class="tiny"><button class="linkbtn" id="goApp" type="button" hidden>GET THE APP · TURN ALERTS</button></p>
@@ -524,7 +558,30 @@ const PAINTS = [
   ['NEON BLUE', '#36a9ff'], ['RACING RED', '#ff4054'], ['TOXIC LIME', '#8fe33a'], ['SUNSET', '#ff8a2a'],
   ['GRAPE', '#a46bff'], ['GOLD', '#ffd23a'], ['TEAL', '#1fd6b4'], ['HOT PINK', '#ff5fc8'],
 ];
-const EMOTES = ['HONK HONK!', 'NICE SHOT', 'LUCKY...', 'TOO EASY'];
+// Reactions travel as one number, so 0-3 keep their old meanings for older phones. [emoji, words, tone, sound]
+// tone: g = good sport (green), r = trash talk (red), n = neutral. Each chip opens a fan of choices.
+const REACTS = [
+  ['📯', 'HONK HONK!', 'n', 'honk'],
+  ['👍', 'NICE SHOT', 'g', 'clap'],
+  ['🍀', 'LUCKY!', 'g', 'chime'],
+  ['😎', 'TOO EASY', 'r', 'raz'],
+  ['😂', 'HA HA HA', 'g', 'honk:toot'],
+  ['🔥', 'ON FIRE', 'g', 'honk:blare'],
+  ['😱', 'NO WAY', 'g', 'honk:rise'],
+  ['😤', 'GRRR', 'r', 'honk:lean'],
+  ['🤡', 'CLOWN', 'r', 'honk:clown'],
+  ['👏', 'WHAT A SHOT', 'g', 'cheer'],
+  ['🙄', 'NICE... NOT', 'r', 'wah'],
+  ['😇', 'LUCKY FOR ME', 'g', 'chime'],
+  ['😒', 'LUCKY FOR YOU', 'r', 'raz'],
+  ['👍', 'FAIR ENOUGH', 'g', 'clap'],
+  ['👎', 'LUCKY? NOT.', 'r', 'wah'],
+  ['😅', 'NOT EASY', 'g', 'laugh'],
+  ['🥱', 'BORING', 'r', 'snore'],
+];
+const EMOTES = REACTS.map(r => r[1]);
+const RX_CHIPS = [[4, 5, 6, 7, 8], [1, 9, 10], [11, 13, 2, 14, 12], [15, 3, 16]];   // HONK, NICE, LUCKY, TOO EASY: what fans out of each
+const TONE = { g: '#8dff7a', r: '#ff5a6a', n: '#ffd23a' };
 const KICK = [[120, 300], [72, 262], [168, 262], [120, 60], [168, 98], [72, 98], [120, 180]];
 const SIDES2 = ['blue', 'red'], SIDES4 = ['blue', 'red', 'green', 'gold'];   // seat order = turn order = clockwise from the bottom
 const HOSTED = !!window.PLFC_HOSTED;              // public web build (Vercel) vs Claude artifact
@@ -1295,18 +1352,18 @@ function screenToLogical(X, Y) {
   return { x: (d * (X - e) - c * (Y - f)) / det, y: (-b * (X - e) + a * (Y - f)) / det };
 }
 function selCar() { return G.aim ? G.aim.car : G.placing >= 0 ? G.placing : G.anchor ? G.anchor.car : -1; }
-function flyIcons(ox, oy, side) {             // two buttons fan out toward open pitch
+function flyIcons(ox, oy, side) {             // three buttons fan out toward open pitch: MOVE, TURBO, X
   const cx = (FL + FR) / 2, cy = (FT + FB) / 2, bx = cx - ox, by = cy - oy;
   const base = Math.hypot(bx, by) > 12 ? Math.atan2(by, bx) : -Math.PI / 2, R = 34;  // toward open pitch
   void side;
-  return [['move', base - 0.62], ['x', base + 0.62]].map(([k, a]) => ({ k, x: clamp(ox + Math.cos(a) * R, 10, W - 10), y: clamp(oy + Math.sin(a) * R, 10, H - 10) }));
+  return [['move', base - 0.8], ['turbo', base], ['x', base + 0.8]].map(([k, a]) => ({ k, x: clamp(ox + Math.cos(a) * R, 10, W - 10), y: clamp(oy + Math.sin(a) * R, 10, H - 10) }));
 }
 const TR = { key: '', pts: [], hit: null };
 function tracer(a) {                          // dry-run the real physics: the car's path up to its first contact, plus a short glance
   const sp = TYPES[a.car % 3].vmax * a.p, vx = r3(a.dx * sp), vy = r3(a.dy * sp);
-  const key = G.match.id + ':' + G.match.seq + ':' + a.car + ',' + vx + ',' + vy;
+  const arm = armed(), key = G.match.id + ':' + G.match.seq + ':' + a.car + ',' + vx + ',' + vy + (arm ? 'T' : '');
   if (TR.key === key) return TR;
-  const S = makeSim(G.match.bodies, { car: a.car, vx, vy, nitro: -1 }), c = S.b[a.car], pts = [];
+  const S = makeSim(G.match.bodies, { car: a.car, vx, vy, nitro: arm ? 1 : -1 }), c = S.b[a.car], pts = [];
   let hit = null, tail = -1;
   for (let t = 0; t < 240 && !S.done && tail !== 0; t++) {
     step(S); pts.push(c.x, c.y);
@@ -1319,7 +1376,7 @@ function tracer(a) {                          // dry-run the real physics: the c
 function drawTracer(a, skip) {
   const T = tracer(a), P = T.pts, n = P.length >> 1; if (n < 2) return;
   const o = bodiesNow()[a.car]; let lx = -99, ly = -99;
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = armed() ? '#ffc870' : '#ffffff';
   for (let t = 0; t < n; t++) {
     const x = Math.round(P[2 * t]), y = Math.round(P[2 * t + 1]);
     if (Math.hypot(x - o.x, y - o.y) < skip || Math.abs(x - lx) + Math.abs(y - ly) < 3) continue;
@@ -1342,7 +1399,12 @@ function drawIcon(ic, ox, oy, k, hot) {
   ctx.fillStyle = hot ? '#ffffff' : '#8b84b0'; ctx.fillRect(x - h, y - h, h * 2 + 1, h * 2 + 1);
   ctx.fillStyle = '#0d0a1c'; ctx.fillRect(x - h + 1, y - h + 1, h * 2 - 1, h * 2 - 1);
   ctx.fillStyle = ic.k === 'x' ? '#ff4a3d' : '#ffb340';
-  if (ic.k === 'x') for (let d = -3; d <= 3; d++) { ctx.fillRect(x + d, y + d, 1, 1); ctx.fillRect(x + d, y - d, 1, 1); }
+  if (ic.k === 'turbo') {                                   // pixel lightning bolt; lit up when this shot is armed
+    const on = armed();
+    if (on) { ctx.fillStyle = '#ffb340'; ctx.fillRect(x - h + 1, y - h + 1, h * 2 - 1, h * 2 - 1); }
+    ctx.fillStyle = on ? '#2a1100' : '#ffd23a';
+    for (const [px, py, w] of [[1, -4, 2], [0, -3, 2], [-1, -2, 2], [-2, -1, 5], [0, 0, 2], [-1, 1, 2], [-2, 2, 2], [-3, 3, 2]]) ctx.fillRect(x + px, y + py, w, 1);
+  } else if (ic.k === 'x') for (let d = -3; d <= 3; d++) { ctx.fillRect(x + d, y + d, 1, 1); ctx.fillRect(x + d, y - d, 1, 1); }
   else {
     for (let d = -4; d <= 4; d++) { ctx.fillRect(x + d, y, 1, 1); ctx.fillRect(x, y + d, 1, 1); }
     for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.fillRect(x + sx * 3 + sy, y + sy * 3 + sx, 1, 1); ctx.fillRect(x + sx * 3 - sy, y + sy * 3 - sx, 1, 1); }
@@ -1381,7 +1443,7 @@ function render() {
   // turn rings
   const f = G.frame;
   if (G.phase === 'aim' && controller(G.match.turn) === 'human') {
-    const lo = teamLo(G.match.turn), col = paintOf(G.match.turn);
+    const lo = teamLo(G.match.turn), col = armed() ? '#ffb340' : paintOf(G.match.turn);
     const sc = selCar(); for (let i = lo; i < lo + 3; i++) if (i !== sc) ring(B[i].x, B[i].y, 12, col, f >> 2, true);
   }
   for (let i = 0; i < NC; i++) drawCar(i, B[i]);
@@ -1509,9 +1571,9 @@ function noise(dur, vol, freq, o = {}) {
   s.connect(f); f.connect(g); g.connect(o.out || AU.m); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
   return f;
 }
-function wobble(param, rate, depth, dur) {
-  const c = AU.c, l = c.createOscillator(), g = c.createGain();
-  l.frequency.value = rate; g.gain.value = depth; l.connect(g); g.connect(param); l.start(); l.stop(c.currentTime + dur + 0.05);
+function wobble(param, rate, depth, dur, d = 0) {
+  const c = AU.c, l = c.createOscillator(), g = c.createGain(), t = c.currentTime + d;
+  l.frequency.value = rate; g.gain.value = depth; l.connect(g); g.connect(param); l.start(t); l.stop(t + dur + 0.05);
 }
 const SFX = {
   kick(p, x) {                                   // leather thwack
@@ -1568,10 +1630,27 @@ const SFX = {
     tone('sine', 900, 3400, 0.55, 0.05, { out });
     tone('sawtooth', 90, 180, 0.5, 0.07, { lp: 900, out });
   },
-  honk(side) {                                   // each side has its own horn
+  honk(side, style) {                            // each side has its own horn; the reaction picks how you lean on it
     const [a, b] = ({ red: [370, 466], green: [330, 415], gold: [392, 494] })[side] || [415, 523];
-    for (const d of [0, 0.34]) { tone('square', a, a * 0.99, 0.26, 0.09, { d, lp: 2200 }); tone('square', b, b * 0.99, 0.26, 0.07, { d, lp: 2200 }); }
+    const two = (d, dur, k = 1, k2 = k, v = 1) => { tone('square', a * k, a * k2 * 0.99, dur, 0.09 * v, { d, lp: 2200 }); tone('square', b * k, b * k2 * 0.99, dur, 0.07 * v, { d, lp: 2200 }); };
+    if (style === 'toot') { for (const d of [0, 0.13, 0.26, 0.39]) two(d, 0.09); return; }
+    if (style === 'blare') { two(0, 0.9, 1, 1, 1.1); return; }
+    if (style === 'rise') { two(0, 0.16); two(0.2, 0.5, 1, 1.5); return; }
+    if (style === 'lean') { two(0, 1.1, 0.8, 0.76, 1.2); noise(1.1, 0.03, 400, { brown: true }); return; }
+    if (style === 'clown') { for (const [d, k] of [[0, 1.6], [0.22, 1.3]]) { tone('triangle', 900 * k, 500 * k, 0.18, 0.12, { d }); noise(0.12, 0.05, 1800, { d, type: 'bandpass', q: 3 }); } return; }
+    for (const d of [0, 0.34]) two(d, 0.26);
   },
+  clap(n = 9) {                                  // a few people clapping
+    for (let i = 0; i < n; i++) noise(0.05, 0.14, 1600 + Math.random() * 900, { d: i * 0.085 + Math.random() * 0.03, type: 'bandpass', q: 1.2 });
+  },
+  cheer() { SFX.crowd(1.4, 0.16); SFX.clap(14); [523, 659, 784].forEach((f, i) => tone('square', f, f, 0.1, 0.045, { d: 0.1 + i * 0.08 })); },
+  chime() { [1047, 1319, 1568, 2093].forEach((f, i) => tone('sine', f, f, 0.32, 0.06, { d: i * 0.07 })); tone('triangle', 3136, 3136, 0.5, 0.02, { d: 0.3 }); },
+  wah() {                                        // sad trombone
+    [[0, 311, 0.3], [0.32, 294, 0.3], [0.64, 277, 0.3], [0.96, 262, 0.9]].forEach(([d, f, dur], i) => { const o = tone('sawtooth', f, f * (i === 3 ? 0.97 : 1), dur, 0.07, { d, lp: 1100, a: 0.04 }); if (i === 3 && o) wobble(o.frequency, 6, 7, dur, d); });
+  },
+  raz() { const o = tone('sawtooth', 92, 70, 0.6, 0.1, { lp: 700 }); if (o) wobble(o.frequency, 28, 18, 0.6); noise(0.6, 0.06, 300, { brown: true }); },
+  laugh() { [0, 0.15, 0.3, 0.45].forEach((d, i) => tone('square', 620 - i * 40, 520 - i * 40, 0.1, 0.05, { d, lp: 2400 })); },
+  snore() { for (const d of [0, 0.9]) { noise(0.6, 0.08, 260, { d, brown: true }); tone('sawtooth', 70, 60, 0.6, 0.05, { d, lp: 300 }); } tone('sine', 1200, 1800, 0.25, 0.03, { d: 1.6 }); },
   whistle(n = 1) {                               // referee: one for kick-off, three for full time
     const c = AU.c, blasts = n === 3 ? [[0, 0.18], [0.3, 0.18], [0.6, 0.75]] : [[0, 0.32]];
     for (const [d, dur] of blasts) {
@@ -1706,8 +1785,36 @@ function updateHUD() {
 let bubT = {};
 function showBubble(side, text) {
   const el = side === G.view ? $('bubL') : $('bubR');
-  el.style.setProperty('--c', paintOf(side)); el.textContent = nameOf(side) + ': ' + text; el.hidden = false;
+  el.className = 'bub'; el.style.setProperty('--c', paintOf(side)); el.textContent = nameOf(side) + ': ' + text; el.hidden = false;
   clearTimeout(bubT[el.id]); bubT[el.id] = setTimeout(() => { el.hidden = true; }, 2400);
+}
+function showReact(side, id, quiet) {           // a reaction lands: bubble in their tone, a big emoji, a spray of little ones, its sound
+  const R = REACTS[id]; if (!R) return;
+  const [em, words, tn, snd] = R, el = side === G.view ? $('bubL') : $('bubR'), st = $('stage');
+  el.style.setProperty('--c', paintOf(side)); el.style.setProperty('--t', TONE[tn]);
+  el.className = 'bub rx ' + tn; el.textContent = '';
+  const a = document.createElement('span'); a.className = 'bem'; a.textContent = em;
+  const b = document.createElement('span'); const n = document.createElement('span'); n.className = 'bnm'; n.textContent = nameOf(side) + ': ';
+  b.append(n, words); el.append(a, b); el.hidden = false;
+  void el.offsetWidth;
+  clearTimeout(bubT[el.id]); bubT[el.id] = setTimeout(() => { el.hidden = true; }, 2800);
+  if (!REDUCED) {
+    const mine = side === G.view, big = document.createElement('div');
+    big.className = 'rxbig'; big.textContent = em; big.style.top = mine ? '52%' : '24%'; st.appendChild(big);
+    setTimeout(() => big.remove(), 1600);
+    const sr = st.getBoundingClientRect(), x0 = sr.width / 2, y0 = sr.height * (mine ? 0.6 : 0.32);
+    for (let i = 0; i < 9; i++) {
+      const p = document.createElement('div'), ang = (mine ? -Math.PI / 2 : Math.PI / 2) + (Math.random() - 0.5) * 2.6, dist = 70 + Math.random() * 110;
+      p.className = 'rxp'; p.textContent = em;
+      p.style.left = x0 + 'px'; p.style.top = y0 + 'px';
+      p.style.setProperty('--x', Math.round(Math.cos(ang) * dist) + 'px'); p.style.setProperty('--y', Math.round(Math.sin(ang) * dist) + 'px');
+      p.style.setProperty('--r', Math.round((Math.random() - 0.5) * 140) + 'deg'); p.style.setProperty('--s', (0.6 + Math.random() * 0.7).toFixed(2));
+      p.style.setProperty('--d', (1 + Math.random() * 0.6).toFixed(2) + 's'); p.style.animationDelay = (0.08 + i * 0.03) + 's';
+      st.appendChild(p); setTimeout(() => p.remove(), 2000);
+    }
+  }
+  if (!quiet) { const [k, v] = snd.split(':'); if (k === 'honk') sfx('honk', side, v); else sfx(k); }
+  if (tn === 'r') buzz([20, 40, 20]);
 }
 let toastT = 0;
 function toast(msg) { const el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
@@ -1751,7 +1858,7 @@ function onTurnStart() {
     G.phase = 'aim';
     const me = G.mode === 'couch' ? nm + "'S SHOT" : 'YOUR SHOT';
     if (G.mode !== 'couch' && m.seq > 0 && !G.hush) sfx('turn');
-    setStatus(me, 'Drag back from one of your cars, then let go. Tap TURBO once it\'s rolling.');
+    setStatus(me, 'Drag back from a car. Slide to ⚡ for a turbo launch, or tap anywhere once it\'s rolling.');
   } else if (ctl === 'ai') {
     G.phase = 'cpu';
     if (G.mode === 'online') setStatus(nm + ' IS LINING UP…', 'A computer player. This phone is running it.');
@@ -1801,7 +1908,8 @@ function startShot(input, opt) {
   G.shotCtx = { input: { ...input }, from, remote: false, human: !!opt.human, seq: m.seq + 1 };
   G.skid.fill(0); G.flame.fill(0);
   sfx('rev', Math.hypot(input.vx, input.vy) / TYPES[input.car % 3].vmax, from[input.car][0]);
-  if (opt.human) setStatus('TAP TURBO NOW!', 'One boost per shot. Tap the big button, or anywhere on the pitch.', true);
+  if (opt.human && opt.arm) setStatus('TURBO LAUNCH!', '', true);
+  else if (opt.human) setStatus('TAP TURBO NOW!', 'Once per shot. Tap anywhere: the pitch, a ⚡ pad, or the bar.', true);
   else if (G.mode === 'cpu') setStatus('CPU SHOOTS', '');
   else if (G.mode === 'online') setStatus(nameOf(m.turn) + ' SHOOTS', '');
   G.phase = 'roll';
@@ -1811,13 +1919,23 @@ function startShot(input, opt) {
     if (!opt.human && input.nitro >= 0) NET.room.emit('nitro', { mid: m.id, seq: m.seq + 1, tick: input.nitro }).catch(() => {});    // a computer's boost is decided up front: tell the watchers
   }
   runSim(S, 'shot', 1, finishShot);
+  if (opt.arm) { G.arm = null; triggerNitro(); }                       // planned turbo: fires on the very first frame, as the tracer showed
 }
 function turboReady() { const S = G.sim, c = G.shotCtx; return G.phase === 'roll' && !!c && c.human && !c.remote && !!S && !S.nitroUsed && S.nitroTick < 0; }
 function inviteUI() {                           // a two-player game whose other seat is still empty: keep the link one tap away
   const show = G.mode === 'online' && A_.kind === 'duel' && !!NET.side && !!NET.doc && !!NET.doc.seats && !NET.doc.seats[other(NET.side)] && (G.phase === 'aim' || G.phase === 'wait');
   if ($('invite').hidden === show) $('invite').hidden = !show;
 }
-function turboUI() { const on = turboReady(); if ($('turbo').hidden === on) { $('turbo').hidden = !on; $('bar').classList.toggle('turboOn', on); } }
+function turboUI() {
+  const on = turboReady();
+  if ($('turbo').hidden === on) {
+    $('turbo').hidden = !on; $('bar').classList.toggle('turboOn', on); $('stage').classList.toggle('turboOn', on);
+    if (on) rxClose(); else RX.lockUntil = performance.now() + 700;      // a late turbo mash can't land on a reaction chip
+  }
+  const lk = G.phase === 'roll' || performance.now() < RX.lockUntil;
+  if ($('emotes').classList.contains('locked') !== lk) $('emotes').classList.toggle('locked', lk);
+}
+const armed = () => !!G.arm && !!G.match && G.arm.seq === G.match.seq && G.arm.turn === G.match.turn;
 function triggerNitro() {
   const S = G.sim; if (!S || S.nitroUsed || S.nitroTick >= 0) return;
   const t = S.tick + 1; S.nitroTick = t; G.shotCtx.input.nitro = t;
@@ -2391,7 +2509,7 @@ function playVideo(g, by, shots, end, kind, done) {
 function textPlayIncoming(g, inc, kind) {
   if (inc.shots.length) { g.lastIn = { by: inc.by, shots: inc.shots }; textSave(g); }
   const after = () => {
-    if (inc.taunt >= 0) later(() => { showBubble(inc.by, EMOTES[inc.taunt]); sfx('honk', inc.by); }, 300);
+    if (inc.taunt >= 0) later(() => showReact(inc.by, inc.taunt), 300);
     textMenu(g);
   };
   if (!inc.shots.length) { textEnter(g, inc.match); after(); return; }
@@ -2581,7 +2699,7 @@ function liveConclude(g, P) {
   textSave(g); vhsLive(false);
   conclude(next, goal, c, touch, () => {
     LIVE.pre = null;
-    if (A && A.taunt >= 0) later(() => { showBubble(A.by, EMOTES[A.taunt]); sfx('honk', A.by); }, 300);
+    if (A && A.taunt >= 0) later(() => showReact(A.by, A.taunt), 300);
     textMenu(g);
   });
 }
@@ -2757,12 +2875,12 @@ function onNetHonk(msg) {
   if (!msg || msg.isMe || G.mode !== 'online') return;
   const d = msg.data; if (!d || !netSides().includes(d.side) || !Number.isInteger(d.t) || !EMOTES[d.t]) return;
   if (d.n) store.tauntSeen = d.n, save();
-  showBubble(d.side, EMOTES[d.t]); sfx('honk', d.side);
+  showReact(d.side, d.t);
 }
 function maybeTaunt(t) {
   if (!t || typeof t !== 'object' || t.side === NET.side || !EMOTES[t.t] || t.n === store.tauntSeen) return;
   store.tauntSeen = t.n; save();
-  if (Date.now() - (Number(t.at) || 0) < 3 * 864e5) showBubble(t.side, EMOTES[t.t]);
+  if (Date.now() - (Number(t.at) || 0) < 3 * 864e5) showReact(t.side, t.t, true);
 }
 function lobbyPresence() {                      // "I have the link open" (and which seat, if any): lets the lobby show who's looking
   if (NET.room) NET.room.presence({ lobby: 1, side: NET.side || null, aim: null }).catch(() => {});
@@ -3363,8 +3481,12 @@ cv.addEventListener('pointermove', e => {
   a.p = Math.min(cap, clamp((l - 6) / 56, 0, 1));
   const hv = a.icons.find(ic => Math.hypot(p.x - ic.x, p.y - ic.y) < 13), hk = hv ? hv.k : null;
   if (hk !== a.hover) { a.hover = hk; if (hk) { sfx('blip'); buzz(8); } }
-  if (hk) { setStatus(hk === 'x' ? 'LET GO TO DROP IT' : 'LET GO TO MOVE AIM', hk === 'x' ? 'Puts this car back. Pick any car.' : 'Then touch any open spot and pull back.', false); presenceAim({ ...a, p: 0 }); return; }
-  setStatus(a.p < 0.1 ? 'PULL BACK FURTHER' : 'POWER ' + Math.round(a.p * 100) + '%' + (cap < 1 ? ' · DAMAGED, MAX ' + Math.round(cap * 100) + '%' : ''), a.p < 0.1 ? 'Let go here to cancel.' : TYPES[a.car % 3].name + ' · let go to launch', false);
+  if (hk) {
+    if (hk === 'turbo') setStatus(armed() ? 'LET GO: TURBO OFF' : 'LET GO: TURBO THIS SHOT', armed() ? 'Back to tapping it while it rolls.' : 'Boost fires at launch. You see the boosted path before you shoot.', false);
+    else setStatus(hk === 'x' ? 'LET GO TO DROP IT' : 'LET GO TO MOVE AIM', hk === 'x' ? 'Puts this car back. Pick any car.' : 'Then touch any open spot and pull back.', false);
+    presenceAim({ ...a, p: 0 }); return;
+  }
+  setStatus(a.p < 0.1 ? 'PULL BACK FURTHER' : (armed() ? '⚡ ' : '') + 'POWER ' + Math.round(a.p * 100) + '%' + (cap < 1 ? ' · DAMAGED, MAX ' + Math.round(cap * 100) + '%' : ''), a.p < 0.1 ? 'Let go here to cancel.' : TYPES[a.car % 3].name + ' · let go to launch', false);
   presenceAim(a);
   if (G.mode === 'text') liveAimChanged();
 });
@@ -3373,11 +3495,18 @@ function endAim(e, cancel) {
   G.aim = null; presenceAim(null);
   if (G.mode === 'text' && LIVE.them) { clearTimeout(LIVE.aimT); liveTick(); }
   if (cancel || G.phase !== 'aim' || a.hover === 'x') { G.anchor = null; G.placing = -1; onTurnStart(); return; }
+  if (a.hover === 'turbo') {
+    G.arm = armed() ? null : { seq: G.match.seq, turn: G.match.turn };
+    sfx(G.arm ? 'nitro' : 'blip', bodiesNow()[a.car].x); buzz(G.arm ? [10, 30, 10] : 8);
+    if (G.arm) setStatus('TURBO ARMED', 'Pull back from any car. It launches boosted, and the tracer shows where it goes.', true);
+    else setStatus('TURBO OFF', 'Tap anywhere while it rolls to boost it instead.');
+    return;
+  }
   if (a.hover === 'move') { G.anchor = null; G.placing = a.car; setStatus('TAP AN OPEN SPOT', 'Then pull back from there to aim ' + TYPES[a.car % 3].name + '.'); return; }
   if (a.p < 0.1) { if (G.anchor) setStatus('AIM SPOT SET', 'Touch any open spot and pull back. Slide to X to drop it.'); else onTurnStart(); return; }
   G.anchor = null; G.placing = -1;
   const sp = TYPES[a.car % 3].vmax * a.p;
-  startShot({ car: a.car, vx: r3(a.dx * sp), vy: r3(a.dy * sp), nitro: -1 }, { human: true });
+  startShot({ car: a.car, vx: r3(a.dx * sp), vy: r3(a.dy * sp), nitro: -1 }, { human: true, arm: armed() });
 }
 cv.addEventListener('pointerup', e => endAim(e, false));
 cv.addEventListener('pointercancel', e => endAim(e, true));
@@ -3391,21 +3520,76 @@ $('turbo').addEventListener('pointerdown', e => { e.preventDefault(); auInit(); 
 $('stage').addEventListener('pointerdown', e => { if (e.target !== cv && turboReady()) { triggerNitro(); return; } if (e.target !== cv && VID.on && VID.skip) { VID.skip(); return; } if (e.target !== cv && G.phase === 'replay') skipReplay(); });
 
 /* ================= wiring ================= */
-document.querySelectorAll('[data-emo]').forEach(b => b.addEventListener('click', () => {
-  auInit();
-  if (G.mode === 'demo' || !G.match) return;
-  const t = Number(b.dataset.emo);
-  let side = G.mode === 'online' ? NET.side : G.mode === 'cpu' ? 'blue' : G.mode === 'text' && TXT.g ? TXT.g.me : G.match.turn;
-  if (!side) return;
-  showBubble(side, EMOTES[t]); sfx('honk', side);
+function reactSide() { return G.mode === 'online' ? NET.side : G.mode === 'cpu' ? 'blue' : G.mode === 'text' && TXT.g ? TXT.g.me : G.match.turn; }
+function sendReact(t) {
+  if (G.mode === 'demo' || !G.match || !REACTS[t]) return;
+  const side = reactSide(); if (!side) return;
+  showReact(side, t);
   if (G.mode === 'text' && TXT.g) { TXT.g.taunt = t; TXT.g.link = ''; textSave(TXT.g); }
-  if (G.mode === 'cpu' && Math.random() < 0.5) later(() => showBubble('red', EMOTES[[3, 2, 0][Math.floor(Math.random() * 3)]]), 1100);
+  if (G.mode === 'cpu' && Math.random() < 0.5) later(() => showReact('red', REACTS[t][2] === 'r' ? [3, 7, 12, 16][Math.floor(Math.random() * 4)] : [1, 13, 4, 15][Math.floor(Math.random() * 4)]), 1300);
   if (G.mode === 'online' && NET.ref) {
     const n = rid();
     if (NET.room) NET.room.emit('honk', { side, t, n }).catch(() => {});
     NET.ref.update({ taunt: { side, t, at: Date.now(), n } }).catch(() => {});
   }
-}));
+}
+// Press a chip: its choices fan out above it like the aim icons. Slide onto one and let go to send it,
+// or tap the chip and then tap a choice. Letting go anywhere else sends nothing, so a stray tap is harmless.
+const RX = { chip: null, opts: [], id: null, x: 0, y: 0, moved: false, hot: -1, lockUntil: 0 };
+function rxClose() {
+  const f = $('rxFly'); f.hidden = true; f.classList.remove('sticky'); f.textContent = '';
+  if (RX.chip) RX.chip.classList.remove('open');
+  RX.chip = null; RX.opts = []; RX.id = null; RX.hot = -1;
+}
+function rxOpen(chip) {
+  rxClose();
+  const list = RX_CHIPS[Number(chip.dataset.emo)] || [], f = $('rxFly'), r = chip.getBoundingClientRect();
+  const n = list.length, gap = Math.min(72, (innerWidth - 20) / n), span = (n - 1) * gap;
+  const cx = clamp(r.left + r.width / 2, 10 + gap / 2 + span / 2, innerWidth - 10 - gap / 2 - span / 2), cy = r.top - 58;
+  RX.chip = chip; chip.classList.add('open'); f.hidden = false;
+  RX.opts = list.map((id, i) => {
+    const [em, words, tn] = REACTS[id];
+    const el = document.createElement('div'); el.className = 'rxo'; el.style.setProperty('--t', TONE[tn]);
+    const e1 = document.createElement('span'); e1.className = 'em'; e1.textContent = em;
+    const e2 = document.createElement('span'); e2.className = 'lb'; e2.textContent = words;
+    el.append(e1, e2); el.style.left = (r.left + r.width / 2) + 'px'; el.style.top = (r.top + r.height / 2) + 'px'; el.style.opacity = '0';
+    f.appendChild(el);
+    const tx = cx - span / 2 + i * gap, ty = cy - (n > 1 ? 22 * Math.sin(Math.PI * i / (n - 1)) : 0);   // a shallow arch over the chips
+    requestAnimationFrame(() => { el.style.transitionDelay = (i * 0.025) + 's'; el.style.left = tx + 'px'; el.style.top = ty + 'px'; el.style.opacity = '1'; });
+    el.addEventListener('click', () => { if (!$('rxFly').classList.contains('sticky')) return; auInit(); sendReact(id); rxClose(); });
+    return { id, el, x: tx, y: ty };
+  });
+  sfx('blip'); buzz(8);
+}
+function rxHover(x, y) {
+  let k = -1, bd = 34;
+  RX.opts.forEach((o, i) => { const d = Math.hypot(x - o.x, y - o.y); if (d < bd) { bd = d; k = i; } });
+  if (k !== RX.hot) { RX.hot = k; RX.opts.forEach((o, i) => o.el.classList.toggle('hot', i === k)); if (k >= 0) { sfx('blip'); buzz(6); } }
+}
+document.querySelectorAll('[data-emo]').forEach(b => {
+  b.addEventListener('pointerdown', e => {
+    auInit(); e.preventDefault();
+    if (G.mode === 'demo' || !G.match || performance.now() < RX.lockUntil) return;
+    if (RX.chip === b) { rxClose(); return; }
+    rxOpen(b); RX.id = e.pointerId; RX.x = e.clientX; RX.y = e.clientY; RX.moved = false;
+    try { b.setPointerCapture(e.pointerId); } catch (er) {}
+  });
+  b.addEventListener('pointermove', e => {
+    if (RX.chip !== b || e.pointerId !== RX.id) return;
+    if (Math.hypot(e.clientX - RX.x, e.clientY - RX.y) > 10) RX.moved = true;
+    rxHover(e.clientX, e.clientY);
+  });
+  b.addEventListener('pointerup', e => {
+    if (RX.chip !== b || e.pointerId !== RX.id) return;
+    RX.id = null;
+    if (RX.hot >= 0) { sendReact(RX.opts[RX.hot].id); rxClose(); return; }
+    if (!RX.moved) { $('rxFly').classList.add('sticky'); return; }    // a plain tap: leave the choices up to tap one
+    rxClose();
+  });
+  b.addEventListener('pointercancel', () => rxClose());
+  b.addEventListener('click', e => { if (e.detail === 0 && G.match && G.mode !== 'demo') { rxOpen(b); $('rxFly').classList.add('sticky'); } });   // keyboard
+});
+$('rxFly').addEventListener('pointerdown', e => { if (e.target === $('rxFly')) { e.preventDefault(); rxClose(); } });
 /* SETTINGS: one panel. From the title it sets the rules for new games; from inside a game it sets THAT game's rules, any time no shot is in the air. */
 var MENU_FROM = 'game', MENU_PEND = null, MENU_PEND_T = 0;      // MENU_PEND: rules you just picked, shown at once while they travel
 const DMG_BIT = 1 << RULE_OPTS.findIndex(x => x.key === 'dmg');
