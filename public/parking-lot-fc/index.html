@@ -237,6 +237,15 @@ body.quad #hud4{display:grid}
 .mode .d{color:var(--dim);font-size:13px;line-height:1.3}
 .how{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;color:var(--dim);font-size:13px;line-height:1.35}
 .how b{color:var(--ink);font-weight:700}
+.how.ico{list-style:none;padding-left:0;gap:7px}
+.how.ico li{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:clamp(9px,3.15vw,13px)}
+.how .pi{width:17px;height:17px;vertical-align:middle;image-rendering:pixelated;margin:0 1px}
+.how.ico i .pi{width:18px;height:18px}
+.how.ico i,.try .vs i{font-style:normal;font-family:system-ui,sans-serif}
+.how.ico i{flex:none;width:20px;text-align:center;font-size:15px;color:var(--sodium)}
+.try small.vs{font-size:9px;letter-spacing:.06em}
+.try small.vs i{font-size:16px;vertical-align:middle;margin:0 2px}
+.chip.emo{font-size:18px;padding:5px 2px;font-family:system-ui,sans-serif;line-height:1.2}
 .btn{display:block;width:100%;padding:14px 12px;background:var(--sodium);color:#1d1300;border:0;box-shadow:0 4px 0 #8a5a12;font-family:var(--f-display);font-size:11px;line-height:1.4}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5a12}
 .btn.alt{background:#261d45;color:var(--ink);box-shadow:0 4px 0 #06040d}
@@ -333,10 +342,10 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="erow">
     <button class="turbo" id="turbo" type="button" hidden><span>⚡ TURBO!</span><small>TAP ANYWHERE</small></button>
     <div class="row" id="emotes">
-      <button class="chip" data-emo="0" type="button">HONK</button>
-      <button class="chip" data-emo="1" type="button">NICE</button>
-      <button class="chip" data-emo="2" type="button">LUCKY</button>
-      <button class="chip" data-emo="3" type="button">TOO EASY</button>
+      <button class="chip emo" data-emo="0" type="button" aria-label="HONK">📯</button>
+      <button class="chip emo" data-emo="1" type="button" aria-label="NICE">👍</button>
+      <button class="chip emo" data-emo="2" type="button" aria-label="LUCKY">🍀</button>
+      <button class="chip emo" data-emo="3" type="button" aria-label="TOO EASY">😎</button>
       <button class="chip" id="menuBtn" type="button" aria-label="Menu">MENU</button>
     </div>
     </div>
@@ -355,22 +364,22 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     </div>
     <div class="gm" id="gmTitle"></div>
     <div class="modes">
-      <button class="mode" id="go2" type="button" style="--c:#5fd4ff"><span class="k">2 PLAYERS</span><span class="d">Play a friend anywhere. Take your shot, send them the link, they shoot back. Live when you're both on.</span><span class="badge" id="txBadge" hidden></span></button>
+      <button class="mode" id="go2" type="button" style="--c:#5fd4ff"><span class="k">2 PLAYERS</span><span class="d">🔗 Send a link. Play live or turn by turn.</span><span class="badge" id="txBadge" hidden></span></button>
       <button class="mode" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k">4 PLAYERS</span></button>
     </div>
-    <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small>One phone: a friend, or the computer</small></button></div>
+    <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small class="vs">VS <i>🧑</i> OR <i>💻</i></small></button></div>
     <div class="ctrwrap" id="ctrwrap" hidden>
       <div class="ctr" id="ctr"><div><b id="ctStart">0</b><span>GAMES STARTED</span></div><div><b id="ctDone">0</b><span>GAMES FINISHED</span></div></div>
       <button class="linkbtn" id="goAll" type="button">SEE ALL GAMES ▸</button>
     </div>
-    <ol class="how">
-      <li><b>Drag back</b> from one of your cars, aim, let go.</li>
-      <li>Jammed on a wall? Slide to <b>MOVE</b>, then aim from any open spot. Slide to <b>X</b> to drop the car.</li>
-      <li><b>TURBO:</b> tap anywhere once it's rolling, or slide to <b>⚡</b> while aiming to launch with it.</li>
-      <li>Hold a reaction (<b>HONK</b>, <b>NICE</b>…) and slide to pick how you mean it.</li>
-      <li>Your middle car is the <b>STRIKER</b>: bigger, heavier and quicker.</li>
-      <li>First to <b>3</b> wins. Own goals count.</li>
-    </ol>
+    <ul class="how ico">
+      <li><i>👆</i><span><b>DRAG BACK</b> on your cars, let go.</span></li>
+      <li><i>🚧</i><span>Stuck? Slide to <svg class="pi" viewBox="0 0 15 15" aria-label="MOVE" role="img" shape-rendering="crispEdges"><rect width="15" height="15" fill="#8b84b0"/><rect x="1" y="1" width="13" height="13" fill="#0d0a1c"/><rect x="3" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="3" width="1" height="1" fill="#ffb340"/><rect x="4" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="4" width="1" height="1" fill="#ffb340"/><rect x="5" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="5" width="1" height="1" fill="#ffb340"/><rect x="6" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="6" width="1" height="1" fill="#ffb340"/><rect x="7" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="7" width="1" height="1" fill="#ffb340"/><rect x="8" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="8" width="1" height="1" fill="#ffb340"/><rect x="9" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="9" width="1" height="1" fill="#ffb340"/><rect x="10" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="10" width="1" height="1" fill="#ffb340"/><rect x="11" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="11" width="1" height="1" fill="#ffb340"/><rect x="10" y="8" width="1" height="1" fill="#ffb340"/><rect x="10" y="6" width="1" height="1" fill="#ffb340"/><rect x="4" y="6" width="1" height="1" fill="#ffb340"/><rect x="4" y="8" width="1" height="1" fill="#ffb340"/><rect x="8" y="10" width="1" height="1" fill="#ffb340"/><rect x="6" y="10" width="1" height="1" fill="#ffb340"/><rect x="6" y="4" width="1" height="1" fill="#ffb340"/><rect x="8" y="4" width="1" height="1" fill="#ffb340"/></svg> or <svg class="pi" viewBox="0 0 15 15" aria-label="X" role="img" shape-rendering="crispEdges"><rect width="15" height="15" fill="#8b84b0"/><rect x="1" y="1" width="13" height="13" fill="#0d0a1c"/><rect x="4" y="4" width="1" height="1" fill="#ff4a3d"/><rect x="4" y="10" width="1" height="1" fill="#ff4a3d"/><rect x="5" y="5" width="1" height="1" fill="#ff4a3d"/><rect x="5" y="9" width="1" height="1" fill="#ff4a3d"/><rect x="6" y="6" width="1" height="1" fill="#ff4a3d"/><rect x="6" y="8" width="1" height="1" fill="#ff4a3d"/><rect x="7" y="7" width="1" height="1" fill="#ff4a3d"/><rect x="7" y="7" width="1" height="1" fill="#ff4a3d"/><rect x="8" y="8" width="1" height="1" fill="#ff4a3d"/><rect x="8" y="6" width="1" height="1" fill="#ff4a3d"/><rect x="9" y="9" width="1" height="1" fill="#ff4a3d"/><rect x="9" y="5" width="1" height="1" fill="#ff4a3d"/><rect x="10" y="10" width="1" height="1" fill="#ff4a3d"/><rect x="10" y="4" width="1" height="1" fill="#ff4a3d"/></svg></span></li>
+      <li><i><svg class="pi" viewBox="0 0 15 15" aria-label="TURBO" role="img" shape-rendering="crispEdges"><rect width="15" height="15" fill="#8b84b0"/><rect x="1" y="1" width="13" height="13" fill="#0d0a1c"/><rect x="8" y="3" width="2" height="1" fill="#ffd23a"/><rect x="7" y="4" width="2" height="1" fill="#ffd23a"/><rect x="6" y="5" width="2" height="1" fill="#ffd23a"/><rect x="5" y="6" width="5" height="1" fill="#ffd23a"/><rect x="7" y="7" width="2" height="1" fill="#ffd23a"/><rect x="6" y="8" width="2" height="1" fill="#ffd23a"/><rect x="5" y="9" width="2" height="1" fill="#ffd23a"/><rect x="4" y="10" width="2" height="1" fill="#ffd23a"/></svg></i><span><b>TURBO:</b> tap while it rolls.</span></li>
+      <li><i>📯</i><span>Hold a reaction, slide to pick.</span></li>
+      <li><i>⭐</i><span>Middle car = <b>STRIKER</b>.</span></li>
+      <li><i>🏆</i><span>First to <b>3</b>. Own goals count.</span></li>
+    </ul>
     <p class="tiny"><button class="linkbtn" id="goApp" type="button" hidden>GET THE APP · TURN ALERTS</button></p>
     <p class="tiny"><button class="linkbtn" id="goPaste" type="button" hidden>GOT A GAME LINK? PASTE IT</button></p>
     <p class="tiny" id="soundLine">SOUND ON · TAP ANYWHERE TO SKIP REPLAYS</p>
@@ -381,7 +390,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 <section class="screen" id="scrSetup" hidden>
   <div class="card">
     <h2 id="suTitle">LOCAL PLAY</h2>
-    <div class="field" id="suOpp"><span class="lab">PLAY AGAINST</span><div class="seg" id="segOpp"><button type="button" data-v="couch">ANOTHER PERSON</button><button type="button" data-v="cpu">THE COMPUTER</button></div></div>
+    <div class="field" id="suOpp"><span class="lab">PLAY AGAINST</span><div class="seg" id="segOpp"><button type="button" data-v="couch">🧑 PERSON</button><button type="button" data-v="cpu">💻 COMPUTER</button></div></div>
     <button class="btn alt" id="suResume" type="button" hidden>CONTINUE</button>
     <div class="gm" id="suRules"></div>
     <div class="pl" id="suBlue">
@@ -392,9 +401,9 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <div class="field"><label for="nmRed" id="suRedLab">PLAYER 2 · TOP GOAL</label><input type="text" id="nmRed" maxlength="8" autocomplete="off" spellcheck="false"></div>
       <div class="sw" id="swRed"></div>
     </div>
-    <div class="field" id="suLevel"><span class="lab">COMPUTER LEVEL</span><div class="seg" id="segLevel"><button type="button" data-v="rookie">ROOKIE</button><button type="button" data-v="pro">PRO</button></div></div>
+    <div class="field" id="suLevel"><span class="lab">COMPUTER LEVEL</span><div class="seg" id="segLevel"><button type="button" data-v="rookie">🐣 ROOKIE</button><button type="button" data-v="pro">🏆 PRO</button></div></div>
     <div class="field"><span class="lab">MATCH LENGTH</span><div class="seg" id="segTarget"><button type="button" data-v="3">FIRST TO 3</button><button type="button" data-v="5">FIRST TO 5</button></div></div>
-    <div class="btns"><button class="btn" id="suGo" type="button">KICK OFF</button><button class="btn alt" id="suBack" type="button">BACK</button></div>
+    <div class="btns"><button class="btn" id="suGo" type="button">⚽ KICK OFF</button><button class="btn alt" id="suBack" type="button">BACK</button></div>
   </div>
 </section>
 
@@ -448,7 +457,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     </div>
     <div class="field" id="onBotBox" hidden>
       <button class="btn alt" id="onBots" type="button">FILL EMPTY SEATS WITH COMPUTERS</button>
-      <div id="onLvl" hidden><span class="lab">COMPUTER LEVEL</span><div class="seg" id="segBotLvl"><button type="button" data-v="rookie">ROOKIE</button><button type="button" data-v="pro">PRO</button></div></div>
+      <div id="onLvl" hidden><span class="lab">COMPUTER LEVEL</span><div class="seg" id="segBotLvl"><button type="button" data-v="rookie">🐣 ROOKIE</button><button type="button" data-v="pro">🏆 PRO</button></div></div>
     </div>
     <div class="gm" id="onRules"></div>
     <p id="onHow">Take a seat, then text this page's link to the other player. Shots save here, so you can each play a move whenever. When you both have it open, it goes live and you'll see each other aim.</p>
@@ -474,9 +483,9 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="btn alt" id="mSkip" type="button" hidden>SKIP THEIR TURN</button>
       <button class="btn alt" id="mDrive" type="button" hidden>RUN THE COMPUTERS ON THIS PHONE</button>
       <button class="btn alt" id="mShare" type="button" hidden>SEND THE LINK</button>
-      <button class="btn alt" id="mNew" type="button">RESTART MATCH</button>
+      <button class="btn alt" id="mNew" type="button">🔄 RESTART MATCH</button>
       <div class="confirm" id="mConfirm" hidden><button class="btn" id="mYes" type="button">YES, RESTART</button><button class="btn alt" id="mNo" type="button">KEEP PLAYING</button></div>
-      <button class="btn alt" id="mQuit" type="button">MAIN MENU</button>
+      <button class="btn alt" id="mQuit" type="button">🏠 MAIN MENU</button>
     </div>
   </div>
 </section>
@@ -533,7 +542,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="big-score" id="ovScore">3 – 1</div>
     <div class="ovtable" id="ovTable" hidden></div>
     <div class="rec" id="ovRec"></div>
-    <div class="btns"><button class="btn" id="ovSend" type="button" hidden>SEND THE FINAL SCORE</button><button class="btn" id="ovAgain" type="button">REMATCH</button><button class="btn alt" id="ovMenu" type="button">MAIN MENU</button></div>
+    <div class="btns"><button class="btn" id="ovSend" type="button" hidden>SEND THE FINAL SCORE</button><button class="btn" id="ovAgain" type="button">🔁 REMATCH</button><button class="btn alt" id="ovMenu" type="button">🏠 MAIN MENU</button></div>
   </div>
 </section>
 
@@ -2328,7 +2337,7 @@ function showSetup() {
   const invite = mode === 'invite';
   $('suTitle').textContent = mode === 'text' || invite ? 'NEW 2-PLAYER GAME' : 'LOCAL PLAY';
   $('suRed').hidden = mode === 'cpu' || invite; $('suLevel').hidden = mode !== 'cpu';
-  $('suGo').textContent = invite ? 'GET THE LINK' : 'KICK OFF';
+  $('suGo').textContent = invite ? '🔗 GET THE LINK' : '⚽ KICK OFF';
   $('suBlueLab').textContent = mode === 'cpu' ? 'YOUR NAME · BOTTOM GOAL' : mode === 'text' ? 'YOUR NAME · YOU SHOOT FIRST' : invite ? 'YOUR NAME' : 'PLAYER 1 · BOTTOM GOAL';
   $('suRedLab').textContent = mode === 'text' ? 'THEIR NAME' : 'PLAYER 2 · TOP GOAL';
   $('nmBlue').value = invite && !store.nameSet ? '' : cleanName(store.names.blue); $('nmRed').value = cleanName(store.names.red);
@@ -3880,7 +3889,7 @@ function openMenu(from) {
   MENU_FROM = from === 'title' ? 'title' : 'game';
   const T = MENU_FROM === 'title';
   $('mConfirm').hidden = true; $('mNew').hidden = T; $('mQuit').hidden = T;
-  $('mTitle').textContent = 'MENU'; $('mResume').textContent = T ? 'DONE' : 'RESUME';
+  $('mTitle').textContent = 'MENU'; $('mResume').textContent = T ? 'DONE' : '▶ RESUME';
   $('mSeats').hidden = T || G.mode !== 'online';
   const mm = G.match, quadOn = !T && G.mode === 'online' && A_.kind === 'quad' && NET.side && mm && mm.status === 'play' && quadFull();
   const skip = quadOn && mm.turn !== NET.side && !isBot(mm.turn) && !NET.here[mm.turn];
@@ -3888,7 +3897,7 @@ function openMenu(from) {
   const ds = driverSide(); $('mDrive').hidden = !(quadOn && botsOn() && !iDrive() && (!ds || (NET.peersKnown && !NET.here[ds])));
   $('mShare').hidden = T || !(HOSTED && (G.mode === 'online' || G.mode === 'text'));
   $('mAlerts').hidden = !(HOSTED && (T || G.mode === 'online')); $('mAlerts').textContent = store.alerts ? 'TURN ALERTS: ON' : 'TURN ALERTS';
-  $('mSound').textContent = 'SOUND: ' + (store.sound ? 'ON' : 'OFF');
+  $('mSound').textContent = (store.sound ? '🔊 SOUND: ON' : '🔇 SOUND: OFF');
   $('mCam').hidden = T ? REDUCED : !(A_.kind === 'quad' && !REDUCED); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON');
   renderMenuRules();
   showScreen('scrMenu');
@@ -3898,7 +3907,7 @@ $('mResume').addEventListener('click', () => { if (MENU_FROM === 'title') { show
 $('mNew').addEventListener('click', () => { $('mNew').hidden = true; $('mConfirm').hidden = false; });
 $('mNo').addEventListener('click', () => { $('mNew').hidden = false; $('mConfirm').hidden = true; });
 $('mYes').addEventListener('click', () => { hideScreens(); restartMatch(); });
-$('mSound').addEventListener('click', () => { setSound(!store.sound); $('mSound').textContent = 'SOUND: ' + (store.sound ? 'ON' : 'OFF'); $('soundLine').textContent = store.sound ? 'SOUND ON · TAP ANYWHERE TO SKIP REPLAYS' : 'SOUND OFF'; });
+$('mSound').addEventListener('click', () => { setSound(!store.sound); $('mSound').textContent = (store.sound ? '🔊 SOUND: ON' : '🔇 SOUND: OFF'); $('soundLine').textContent = store.sound ? 'SOUND ON · TAP ANYWHERE TO SKIP REPLAYS' : 'SOUND OFF'; });
 $('mCam').addEventListener('click', () => { store.cam = store.cam === false; save(); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON'); camReset(); });
 $('mQuit').addEventListener('click', () => { startDemo(); });
 $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnline'); });
