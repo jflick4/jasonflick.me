@@ -165,10 +165,20 @@ body.quad #hud4{display:grid}
 .chip{flex:1;min-width:0;padding:10px 2px;background:var(--panel);border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;font-family:var(--f-display);font-size:7px;line-height:1.3;white-space:nowrap}
 .chip:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
 #menuBtn{flex:0 0 auto;padding:10px 9px;background:var(--sodium);border-color:var(--sodium);color:#1d1300}
-.trow{display:flex;justify-content:flex-end;margin:-6px 0 -10px}
-.gearbtn{display:inline-flex;align-items:center;gap:7px;padding:9px 11px;background:#261d45;color:var(--sodium);border:2px solid var(--sodium);box-shadow:0 3px 0 #06040d;font-family:var(--f-display);font-size:8px;letter-spacing:.05em;--hole:#261d45}
-.gearbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
-.gi{width:14px;height:14px;flex:none}.gi .h{fill:var(--hole)}
+/* game mode picker */
+.gm{display:flex;flex-direction:column;gap:8px}
+.gm[hidden]{display:none}
+.gm .gmh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gm .gmh .lab{color:var(--sodium)}
+.gmg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.gmg.one{grid-template-columns:1fr}
+.gmt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:72px;padding:9px 3px 8px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:7px;line-height:1.35;text-align:center}
+.gmt .i{font-size:24px;line-height:1;font-family:system-ui,sans-serif}
+.gmt:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
+.gmt[aria-pressed=true]{border-color:var(--sodium);background:#2b2110;color:var(--sodium);box-shadow:0 0 0 2px var(--sodium),0 0 18px rgba(255,190,60,.35)}
+.gmt[aria-pressed=true]::after{content:'✓';position:absolute;top:3px;right:5px;font-size:9px}
+.gmg.one .gmt{flex-direction:row;justify-content:flex-start;gap:12px;min-height:0;padding:10px 12px;font-size:9px;text-align:left}
+.gm .gmd{margin:0;color:var(--dim);font-size:12px;line-height:1.35;min-height:2.7em}
 @keyframes blink{50%{opacity:.25}}
 
 /* screens */
@@ -227,17 +237,6 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 .ovtable .r b{font-family:var(--f-display);font-size:10px;color:var(--c);font-weight:400}
 .ovtable .r i{font-family:var(--f-display);font-size:16px;font-style:normal;color:var(--c);text-shadow:2px 2px 0 #000}
 .logo .v2{font-size:9px;margin-left:8px;color:#2a1700;opacity:.75;vertical-align:middle;text-shadow:none}
-.rules{display:flex;flex-direction:column;gap:8px}
-.rules .rh{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.rules .rl{font-family:var(--f-display);font-size:8px;color:var(--dim);letter-spacing:.05em;line-height:1.4}
-.rules .rs{font-size:12px;color:var(--ink);line-height:1.35;margin-top:3px}
-.rules .rc{flex:none;padding:8px 10px;background:#261d45;color:var(--ink);border:0;box-shadow:0 3px 0 #06040d;font-family:var(--f-display);font-size:8px}
-.rules .rt{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:10px;background:#110c22;border:2px solid var(--edge);color:var(--ink)}
-.rules .rt b{display:block;font-family:var(--f-display);font-size:9px;font-weight:400;line-height:1.4}
-.rules .rt span{display:block;margin-top:4px;font-size:11px;line-height:1.3;color:var(--dim)}
-.rules .rt i{flex:none;margin-left:auto;font-style:normal;font-family:var(--f-display);font-size:8px;padding:4px 6px;border:2px solid var(--edge);color:var(--dim)}
-.rules .rt[aria-pressed=true]{border-color:var(--sodium)}
-.rules .rt[aria-pressed=true] i{background:var(--sodium);color:#1d1300;border-color:var(--sodium)}
 .big-score{font-family:var(--f-display);font-size:30px;text-align:center;letter-spacing:.08em;text-shadow:3px 3px 0 #000}
 .rec{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 16px;font-family:var(--f-display);font-size:9px;color:var(--dim)}
 .rec>span:first-child{flex-basis:100%;text-align:center;white-space:nowrap}
@@ -305,7 +304,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="chip" data-emo="1" type="button">NICE</button>
       <button class="chip" data-emo="2" type="button">LUCKY</button>
       <button class="chip" data-emo="3" type="button">TOO EASY</button>
-      <button class="chip" id="menuBtn" type="button" aria-label="Settings">SETTINGS</button>
+      <button class="chip" id="menuBtn" type="button" aria-label="Menu">MENU</button>
     </div>
     </div>
   </footer>
@@ -315,12 +314,12 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 <!-- TITLE -->
 <section class="screen" id="scrTitle">
   <div class="card">
-    <div class="trow"><button class="gearbtn" id="goSettings" type="button"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3.4" stroke-dasharray="3.5 3.5"/><circle cx="12" cy="12" r="6.3" fill="currentColor"/><circle class="h" cx="12" cy="12" r="2.5"/></svg>SETTINGS</button></div>
     <div class="logo">
       <div class="l1">PARKING LOT</div>
       <div class="l2">F.C.<span class="v2">V2</span></div>
       <p>Street soccer after dark. Your car is the boot.</p>
     </div>
+    <div class="gm" id="gmTitle"></div>
     <div class="ctrwrap" id="ctrwrap" hidden>
       <div class="ctr" id="ctr"><div><b id="ctStart">0</b><span>GAMES STARTED</span></div><div><b id="ctDone">0</b><span>GAMES FINISHED</span></div></div>
       <button class="linkbtn" id="goAll" type="button">SEE ALL GAMES ▸</button>
@@ -349,6 +348,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <h2 id="suTitle">LOCAL PLAY</h2>
     <div class="field" id="suOpp"><span class="lab">PLAY AGAINST</span><div class="seg" id="segOpp"><button type="button" data-v="couch">ANOTHER PERSON</button><button type="button" data-v="cpu">THE COMPUTER</button></div></div>
     <button class="btn alt" id="suResume" type="button" hidden>CONTINUE</button>
+    <div class="gm" id="suRules"></div>
     <div class="pl" id="suBlue">
       <div class="field"><label for="nmBlue" id="suBlueLab">PLAYER 1 · BOTTOM GOAL</label><input type="text" id="nmBlue" maxlength="8" autocomplete="off" spellcheck="false" placeholder="YOUR NAME"></div>
       <div class="sw" id="swBlue"></div>
@@ -358,7 +358,6 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <div class="sw" id="swRed"></div>
     </div>
     <div class="field" id="suLevel"><span class="lab">COMPUTER LEVEL</span><div class="seg" id="segLevel"><button type="button" data-v="rookie">ROOKIE</button><button type="button" data-v="pro">PRO</button></div></div>
-    <div class="rules" id="suRules"></div>
     <div class="field"><span class="lab">MATCH LENGTH</span><div class="seg" id="segTarget"><button type="button" data-v="3">FIRST TO 3</button><button type="button" data-v="5">FIRST TO 5</button></div></div>
     <div class="btns"><button class="btn" id="suGo" type="button">KICK OFF</button><button class="btn alt" id="suBack" type="button">BACK</button></div>
   </div>
@@ -416,7 +415,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="btn alt" id="onBots" type="button">FILL EMPTY SEATS WITH COMPUTERS</button>
       <div id="onLvl" hidden><span class="lab">COMPUTER LEVEL</span><div class="seg" id="segBotLvl"><button type="button" data-v="rookie">ROOKIE</button><button type="button" data-v="pro">PRO</button></div></div>
     </div>
-    <div class="rules" id="onRules"></div>
+    <div class="gm" id="onRules"></div>
     <p id="onHow">Take a seat, then text this page's link to the other player. Shots save here, so you can each play a move whenever. When you both have it open, it goes live and you'll see each other aim.</p>
     <div class="btns"><button class="btn" id="onPlay" type="button" disabled>PLAY</button><button class="btn alt" id="onWatch" type="button" hidden>WATCH</button><button class="btn alt" id="onBack" type="button">BACK</button></div>
     <div class="other" id="onOther" hidden>
@@ -428,9 +427,9 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 <!-- MENU -->
 <section class="screen" id="scrMenu" hidden>
   <div class="card">
-    <h2 id="mTitle">SETTINGS</h2>
+    <h2 id="mTitle">MENU</h2>
     <div class="btns"><button class="btn" id="mResume" type="button">RESUME</button></div>
-    <div class="rules" id="mRulesBox"></div>
+    <div class="gm" id="mRulesBox"></div>
     <p class="tiny" id="mRulesNote"></p>
     <div class="btns">
       <button class="btn alt" id="mSound" type="button">SOUND: ON</button>
@@ -532,27 +531,61 @@ const RULE_OPTS = [
   { key: 'bounce', name: 'BOUNCY WALLS', d: 'Pinball. The walls fire everything back.' },
   { key: 'beach',  name: 'BEACH BALL',   d: 'A big, light ball that floats everywhere.' },
 ];
-const RULE_ALL = (1 << RULE_OPTS.length) - 1, RULES_NEW = { v: 2, o: 1 };       // new games: version 2 with SMALL CARS on
+/* GAME MODES replaced the old rule toggles on screen. A mode rides in bits 5-7 of the same `o` number, so links, saved games and the
+   live database carry it with no new fields. Mode 0 with SMALL CARS (o = 1) is the classic game everyone already plays. Each mode
+   also sets the low bits it plays by (DAMAGE for the junkyard, BEACH BALL on the beach, BOUNCY WALLS for pinball). */
+const MODE_SHIFT = 5, RULE_ALL = 255;
+const S_ = 1, D_ = 2, B_ = 8, P_ = 16;                                            // low bits: small cars, damage, bouncy walls, beach ball
+// obstacle: [x, y, r, bounce, kick(, look)]  zone: [x, y, r, carFriction[k, c], ballFriction[k, c]]  (duel = 2-player pitch, quad = 4-player)
+const quad4 = (d, r, e, k, look) => [[160 - d, 160 - d, r, e, k, look], [160 + d, 160 - d, r, e, k, look], [160 - d, 160 + d, r, e, k, look], [160 + d, 160 + d, r, e, k, look]];
+const zq4 = (d, r, fc, fb) => [[160 - d, 160 - d, r, fc, fb], [160 + d, 160 - d, r, fc, fb], [160 - d, 160 + d, r, fc, fb], [160 + d, 160 + d, r, fc, fb]];
+const SAND_C = [0.94, 0.03], SAND_B = [0.95, 0.02], OIL_C = [0.985, 0.006], OIL_B = [0.99, 0.003];
+const MODES = [
+  { key: 'lot', name: 'PARKING LOT', icon: '🅿️', o: S_, d: 'The classic. Asphalt, sodium lights, nothing in your way.' },
+  { key: 'xmas', name: 'SLEIGH BALL', icon: '🎄', o: S_, d: 'A snowy lot. Slippery, with Christmas trees and snowmen in the way.',
+    fc: [0.976, 0.011], fb: [0.984, 0.005],
+    obs: { duel: [[62, 118, 8, 0.35, 0, 'tree'], [178, 242, 8, 0.35, 0, 'tree'], [178, 118, 8, 0.35, 0, 'tree'], [62, 242, 8, 0.35, 0, 'tree'], [36, 180, 6, 0.5, 0, 'snowman'], [204, 180, 6, 0.5, 0, 'snowman']],
+           quad: quad4(52, 8, 0.35, 0, 'tree').concat([[88, 232, 6, 0.5, 0, 'snowman'], [232, 232, 6, 0.5, 0, 'snowman'], [88, 88, 6, 0.5, 0, 'snowman'], [232, 88, 6, 0.5, 0, 'snowman']]) } },
+  { key: 'pin', name: 'TILT! PINBALL', icon: '🕹️', o: S_ | B_, d: 'Neon bumpers fire anything that touches them. Bouncy walls.',
+    obs: { duel: [[72, 132, 9, 0.9, 2.6, 'bump'], [168, 228, 9, 0.9, 2.6, 'bump'], [168, 132, 9, 0.9, 2.6, 'bump'], [72, 228, 9, 0.9, 2.6, 'bump'], [36, 180, 5, 0.9, 2, 'bump'], [204, 180, 5, 0.9, 2, 'bump']],
+           quad: quad4(50, 9, 0.9, 2.6, 'bump') } },
+  { key: 'moon', name: 'MOON LOT', icon: '🌙', o: S_, d: 'Low gravity. Light cars float and glide forever. Mind the asteroids.',
+    fc: [0.989, 0.005], fb: [0.993, 0.0025], mk: 0.6, bm: 0.6, ec: 0.85,
+    obs: { duel: [[70, 150, 10, 0.6, 0, 'rock'], [170, 210, 10, 0.6, 0, 'rock']], quad: quad4(56, 9, 0.6, 0, 'rock') } },
+  { key: 'junk', name: 'JUNKYARD DERBY', icon: '💥', o: S_ | D_, d: 'Damage is on. Tire stacks, oil slicks, smash their cars.',
+    obs: { duel: [[48, 108, 8, 0.95, 0, 'tire'], [192, 252, 8, 0.95, 0, 'tire'], [192, 108, 8, 0.95, 0, 'tire'], [48, 252, 8, 0.95, 0, 'tire']], quad: quad4(86, 8, 0.95, 0, 'tire') },
+    zones: { duel: [[72, 180, 17, OIL_C, OIL_B], [168, 180, 17, OIL_C, OIL_B]], quad: zq4(46, 15, OIL_C, OIL_B) } },
+  { key: 'beach', name: 'BEACH BASH', icon: '🏖️', o: S_ | P_, d: 'A giant beach ball, palm trees and sand traps that slow you down.',
+    obs: { duel: [[40, 112, 6, 0.4, 0, 'palm'], [200, 248, 6, 0.4, 0, 'palm'], [200, 112, 6, 0.4, 0, 'palm'], [40, 248, 6, 0.4, 0, 'palm']], quad: quad4(86, 6, 0.4, 0, 'palm') },
+    zones: { duel: [[76, 180, 22, SAND_C, SAND_B], [164, 180, 22, SAND_C, SAND_B]], quad: zq4(48, 17, SAND_C, SAND_B) } },
+];
+const modeOf = o => { const k = ((o | 0) >> MODE_SHIFT) & 7; return k < MODES.length ? k : 0; };
+const modeRules = k => ({ v: 2, o: (MODES[k] || MODES[0]).o | ((MODES[k] ? k : 0) << MODE_SHIFT) });
 const DMG_HIT = 3.2, DMG_BIG = 6.5, DMG_MAX = 3, DMG_CAP = [1, 0.8, 0.6, 0.4];   // approach speed that dents / crushes a car; levels; power left at each level
 const RU_CACHE = {};
 function makeRU(v, o) {
   v = v === 2 ? 2 : 1; o = v === 2 ? ((o | 0) & RULE_ALL) : 0;
   const key = v * 100 + o; if (RU_CACHE[key]) return RU_CACHE[key];
   const on = k => ((o >> RULE_OPTS.findIndex(x => x.key === k)) & 1) === 1;
+  const gm = v === 2 ? modeOf(o) : 0, M = MODES[gm];
   return (RU_CACHE[key] = {
-    v, o, wall: v === 2,                                              // v2 opening: all three cars across the goal mouth
+    v, o, wall: v === 2, gm, theme: M.key,                            // v2 opening: all three cars across the goal mouth
     carR: on('small') ? [7, 6.5, 6] : [8.5, 8, 7.5],                  // hit circles (the sprites don't change)
-    ballR: on('beach') ? 8.5 : 4.5, ballM: on('beach') ? 0.55 : 1, beach: on('beach'),
-    fc: on('ice') ? [0.978, 0.011] : [0.972, 0.014], fb: on('ice') ? [0.986, 0.005] : [0.981, 0.006],   // speed * k - c every tick
+    ballR: on('beach') ? 8.5 : 4.5, ballM: (on('beach') ? 0.55 : 1) * (M.bm || 1), beach: on('beach'),
+    fc: M.fc || (on('ice') ? [0.978, 0.011] : [0.972, 0.014]), fb: M.fb || (on('ice') ? [0.986, 0.005] : [0.981, 0.006]),   // speed * k - c every tick
     wb: on('bounce') ? 0.96 : 0.78, wc: on('bounce') ? 0.85 : 0.5,    // wall bounce: ball, cars
-    dmg: on('dmg'),
+    dmg: on('dmg'), mk: M.mk || 1, ec: M.ec || 0.55,                  // car mass multiplier, car-on-car bounce
+    obs: M.obs ? { duel: M.obs.duel.map(q => ({ x: q[0], y: q[1], r: q[2], e: q[3], kick: q[4], look: q[5] })), quad: M.obs.quad.map(q => ({ x: q[0], y: q[1], r: q[2], e: q[3], kick: q[4], look: q[5] })) } : null,
+    zones: M.zones ? { duel: M.zones.duel.map(z => ({ x: z[0], y: z[1], r2: z[2] * z[2], r: z[2], fc: z[3], fb: z[4] })), quad: M.zones.quad.map(z => ({ x: z[0], y: z[1], r2: z[2] * z[2], r: z[2], fc: z[3], fb: z[4] })) } : null,
   });
 }
 let RU = makeRU(1, 0);
 const rulesOf = m => makeRU(m && m.v, m && m.o);
 const pickRules = r => ({ v: r && r.v === 1 ? 1 : 2, o: r && r.v === 1 ? 0 : (((r && r.o) | 0) & RULE_ALL) });
+const NO_OBS = [];
+const obsOf = ru => (ru.obs ? ru.obs[A_.kind] : NO_OBS), zonesOf = ru => (ru.zones ? ru.zones[A_.kind] : NO_OBS);
 const rulesOfMatch = m => (m && m.v === 2 ? { v: 2, o: (m.o | 0) & RULE_ALL } : { v: 1, o: 0 });
-function useRules(m) { RU = rulesOf(m); }
+function useRules(m) { RU = rulesOf(m); if (arenaReady) BG = bgFor(A_.kind, RU.theme); }
 const capOf = (dm, i) => (RU.dmg && dm && dm[i] > 0 ? DMG_CAP[Math.min(DMG_MAX, dm[i])] : 1);   // fraction of full power a car has left
 const PAINTS = [
   ['NEON BLUE', '#36a9ff'], ['RACING RED', '#ff4054'], ['TOXIC LIME', '#8fe33a'], ['SUNSET', '#ff8a2a'],
@@ -695,7 +728,7 @@ function useMatch(m) { useArena(m.k === 4 ? 'quad' : 'duel'); useRules(m); }
 function makeSim(bodies, input) {
   const b = bodies.map((p, i) => {
     const car = i < BI;
-    return { x: p[0], y: p[1], h: p[2] || 0, vx: 0, vy: 0, r: car ? RU.carR[i % 3] : RU.ballR, m: car ? TYPES[i % 3].m : RU.ballM, spin: 0 };
+    return { x: p[0], y: p[1], h: p[2] || 0, vx: 0, vy: 0, r: car ? RU.carR[i % 3] : RU.ballR, m: car ? TYPES[i % 3].m * RU.mk : RU.ballM, spin: 0 };
   });
   const S = { b, ru: RU, tick: 0, shot: -1, nitroTick: -1, nitroUsed: false, done: false, goal: null, touch: null, ev: [], quiet: false, dmg: RU.dmg ? new Array(BI).fill(0) : null };
   if (input) {
@@ -725,7 +758,7 @@ function pair(S, i, j) {
     if (tc >= DMG_HIT) { S.dmg[i] += tc >= DMG_BIG ? 2 : 1; if (!S.quiet) S.ev.push({ k: 'dent', i, x: a.x, y: a.y, p: tc }); }
     if (ta >= DMG_HIT) { S.dmg[j] += ta >= DMG_BIG ? 2 : 1; if (!S.quiet) S.ev.push({ k: 'dent', i: j, x: c.x, y: c.y, p: ta }); }
   }
-  const e = isBall ? 0.92 : 0.55;
+  const e = isBall ? 0.92 : S.ru.ec;
   const jj = -(1 + e) * rv / it;
   a.vx -= jj * ia * nx; a.vy -= jj * ia * ny;
   c.vx += jj * ib * nx; c.vy += jj * ib * ny;
@@ -748,6 +781,17 @@ function wall(S, o, g, i) {
   if (!S.quiet && -vn > 0.5) S.ev.push({ k: 'wall', x: cx, y: cy, p: -vn, i, post: i === BI && (t === 0 || t === 1) && A_.post(cx, cy) });
 }
 function keepInside(o) { A_.keep(o); }
+function bump(S, o, q, i, k) {                    // a fixed round obstacle: push out, bounce back; a pinball bumper also fires it away
+  const dx = o.x - q.x, dy = o.y - q.y, rr = o.r + q.r, d2 = dx * dx + dy * dy;
+  if (d2 >= rr * rr || d2 < 1e-12) return;
+  const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+  o.x = q.x + nx * rr; o.y = q.y + ny * rr;
+  const vn = o.vx * nx + o.vy * ny;
+  if (vn >= 0) return;
+  o.vx -= (1 + q.e) * vn * nx; o.vy -= (1 + q.e) * vn * ny;
+  if (q.kick) { o.vx += nx * q.kick; o.vy += ny * q.kick; capV(o); }
+  if (!S.quiet && (-vn > 0.3 || q.kick)) S.ev.push({ k: 'bump', x: q.x + nx * q.r, y: q.y + ny * q.r, p: -vn + q.kick, i, q: k, look: q.look });
+}
 function step(S) {
   if (S.done) return;
   const B = S.b, n = B.length;
@@ -759,6 +803,8 @@ function step(S) {
     for (let i = 0; i < n; i++) { const o = B[i]; o.x += o.vx / SUB; o.y += o.vy / SUB; }
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pair(S, i, j);
     for (let i = 0; i < n; i++) { const o = B[i]; for (let k = 0; k < SEGS.length; k++) wall(S, o, SEGS[k], i); }
+    const OB = obsOf(S.ru);
+    for (let k = 0; k < OB.length; k++) for (let i = 0; i < n; i++) bump(S, B[i], OB[k], i, k);
     const net = A_.net(B[BI]);
     if (net) { S.goal = net; S.done = true; }
   }
@@ -768,7 +814,10 @@ function step(S) {
     for (let i = 0; i < n; i++) {
       const o = B[i], sp = Math.sqrt(o.vx * o.vx + o.vy * o.vy);
       if (sp < 1e-9) { o.vx = 0; o.vy = 0; continue; }
-      const F = i === BI ? S.ru.fb : S.ru.fc, ns = sp * F[0] - F[1];
+      let F = i === BI ? S.ru.fb : S.ru.fc;
+      const ZN = zonesOf(S.ru);
+      for (let z = 0; z < ZN.length; z++) { const q = ZN[z], ax = o.x - q.x, ay = o.y - q.y; if (ax * ax + ay * ay < q.r2) { F = i === BI ? q.fb : q.fc; break; } }
+      const ns = sp * F[0] - F[1];
       if (ns <= 0.03) { o.vx = 0; o.vy = 0; } else { const k = ns / sp; o.vx *= k; o.vy *= k; moving = true; }
     }
     if (!moving || S.tick > 1500) { S.done = true; for (const o of B) { o.vx = 0; o.vy = 0; } }
@@ -955,7 +1004,8 @@ function aiChoose(bodies, side, cfg, dm) {
 const STORE_KEY = 'plfc.v1';
 let store = { names: { blue: 'DAD', red: 'SON' }, paint: { blue: 0, red: 1 }, rules: { v: 2, o: 1 }, target: 3, level: 'pro', sound: true, rec: { couch: { blue: 0, red: 0 }, cpu: { blue: 0, red: 0 } }, saves: {}, seen: '', tauntSeen: '' };
 try { const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (s && typeof s === 'object') store = Object.assign(store, s); } catch (e) {}
-store.rules = pickRules(store.rules);
+store.gm = store.rules && store.rules.v === 2 ? modeOf(store.rules.o) : 0;       // the old rule toggles are gone: everyone starts from a game mode
+store.rules = modeRules(store.gm);
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }
 const cleanName = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9 !?.'\-]/g, '').trim().slice(0, 8);
 
@@ -1063,26 +1113,64 @@ function sprite(i) {
   return SPR[key];
 }
 
-function makeBackgroundQuad() {
+/* GAME MODE boards: the same lot drawn in other colours, plus a little decoration for each theme */
+const inField = (px, py) => px >= FL && px < FR && py >= FT && py < FB;
+const BG_THEMES = {
+  lot: { sky: '#1b1730', walk: '#2c2840', walk2: '#231f36', pitch: '#2a2643', goal: '#211d36', w1: 'rgba(236,228,200,0.6)', y1: 'rgba(232,185,35,0.55)',
+    curb: ['#e2b322', '#1e1b2b'], lt: [66, 40, 4], lamp: ['#ffb340', '#fff3c9'], stain: 'rgba(12,9,24,0.45)', crack: 'rgba(14,11,26,0.7)', dk: 0.55 },
+  xmas: { sky: '#141c30', walk: '#dde5f2', walk2: '#b8c2d8', pitch: '#9aa6c0', goal: '#76819c', w1: 'rgba(225,30,55,0.85)', y1: 'rgba(30,160,70,0.8)',
+    curb: ['#f4f4fa', '#d0203a'], lt: [44, 40, 30], lamp: ['#ff4054', '#ffffff'], stain: 'rgba(255,255,255,0.45)', crack: 'rgba(110,130,170,0.35)', dk: 0.68,
+    decor(x, R) {                                                       // strings of Christmas lights round the edge of the lot
+      const cols = ['#ff4054', '#36d96a', '#ffd23a', '#36a9ff', '#ff8af0'];
+      for (let i = 2, k = 0; i < W - 2; i += 6, k++) { x.fillStyle = cols[k % 5]; x.fillRect(i, 3, 2, 2); x.fillRect(W - i - 2, H - 5, 2, 2); }
+      for (let i = 8, k = 2; i < H - 8; i += 6, k++) { x.fillStyle = cols[k % 5]; x.fillRect(2, i, 2, 2); x.fillRect(W - 4, H - i - 2, 2, 2); }
+      x.fillStyle = 'rgba(255,255,255,0.8)';
+      for (let k = 0; k < 260; k++) { const px = Math.floor(R() * W), py = Math.floor(R() * H); if (!inField(px, py)) x.fillRect(px, py, 1 + (R() < 0.3), 1); }
+    } },
+  pin: { sky: '#07031a', walk: '#140a30', walk2: '#2a0f50', pitch: '#170b3e', goal: '#0c0624', w1: 'rgba(80,235,255,0.8)', y1: 'rgba(255,70,200,0.7)',
+    curb: ['#ff46c8', '#26d9ff'], lt: [34, 10, 80], lamp: ['#ff46c8', '#ffd2f2'], stain: 'rgba(90,40,170,0.25)', crack: 'rgba(130,60,230,0.25)', dk: 0.6, parked: false,
+    decor(x) {                                                          // a faint grid of lit-up dots, like a pinball table's playfield
+      for (let yy = FT + 6; yy < FB; yy += 12) for (let xx = FL + 6; xx < FR; xx += 12) { x.fillStyle = ((xx + yy) / 12) & 1 ? 'rgba(255,70,200,0.22)' : 'rgba(80,235,255,0.22)'; x.fillRect(xx, yy, 1, 1); }
+    } },
+  moon: { sky: '#020208', walk: '#24242c', walk2: '#18181f', pitch: '#5c5c68', goal: '#383842', w1: 'rgba(205,230,255,0.55)', y1: 'rgba(120,200,255,0.5)',
+    curb: ['#9aa0b0', '#2a2a34'], lt: [24, 30, 46], lamp: ['#bfe6ff', '#ffffff'], stain: 'rgba(18,18,28,0.55)', crack: 'rgba(28,28,38,0.55)', dk: 0.62, parked: false,
+    decor(x, R) {                                                       // stars past the edge of the pitch, and crater rims on it
+      for (let k = 0; k < 420; k++) { const px = Math.floor(R() * W), py = Math.floor(R() * H); if (inField(px, py)) continue; x.fillStyle = R() < 0.15 ? '#9fd0ff' : 'rgba(255,255,255,' + (0.3 + R() * 0.7) + ')'; x.fillRect(px, py, 1, 1); }
+      for (let k = 0; k < 10; k++) {
+        const cx = FL + 16 + R() * (FR - FL - 32), cy = FT + 16 + R() * (FB - FT - 32), r = 3 + R() * 7;
+        for (let a = 0; a < 6.28; a += 0.12) { x.fillStyle = Math.sin(a) < 0 ? 'rgba(210,210,230,0.35)' : 'rgba(10,10,20,0.4)'; x.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1); }
+      }
+    } },
+  junk: { sky: '#1c140e', walk: '#3a2e22', walk2: '#2a2018', pitch: '#4a3b2b', goal: '#2e241a', w1: 'rgba(235,215,175,0.45)', y1: 'rgba(255,140,40,0.6)',
+    curb: ['#ff8a1a', '#1c140e'], lt: [62, 34, 0], stain: 'rgba(10,6,2,0.5)', crack: 'rgba(14,9,4,0.75)', dk: 0.55,
+    decor(x, R) { for (let k = 0; k < 120; k++) { x.fillStyle = R() < 0.5 ? 'rgba(160,90,40,0.5)' : 'rgba(120,120,130,0.45)'; x.fillRect(Math.floor(FL + R() * (FR - FL)), Math.floor(FT + R() * (FB - FT)), 1, 1); } } },
+  beach: { sky: '#1b5f8c', walk: '#e8d29a', walk2: '#d0b674', pitch: '#d6b878', goal: '#b89a5c', w1: 'rgba(255,255,255,0.9)', y1: 'rgba(255,100,80,0.75)',
+    curb: ['#ffffff', '#ff6a5a'], lt: [70, 40, 10], lamp: ['#ffd23a', '#fff3c9'], stain: 'rgba(160,130,70,0.35)', crack: 'rgba(180,150,90,0.3)', dk: 0.78, parked: false,
+    decor(x, R) {                                                       // the sea past the sand: whitecaps; a few shells on the pitch
+      for (let k = 0; k < 160; k++) { const px = Math.floor(R() * W), py = Math.floor(R() * H); if (inField(px, py) || (px > FL - 6 && px < FR + 6 && py > FT - 20 && py < FB + 20)) continue; x.fillStyle = 'rgba(220,245,255,0.7)'; x.fillRect(px, py, 2 + Math.floor(R() * 2), 1); }
+      for (let k = 0; k < 14; k++) { x.fillStyle = R() < 0.5 ? '#fff0e0' : '#ffb0a0'; x.fillRect(Math.floor(FL + 8 + R() * (FR - FL - 16)), Math.floor(FT + 8 + R() * (FB - FT - 16)), 2, 1); }
+    } },
+};
+function makeBackgroundQuad(T) {
   const c = mk(W, H), x = c.getContext('2d'), R = seeded(2011);
-  x.fillStyle = '#1b1730'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#2c2840'; x.fillRect(0, 0, W, 8); x.fillRect(0, H - 8, W, 8); x.fillRect(0, 0, 8, H); x.fillRect(W - 8, 0, 8, H);
-  x.fillStyle = '#231f36';
+  x.fillStyle = T.sky; x.fillRect(0, 0, W, H);
+  x.fillStyle = T.walk; x.fillRect(0, 0, W, 8); x.fillRect(0, H - 8, W, 8); x.fillRect(0, 0, 8, H); x.fillRect(W - 8, 0, 8, H);
+  x.fillStyle = T.walk2;
   for (let i = 0; i < W; i += 12) { x.fillRect(i, 0, 1, 8); x.fillRect(i, H - 8, 1, 8); x.fillRect(0, i, 8, 1); x.fillRect(W - 8, i, 8, 1); }
-  x.fillStyle = '#2a2643'; x.fillRect(FL, FT, FR - FL, FB - FT);
-  x.fillStyle = '#211d36'; x.fillRect(GL, GT, GR - GL, GD); x.fillRect(GL, FB, GR - GL, GD); x.fillRect(FL - GD, GL, GD, GR - GL); x.fillRect(FR, GL, GD, GR - GL);
+  x.fillStyle = T.pitch; x.fillRect(FL, FT, FR - FL, FB - FT);
+  x.fillStyle = T.goal; x.fillRect(GL, GT, GR - GL, GD); x.fillRect(GL, FB, GR - GL, GD); x.fillRect(FL - GD, GL, GD, GR - GL); x.fillRect(FR, GL, GD, GR - GL);
   for (let k = 0; k < 9; k++) {
     const ox = FL + 24 + R() * (FR - FL - 48), oy = FT + 24 + R() * (FB - FT - 48), rx = 3 + R() * 5, ry = 2 + R() * 4;
-    x.fillStyle = 'rgba(12,9,24,0.45)'; x.beginPath(); x.ellipse(ox, oy, rx, ry, R() * 3, 0, Math.PI * 2); x.fill();
+    x.fillStyle = T.stain; x.beginPath(); x.ellipse(ox, oy, rx, ry, R() * 3, 0, Math.PI * 2); x.fill();
     x.fillStyle = 'rgba(90,70,140,0.18)'; x.fillRect(Math.round(ox - 1), Math.round(oy - 1), 2, 1);
   }
-  x.fillStyle = 'rgba(14,11,26,0.7)';
+  x.fillStyle = T.crack;
   for (let k = 0; k < 11; k++) {
     let px = FL + R() * (FR - FL), py = FT + R() * (FB - FT);
     for (let s = 0; s < 26; s++) { x.fillRect(Math.round(px), Math.round(py), 1, 1); px += R() * 2 - 1; py += R() * 2 - 0.6; if (px < FL || px > FR || py < FT || py > FB) break; }
   }
   const paint = (px, py, col) => { if (R() < 0.82) { x.fillStyle = col; x.fillRect(px, py, 1, 1); } };
-  const W1 = 'rgba(236,228,200,0.6)', Y1 = 'rgba(232,185,35,0.55)';
+  const W1 = T.w1, Y1 = T.y1;
   const hl = (x1, x2, y, col = W1) => { for (let i = x1; i <= x2; i++) paint(i, y, col); };
   const vl = (xx, y1, y2, col = W1) => { for (let i = y1; i <= y2; i++) paint(xx, i, col); };
   const circ = (cx, cy, r, a0 = 0, a1 = Math.PI * 2) => { const n = Math.ceil(r * 7); let lx = -999, ly = -999; for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n, px = Math.round(cx + Math.cos(a) * r), py = Math.round(cy + Math.sin(a) * r); if (px !== lx || py !== ly) paint(px, py, W1); lx = px; ly = py; } };
@@ -1104,7 +1192,7 @@ function makeBackgroundQuad() {
   x.fillRect(GL - 1, GB + 1, GR - GL + 3, 1); x.fillRect(GL - 1, FB, 1, GD + 1); x.fillRect(GR + 1, FB, 1, GD + 1);
   x.fillRect(FL - GD - 1, GL - 1, 1, GR - GL + 3); x.fillRect(FL - GD - 1, GL - 1, GD + 1, 1); x.fillRect(FL - GD - 1, GR + 1, GD + 1, 1);
   x.fillRect(FR + GD, GL - 1, 1, GR - GL + 3); x.fillRect(FR, GL - 1, GD + 1, 1); x.fillRect(FR, GR + 1, GD + 1, 1);
-  const curb = (x0, y0, w, h) => { for (let yy = y0; yy < y0 + h; yy++) for (let xx = x0; xx < x0 + w; xx++) { x.fillStyle = (((xx + yy) >> 2) & 1) ? '#e2b322' : '#1e1b2b'; x.fillRect(xx, yy, 1, 1); } };
+  const curb = (x0, y0, w, h) => { for (let yy = y0; yy < y0 + h; yy++) for (let xx = x0; xx < x0 + w; xx++) { x.fillStyle = (((xx + yy) >> 2) & 1) ? T.curb[0] : T.curb[1]; x.fillRect(xx, yy, 1, 1); } };
   curb(FL - 3, FT - 3, GL - FL + 2, 3); curb(GR + 2, FT - 3, FR - GR + 1, 3); curb(FL - 3, FB, GL - FL + 2, 3); curb(GR + 2, FB, FR - GR + 1, 3);
   curb(FL - 3, FT, 3, GL - FT); curb(FL - 3, GR, 3, FB - GR); curb(FR, FT, 3, GL - FT); curb(FR, GR, 3, FB - GR);
   for (const [cx, cy] of [[GL - 5, FT - 8], [GR + 3, FT - 8], [GL - 5, FB + 5], [GR + 3, FB + 5], [FL - 8, GL - 5], [FL - 8, GR + 3], [FR + 5, GL - 5], [FR + 5, GR + 3]]) {
@@ -1120,51 +1208,67 @@ function makeBackgroundQuad() {
     L = Math.min(1.15, L);
     const t = (bayer[(yy & 3) * 4 + (xx & 3)] + 0.5) / 16, q = Math.floor(L * 5 + t) / 5;
     const nz = (R() - 0.5) * 12, o = (yy * W + xx) * 4;
-    d[o] = clamp(d[o] * (0.55 + 0.7 * q) + 66 * q + nz, 0, 255);
-    d[o + 1] = clamp(d[o + 1] * (0.55 + 0.68 * q) + 40 * q + nz, 0, 255);
-    d[o + 2] = clamp(d[o + 2] * (0.62 + 0.45 * q) + 4 * q + nz * 0.8, 0, 255);
+    d[o] = clamp(d[o] * (T.dk + 0.7 * q) + T.lt[0] * q + nz, 0, 255);
+    d[o + 1] = clamp(d[o + 1] * (T.dk + 0.68 * q) + T.lt[1] * q + nz, 0, 255);
+    d[o + 2] = clamp(d[o + 2] * (T.dk + 0.07 + 0.45 * q) + T.lt[2] * q + nz * 0.8, 0, 255);
   }
   x.putImageData(img, 0, 0);
-  for (const [lx, ly] of lamps.slice(0, 4)) { x.fillStyle = '#ffb340'; x.fillRect(lx - 2, ly - 1, 5, 3); x.fillRect(lx - 1, ly - 2, 3, 5); x.fillStyle = '#fff3c9'; x.fillRect(lx - 1, ly - 1, 3, 3); }
+  for (const [lx, ly] of lamps.slice(0, 4)) { x.fillStyle = T.lamp[0]; x.fillRect(lx - 2, ly - 1, 5, 3); x.fillRect(lx - 1, ly - 2, 3, 5); x.fillStyle = T.lamp[1]; x.fillRect(lx - 1, ly - 1, 3, 3); }
+  if (T.decor) T.decor(x, R, true);
   return c;
 }
 const BGS = {};
-const bgFor = kind => BGS[kind] || (BGS[kind] = kind === 'quad' ? makeBackgroundQuad() : makeBackground());
+function bgFor(kind, th) {
+  const k = kind + ':' + th; if (BGS[k]) return BGS[k];
+  const T = Object.assign({}, BG_THEMES.lot, BG_THEMES[th] || {}), c = kind === 'quad' ? makeBackgroundQuad(T) : makeBackground(T);
+  const M = MODES.find(m => m.key === th), x = c.getContext('2d'), R = seeded(77);
+  if (M && M.zones) for (const z of M.zones[kind]) {                                   // sand traps and oil slicks are painted into the board
+    const sand = th === 'beach';
+    for (let yy = -z[2]; yy <= z[2]; yy++) for (let xx = -z[2]; xx <= z[2]; xx++) {
+      const d = Math.sqrt(xx * xx + yy * yy) / z[2]; if (d > 1) continue;
+      const edge = d > 0.86, px = z[0] + xx, py = z[1] + yy;
+      if (sand) x.fillStyle = edge ? (((xx + yy) & 1) ? '#8a6a34' : '#b8955a') : (R() < 0.18 ? '#f6e2b0' : R() < 0.2 ? '#a88850' : '#e8cf96');
+      else x.fillStyle = edge ? 'rgba(10,6,4,0.55)' : 'hsla(' + ((xx * 9 + yy * 5 + 360) % 360) + ',70%,' + (R() < 0.08 ? 45 : 12) + '%,' + (R() < 0.1 ? 0.75 : 0.85) + ')';
+      x.fillRect(px, py, 1, 1);
+    }
+  }
+  return (BGS[k] = c);
+}
 function arenaChanged(a) {                       // called by useArena() once the canvas exists
   if (!arenaReady) return;
   RS = a.kind === 'quad' ? 2 : 1;
   cv.width = W * RS; cv.height = H * RS; ctx.imageSmoothingEnabled = false;
   DEC.width = W; DEC.height = H;
   camReset();
-  BG = bgFor(a.kind);
+  BG = bgFor(a.kind, RU.theme);
   document.body.classList.toggle('quad', a.kind === 'quad');
   fit();
 }
-function makeBackground() {
+function makeBackground(T) {
   const c = mk(W, H), x = c.getContext('2d'), R = seeded(1987);
   // lot beyond the curb
-  x.fillStyle = '#1b1730'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#2c2840';                                  // sidewalks top and bottom
+  x.fillStyle = T.sky; x.fillRect(0, 0, W, H);
+  x.fillStyle = T.walk;                                  // sidewalks top and bottom
   x.fillRect(0, 0, W, 8); x.fillRect(0, H - 8, W, 8);
-  x.fillStyle = '#231f36';
+  x.fillStyle = T.walk2;
   for (let i = 0; i < W; i += 12) { x.fillRect(i, 0, 1, 8); x.fillRect(i, H - 8, 1, 8); }
   // pitch asphalt and goal floors
-  x.fillStyle = '#2a2643'; x.fillRect(FL, FT, FR - FL, FB - FT);
-  x.fillStyle = '#211d36'; x.fillRect(GL, GT, GR - GL, GD); x.fillRect(GL, FB, GR - GL, GD);
+  x.fillStyle = T.pitch; x.fillRect(FL, FT, FR - FL, FB - FT);
+  x.fillStyle = T.goal; x.fillRect(GL, GT, GR - GL, GD); x.fillRect(GL, FB, GR - GL, GD);
   // oil stains and cracks
   for (let k = 0; k < 7; k++) {
     const ox = FL + 20 + R() * (FR - FL - 40), oy = FT + 20 + R() * (FB - FT - 40), rx = 3 + R() * 5, ry = 2 + R() * 4;
-    x.fillStyle = 'rgba(12,9,24,0.45)'; x.beginPath(); x.ellipse(ox, oy, rx, ry, R() * 3, 0, Math.PI * 2); x.fill();
+    x.fillStyle = T.stain; x.beginPath(); x.ellipse(ox, oy, rx, ry, R() * 3, 0, Math.PI * 2); x.fill();
     x.fillStyle = 'rgba(90,70,140,0.18)'; x.fillRect(Math.round(ox - 1), Math.round(oy - 1), 2, 1);
   }
-  x.fillStyle = 'rgba(14,11,26,0.7)';
+  x.fillStyle = T.crack;
   for (let k = 0; k < 9; k++) {
     let px = FL + R() * (FR - FL), py = FT + R() * (FB - FT);
     for (let s = 0; s < 26; s++) { x.fillRect(Math.round(px), Math.round(py), 1, 1); px += R() * 2 - 1; py += R() * 2 - 0.6; if (px < FL || px > FR || py < FT || py > FB) break; }
   }
   // worn paint
   const paint = (px, py, col) => { if (R() < 0.82) { x.fillStyle = col; x.fillRect(px, py, 1, 1); } };
-  const W1 = 'rgba(236,228,200,0.6)', Y1 = 'rgba(232,185,35,0.55)';
+  const W1 = T.w1, Y1 = T.y1;
   const hl = (x1, x2, y, col = W1) => { for (let i = x1; i <= x2; i++) paint(i, y, col); };
   const vl = (xx, y1, y2, col = W1) => { for (let i = y1; i <= y2; i++) paint(xx, i, col); };
   const circ = (cx, cy, r, a0 = 0, a1 = Math.PI * 2) => { const n = Math.ceil(r * 7); let lx = -999, ly = -999; for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n, px = Math.round(cx + Math.cos(a) * r), py = Math.round(cy + Math.sin(a) * r); if (px !== lx || py !== ly) paint(px, py, W1); lx = px; ly = py; } };
@@ -1190,7 +1294,7 @@ function makeBackground() {
   x.fillRect(GL - 1, GT - 1, GR - GL + 3, 1); x.fillRect(GL - 1, GT - 1, 1, GD + 1); x.fillRect(GR + 1, GT - 1, 1, GD + 1);
   x.fillRect(GL - 1, GB + 1, GR - GL + 3, 1); x.fillRect(GL - 1, FB, 1, GD + 1); x.fillRect(GR + 1, FB, 1, GD + 1);
   // hazard curbs
-  const curb = (x0, y0, w, h) => { for (let yy = y0; yy < y0 + h; yy++) for (let xx = x0; xx < x0 + w; xx++) { x.fillStyle = (((xx + yy) >> 2) & 1) ? '#e2b322' : '#1e1b2b'; x.fillRect(xx, yy, 1, 1); } };
+  const curb = (x0, y0, w, h) => { for (let yy = y0; yy < y0 + h; yy++) for (let xx = x0; xx < x0 + w; xx++) { x.fillStyle = (((xx + yy) >> 2) & 1) ? T.curb[0] : T.curb[1]; x.fillRect(xx, yy, 1, 1); } };
   curb(FL - 3, FT - 3, GL - FL + 2, 3); curb(GR + 2, FT - 3, FR - GR + 1, 3);
   curb(FL - 3, FB, GL - FL + 2, 3); curb(GR + 2, FB, FR - GR + 1, 3);
   curb(FL - 3, FT, 3, FB - FT); curb(FR, FT, 3, FB - FT);
@@ -1201,7 +1305,7 @@ function makeBackground() {
   }
   // parked cars along the sides of the lot
   const dull = ['#5a5470', '#6b4a4a', '#3f5a5a', '#585040', '#4a4f6b'];
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < (T.parked === false ? 0 : 6); k++) {
     const yy = 44 + k * 52 + Math.round(R() * 10), side = k % 2;
     const spr = carSprite(['coupe', 'suv', 'wedge'][k % 3], dull[k % dull.length], true);
     x.save();
@@ -1219,15 +1323,16 @@ function makeBackground() {
     L = Math.min(1.15, L);
     const t = (bayer[(yy & 3) * 4 + (xx & 3)] + 0.5) / 16, q = Math.floor(L * 5 + t) / 5;
     const nz = (R() - 0.5) * 12, o = (yy * W + xx) * 4;
-    d[o] = clamp(d[o] * (0.55 + 0.7 * q) + 66 * q + nz, 0, 255);
-    d[o + 1] = clamp(d[o + 1] * (0.55 + 0.68 * q) + 40 * q + nz, 0, 255);
-    d[o + 2] = clamp(d[o + 2] * (0.62 + 0.45 * q) + 4 * q + nz * 0.8, 0, 255);
+    d[o] = clamp(d[o] * (T.dk + 0.7 * q) + T.lt[0] * q + nz, 0, 255);
+    d[o + 1] = clamp(d[o + 1] * (T.dk + 0.68 * q) + T.lt[1] * q + nz, 0, 255);
+    d[o + 2] = clamp(d[o + 2] * (T.dk + 0.07 + 0.45 * q) + T.lt[2] * q + nz * 0.8, 0, 255);
   }
   x.putImageData(img, 0, 0);
   for (const [lx, ly] of lamps) {
-    x.fillStyle = '#ffb340'; x.fillRect(lx - 2, ly - 1, 5, 3); x.fillRect(lx - 1, ly - 2, 3, 5);
-    x.fillStyle = '#fff3c9'; x.fillRect(lx - 1, ly - 1, 3, 3);
+    x.fillStyle = T.lamp[0]; x.fillRect(lx - 2, ly - 1, 5, 3); x.fillRect(lx - 1, ly - 2, 3, 5);
+    x.fillStyle = T.lamp[1]; x.fillRect(lx - 1, ly - 1, 3, 3);
   }
+  if (T.decor) T.decor(x, R, false);
   return c;
 }
 
@@ -1271,6 +1376,48 @@ function drawBall(o) {
     ctx.fillRect(px - z, py - z, 2 * z, 2 * z);
   }
   ctx.fillStyle = '#ffffff'; ctx.fillRect(bx + 3 * z, by + 2 * z, 2 * z, z);
+}
+/* GAME MODE obstacles: drawn every frame so pinball bumpers can light up when something hits them */
+const OBF = [];                                   // flash timer per obstacle
+function disc(cx, cy, r, col) { ctx.fillStyle = col; cx = Math.round(cx); cy = Math.round(cy); for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y + 0.5)); ctx.fillRect(cx - w, cy + y, 2 * w + 1, 1); } }
+function drawObstacles(f) {
+  const OB = obsOf(RU); if (!OB.length) return;
+  for (let k = 0; k < OB.length; k++) {
+    const q = OB[k], x = Math.round(q.x), y = Math.round(q.y), r = q.r, fl = OBF[k] > 0;
+    if (fl) OBF[k]--;
+    disc(x + 1, y + 2, r, 'rgba(4,2,12,0.5)');                                              // shadow
+    if (q.look === 'tree') {
+      disc(x, y, r + 1, '#0b3a1e'); disc(x, y, r, '#1f7a3a'); disc(x - 1, y - 1, Math.round(r * 0.6), '#2fa050');
+      const orn = ['#ff4054', '#ffd23a', '#36a9ff', '#ff8af0', '#ffffff'];
+      for (let j = 0; j < 6; j++) { const a = j * 1.05 + 0.4; ctx.fillStyle = orn[(j + ((f >> 4) & 3)) % 5]; ctx.fillRect(Math.round(x + Math.cos(a) * (r - 3)), Math.round(y + Math.sin(a) * (r - 3)), 2, 2); }
+      ctx.fillStyle = '#ffd23a'; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); ctx.fillStyle = '#fff6c0'; ctx.fillRect(x, y, 1, 1);
+    } else if (q.look === 'snowman') {
+      disc(x, y, r, '#c9d3e8'); disc(x - 1, y - 1, r - 1, '#ffffff'); disc(x, y - 1, Math.max(2, r - 3), '#eef2fa');
+      ctx.fillStyle = '#14111f'; ctx.fillRect(x - 2, y - 2, 1, 1); ctx.fillRect(x + 1, y - 2, 1, 1); ctx.fillStyle = '#ff8a2a'; ctx.fillRect(x, y, 3, 1);
+      ctx.fillStyle = '#d0203a'; ctx.fillRect(x - r + 1, y + 2, 2 * r - 1, 1);
+    } else if (q.look === 'bump') {
+      const c1 = fl ? '#ffffff' : (k & 1 ? '#ff46c8' : '#26d9ff');
+      if (fl) disc(x, y, r + 3, 'rgba(255,255,255,0.35)');
+      disc(x, y, r, c1); disc(x, y, r - 2, fl ? '#ffe8fa' : '#14082e'); disc(x, y, Math.max(1, r - 5), fl ? '#ffffff' : c1);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(x - Math.round(r * 0.5), y - Math.round(r * 0.6), 2, 1);
+    } else if (q.look === 'rock') {
+      disc(x, y, r, '#4a4652'); disc(x - 1, y - 1, r - 1, '#7a7584'); disc(x - 2, y - 2, Math.round(r * 0.45), '#9a96a4');
+      ctx.fillStyle = '#4a4652'; ctx.fillRect(x + 2, y + 1, 3, 2); ctx.fillRect(x - 4, y + 3, 2, 2); ctx.fillRect(x + 1, y - 4, 2, 1);
+    } else if (q.look === 'tire') {
+      disc(x, y, r, '#101014'); disc(x, y, r - 2, '#2c2c34'); disc(x, y, r - 3, '#121216'); disc(x, y, Math.max(1, r - 5), '#3a3a44');
+      ctx.fillStyle = '#5a5a66'; for (let j = 0; j < 8; j++) { const a = j * 0.785; ctx.fillRect(Math.round(x + Math.cos(a) * (r - 1)), Math.round(y + Math.sin(a) * (r - 1)), 1, 1); }
+    } else if (q.look === 'palm') {
+      for (let j = 0; j < 7; j++) {                                                             // fronds hang past the trunk (only the trunk is solid)
+        const a = j * 0.9 + 0.3; for (let t = 2; t < r + 9; t++) { ctx.fillStyle = t > r + 5 ? '#2f8a3a' : '#3fb24a'; ctx.fillRect(Math.round(x + Math.cos(a) * t + Math.sin(a) * (t * t) * 0.012), Math.round(y + Math.sin(a) * t), 2, 1); }
+      }
+      disc(x, y, 3, '#7a4a20'); ctx.fillStyle = '#4a2a10'; ctx.fillRect(x - 2, y + 1, 2, 2); ctx.fillRect(x + 1, y - 2, 2, 2);
+    }
+  }
+}
+function drawWeather(f) {
+  if (REDUCED) return;
+  if (RU.theme === 'xmas') { ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 60; k++) { const sp = 0.25 + (k % 4) * 0.12, x = (k * 53 + Math.sin(f * 0.02 + k) * 6 + 1000) % W, y = (k * 97 + f * sp) % H; ctx.fillRect(Math.round(x), Math.round(y), 1 + (k % 5 === 0), 1); } }
+  else if (RU.theme === 'moon') { for (let k = 0; k < 8; k++) { const tw = Math.sin(f * 0.05 + k * 2.1); if (tw < 0.6) continue; ctx.fillStyle = 'rgba(200,230,255,' + (tw - 0.6) * 2 + ')'; const x = (k * 137) % W, y = (k * 211) % H; if (!inField(x, y)) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); } } }
 }
 function drawCar(i, o) {
   const sp = sprite(i);
@@ -1439,6 +1586,7 @@ function render() {
   for (let i = 0; i < NC; i++) drawHeadlights(B[i]);
   ctx.globalCompositeOperation = 'source-over';
   for (let i = 0; i < NC; i++) drawShadow(i, B[i]);
+  drawObstacles(G.frame);
   drawBall(B[BI]);
   // turn rings
   const f = G.frame;
@@ -1457,6 +1605,7 @@ function render() {
   if ((G.mode === 'online' || G.mode === 'text') && G.phase === 'wait' && NET.ghost) { const g = NET.ghostD || NET.ghost; ring(B[g.car].x, B[g.car].y, 12, paintOf(sideOf(g.car)), f >> 2, true); if (g.p > 0) drawAim(g.car, g.dx, g.dy, g.p, paintOf(sideOf(g.car)), 0.75); }
   for (const p of G.parts) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
+  drawWeather(f);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
@@ -1494,6 +1643,12 @@ function handleEvents(S, replay) {
     if (e.k === 'kick') { sfx('kick', e.p, e.x); burst(e.x, e.y, 5, ['#ffffff', '#ffe9a8'], 1.2, 12); if (e.p > 3) G.shake += e.p * 0.12; }
     else if (e.k === 'crash') { sfx('crash', e.p, e.x); burst(e.x, e.y, 9, ['#ffb340', '#ff6a2a', '#fff3c9'], 1.6, 14); G.skid[e.i] = 14; G.skid[e.j] = 14; G.shake += e.p * 0.25; }
     else if (e.k === 'wall') { if (e.post) { sfx('post', e.x); burst(e.x, e.y, 6, ['#ffffff', '#ffe9a8'], 1.4, 12); G.shake += 2; } else sfx('wall', e.p, e.x, e.i === BI); burst(e.x, e.y, 3, ['#8b84b0'], 0.6, 10); if (e.i < BI && e.p > 1.5) G.skid[e.i] = 10; }
+    else if (e.k === 'bump') {
+      const BC = { bump: ['#ff46c8', '#26d9ff', '#ffffff'], tree: ['#2fa050', '#ffffff', '#ffd23a'], snowman: ['#ffffff', '#c9d3e8'], rock: ['#9a96a4', '#5c5866'], tire: ['#2c2c34', '#5a5a66'], palm: ['#3fb24a', '#c89a50'] }[e.look] || ['#ffffff'];
+      if (e.look === 'bump') { OBF[e.q] = 10; sfx('bumper'); burst(e.x, e.y, 10, BC, 2, 14); G.shake += 1.5; }
+      else { sfx('wall', e.p, e.x, e.i === BI); burst(e.x, e.y, e.look === 'tree' || e.look === 'snowman' ? 6 : 3, BC, 0.9, 12); }
+      if (e.i < BI && e.p > 1.5) G.skid[e.i] = 10;
+    }
     else if (e.k === 'dent') { burst(e.x, e.y, 12, ['#ff7a2a', '#ffd23a', '#ffffff'], 2.6, 22, 2); G.shake += e.p * 0.2; }
     else if (e.k === 'nitro') { sfx('nitro', S.b[e.i].x); G.flame[e.i] = 26; G.skid[e.i] = 18; G.shake += 1.5; if (!replay) setStatus('NITRO!', '', true); }
   }
@@ -1679,6 +1834,7 @@ const SFX = {
   },
   turn() { tone('square', 660, 660, 0.07, 0.05); tone('square', 990, 990, 0.1, 0.05, { d: 0.08 }); },
   blip() { tone('square', 880, 880, 0.05, 0.04); },
+  bumper() { tone('square', 1320, 660, 0.07, 0.06); tone('triangle', 2640, 2640, 0.12, 0.035, { d: 0.03 }); },             // pinball pop bumper
   win() { SFX.crowd(3.4, 0.2); [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone('square', f, f, 0.14, 0.065, { d: 0.9 + i * 0.12 })); },
   siren(x) {                                     // somewhere across town
     const c = AU.c, t = c.currentTime, out = panNode(x), o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
@@ -1837,12 +1993,11 @@ function loadMatch(m) {
   G.disp = makeSim(G.match.bodies).b;
   if (prev !== m.id) clearDecal(); else fadeDecal();
   hideFlash(); $('rtag').hidden = true;
-  if (prev !== m.id && m.seq === 0 && m.v === 2 && m.o && G.mode !== 'demo') later(() => toast('HOUSE RULES: ' + rulesLabel(rulesOfMatch(m)).slice(5)), 700);
+  if (prev !== m.id && m.seq === 0 && m.v === 2 && modeOf(m.o) && G.mode !== 'demo') later(() => toast(rulesLabel(rulesOfMatch(m)) + '!'), 700);
   if (G.mode === 'couch' || G.mode === 'cpu') { store.saves[G.mode] = G.match; save(); }
   if (G.mode === 'online') { store.seen = m.id + ':' + m.seq; save(); }
   if (G.mode === 'text' && TXT.g) { TXT.g.match = G.match; textSave(TXT.g); }
   onTurnStart(); G.hush = false;
-  if (MENU_PEND && (G.match.o | 0) === MENU_PEND.o) { MENU_PEND = null; clearTimeout(MENU_PEND_T); }
   if (!$('scrMenu').hidden && MENU_FROM === 'game') renderMenuRules();
   if (G.queued) { const q = G.queued; G.queued = null; netApplyMatch(q); }
 }
@@ -2046,7 +2201,7 @@ function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
 function startDemo() {
   G.epoch++; G.mode = 'demo'; G.view = 'blue'; G.match = null; NET.leaveGame(); liveStop();
   loadMatch(newMatch(3, 'blue'));
-  showScreen('scrTitle');
+  showScreen('scrTitle'); renderTitleModes();
   loadCounts();
 }
 let setupMode = 'couch', setupLocal = false;      // setupMode is what's being set up: 'couch' (two people, one phone), 'cpu', or 'text'
@@ -2082,42 +2237,33 @@ function swatches(el, side, cur, blocked, onPick) {
 }
 function rulesLabel(R) {
   if (R.v === 1) return 'CLASSIC (V1)';
-  const on = RULE_OPTS.filter((x, i) => (R.o >> i) & 1).map(x => x.name);
-  return 'V2 · ' + (on.length ? on.join(' · ') : 'NO EXTRAS');
+  const k = modeOf(R.o);
+  if (k || (R.o & 31) === MODES[0].o) return MODES[k].icon + ' ' + MODES[k].name;
+  const on = RULE_OPTS.filter((x, i) => (R.o >> i) & 1).map(x => x.name);          // an older game with hand-picked rules
+  return 'CUSTOM · ' + (on.length ? on.join(' · ') : 'NO EXTRAS');
 }
-/* House rules: a one-line summary with CHANGE, which opens the version pick and the toggles. onChange gets the new {v, o}; `locked` shows the summary only. */
-function renderRules(el, R, onChange, opts = {}) {
+/* GAME MODE picker: one big tile per mode. onPick gets the mode number; `locked` shows only the game's own mode. */
+function renderModes(el, R, onPick, opts = {}) {
   el.textContent = '';
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const head = mk('div', 'rh'), lab = mk('div'); lab.append(mk('div', 'rl', 'HOUSE RULES'), mk('div', 'rs', rulesLabel(R)));
-  head.appendChild(lab);
-  const open = el.dataset.open === '1' && !opts.locked;
-  if (!opts.locked) {
-    const b = mk('button', 'rc', open ? 'DONE' : 'CHANGE'); b.type = 'button';
-    b.addEventListener('click', () => { sfx('blip'); el.dataset.open = open ? '0' : '1'; renderRules(el, R, onChange, opts); });
-    head.appendChild(b);
-  }
+  const cur = R.v === 2 ? modeOf(R.o) : 0, custom = R.v !== 2 || (!cur && (R.o & 31) !== MODES[0].o);
+  const head = mk('div', 'gmh'); head.append(mk('span', 'lab', opts.locked ? 'THIS GAME' : (opts.title || 'PICK YOUR GAME')));
   el.appendChild(head);
-  if (!open) return;
-  if (!opts.noVersion) {
-    const seg = mk('div', 'seg');
-    for (const [v, t] of [[2, 'NEW (V2)'], [1, 'CLASSIC (V1)']]) {
-      const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', String(R.v === v));
-      b.addEventListener('click', () => { sfx('blip'); if (R.v === v) return; const keep = R.v === 2 ? R.o : el._o; el._o = R.o; onChange(v === 1 ? { v: 1, o: 0 } : { v: 2, o: keep == null ? RULES_NEW.o : keep }); });
-      seg.appendChild(b);
-    }
-    el.appendChild(seg);
-  }
-  if (R.v === 1) { el.appendChild(mk('p', 'tiny', 'The original game: the open starting layout, full-size cars, no extras.')); return; }
-  RULE_OPTS.forEach((x, i) => {
-    const on = ((R.o >> i) & 1) === 1, b = mk('button', 'rt'); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
-    const t = mk('div'); t.append(mk('b', '', x.name), mk('span', '', x.d)); b.append(t, mk('i', '', on ? 'ON' : 'OFF'));
-    b.addEventListener('click', () => { sfx('blip'); onChange({ v: 2, o: R.o ^ (1 << i) }); });
-    el.appendChild(b);
+  const grid = mk('div', 'gmg' + (opts.locked ? ' one' : ''));
+  MODES.forEach((M, k) => {
+    if (opts.locked && k !== cur) return;
+    const b = mk('button', 'gmt'); b.type = 'button'; b.setAttribute('aria-pressed', String(k === cur && !opts.locked));
+    b.append(mk('span', 'i', M.icon), mk('span', 'n', custom && opts.locked ? rulesLabel(R) : M.name));
+    if (opts.locked) b.disabled = true;
+    else b.addEventListener('click', () => { sfx('blip'); if (k !== cur || custom) onPick(k); });
+    grid.appendChild(b);
   });
-  if (opts.note !== '') el.appendChild(mk('p', 'tiny', opts.note || 'Everyone in the game plays by these. They can only change before the first shot.'));
+  el.appendChild(grid);
+  el.appendChild(mk('p', 'gmd', opts.note != null && opts.locked ? (MODES[cur].d + (opts.note ? ' ' + opts.note : '')) : MODES[cur].d));
 }
-function renderSetupRules() { renderRules($('suRules'), pickRules(store.rules), R => { store.rules = pickRules(R); save(); renderSetupRules(); }); }
+function pickMode(k) { store.gm = k; store.rules = modeRules(k); save(); }
+function renderTitleModes() { renderModes($('gmTitle'), pickRules(store.rules), k => { pickMode(k); renderTitleModes(); if (G.mode === 'demo') { G.epoch++; G.match = null; G.parts = []; loadMatch(newMatch(3, 'blue')); } }); }
+function renderSetupRules() { renderModes($('suRules'), pickRules(store.rules), k => { pickMode(k); renderSetupRules(); }); }
 function renderSetup() {
   renderSetupRules();
   const cpu = setupMode === 'cpu' || setupMode === 'invite';
@@ -2836,7 +2982,7 @@ function netApplyMatch(m) {
   }
   if (m.seq <= cur.seq) {
     if (m.seq === cur.seq && (m.status !== cur.status || (m.v || 0) !== (cur.v || 0) || (m.o || 0) !== (cur.o || 0))) {       // a status change, or new house rules (before the first shot, or live)
-      if (m.status === cur.status && (m.o || 0) !== (cur.o || 0) && (m.v || 0) === (cur.v || 0)) { G.hush = true; toast('RULES CHANGED: ' + ruleDiff(cur.o | 0, m.o | 0)); }
+      if (m.status === cur.status && (m.o || 0) !== (cur.o || 0) && (m.v || 0) === (cur.v || 0)) { G.hush = true; toast((modeOf(cur.o) !== modeOf(m.o) ? 'GAME CHANGED: ' : 'RULES CHANGED: ') + ruleDiff(cur.o | 0, m.o | 0)); }
       loadMatch(m);
     }
     return;
@@ -3028,7 +3174,7 @@ function renderOnline() {
   if (!$('onJoin').hidden && document.activeElement !== $('onJoinName')) $('onJoinName').value = $('onJoinName').value || cleanName(store.joinName);
   const dm0 = d && fromWire(d.match), canEdit = !dm0 ? st === 'ready' : !!NET.side && dm0.seq === 0 && dm0.status === 'play';
   $('onRules').hidden = !(HOSTED && seatUI && (dm0 || st === 'ready'));
-  if (!$('onRules').hidden) renderRules($('onRules'), dm0 ? rulesOfMatch(dm0) : pickRules(store.rules), R => { if (dm0) netSetRules(R); else { store.rules = pickRules(R); save(); renderOnline(); } }, { locked: !canEdit });
+  if (!$('onRules').hidden) renderModes($('onRules'), dm0 ? rulesOfMatch(dm0) : pickRules(store.rules), k => { pickMode(k); if (dm0) netSetRules(modeRules(k)); else renderOnline(); }, { locked: !canEdit, note: '' });
   $('onHow').textContent = quad
     ? 'Everyone takes a seat from the same link, or you can fill any empty seat with a computer; the game starts the moment all four are filled. You shoot in turn. Knock the ball into anyone else\'s goal and, if your car touched it last, you score. Put it in your own and you lose a point. First to 3.'
     : 'Send your friend the link. They tap it and take the open seat: no account, no sign-in, this phone just remembers it\'s you. Shots save here, so you can each play a move whenever. When you\'re both on, you see each other aim.';
@@ -3590,61 +3736,19 @@ document.querySelectorAll('[data-emo]').forEach(b => {
   b.addEventListener('click', e => { if (e.detail === 0 && G.match && G.mode !== 'demo') { rxOpen(b); $('rxFly').classList.add('sticky'); } });   // keyboard
 });
 $('rxFly').addEventListener('pointerdown', e => { if (e.target === $('rxFly')) { e.preventDefault(); rxClose(); } });
-/* SETTINGS: one panel. From the title it sets the rules for new games; from inside a game it sets THAT game's rules, any time no shot is in the air. */
-var MENU_FROM = 'game', MENU_PEND = null, MENU_PEND_T = 0;      // MENU_PEND: rules you just picked, shown at once while they travel
-const DMG_BIT = 1 << RULE_OPTS.findIndex(x => x.key === 'dmg');
-const ruleDiff = (a, b) => RULE_OPTS.map((x, i) => (((a ^ b) >> i) & 1) ? x.name + (((b >> i) & 1) ? ' ON' : ' OFF') : '').filter(Boolean).join(' · ');
-function liveRulesState() {                      // can the game in front of us change its rules right now, and if not, why
-  const m = G.match;
-  if (!m || G.mode === 'demo') return { ok: false, why: '' };
-  if (G.mode === 'text') return { ok: false, why: 'Play-by-text games keep the rules they started with.' };
-  if (m.v !== 2) return { ok: false, why: 'This is a CLASSIC game. Start a new one to change the rules.' };
-  if (m.status !== 'play') return { ok: false, why: 'This game is over. A rematch uses the same rules.' };
-  if (G.mode === 'online' && !NET.side) return { ok: false, why: 'Only the players in this game can change its rules.' };
-  if (!['aim', 'wait', 'cpu'].includes(G.phase)) return { ok: false, why: 'A shot is in the air. You can change the rules when it lands.' };
-  return { ok: true, why: m.seq === 0 ? 'No shots yet, so the cars line up again for the new rules.' : 'Takes effect from the next shot, for everyone in the game.' };
-}
+/* MENU (in a game): the game mode is shown, not changed. It's picked before a game starts. */
+var MENU_FROM = 'game';
+const ruleDiff = (a, b) => modeOf(a) !== modeOf(b) ? MODES[modeOf(b)].icon + ' ' + MODES[modeOf(b)].name : RULE_OPTS.map((x, i) => (((a ^ b) >> i) & 1) ? x.name + (((b >> i) & 1) ? ' ON' : ' OFF') : '').filter(Boolean).join(' · ');
 function renderMenuRules() {
-  const el = $('mRulesBox'), note = $('mRulesNote');
-  if (MENU_FROM === 'title') {
-    renderRules(el, pickRules(store.rules), R => { store.rules = pickRules(R); save(); renderMenuRules(); }, { note: '' });
-    note.textContent = 'These are the rules for new games you start.';
-    return;
-  }
-  const st = liveRulesState();
-  renderRules(el, MENU_PEND || rulesOfMatch(G.match), R => changeRulesLive(R), { locked: !st.ok, noVersion: true, note: '' });
-  note.textContent = st.why;
-}
-function menuPend(R) {                           // show a choice straight away; forget it when the game has caught up (or after a few seconds)
-  MENU_PEND = R; clearTimeout(MENU_PEND_T);
-  MENU_PEND_T = setTimeout(() => { MENU_PEND = null; if (!$('scrMenu').hidden && MENU_FROM === 'game') renderMenuRules(); }, 5000);
-  renderMenuRules();
-}
-function changeRulesLive(R) {
-  if (!liveRulesState().ok) return;
-  R = pickRules(R); const was = rulesOfMatch(G.match);
-  if (R.v !== 2 || R.o === (MENU_PEND || was).o) return;
-  store.rules = R; save();                       // the rules you picked last are the ones your next new game starts with
-  if (G.mode === 'online') { menuPend(R); netChangeRules(R); return; }
-  const m = JSON.parse(JSON.stringify(G.match));
-  G.epoch++; G.hush = true;                      // (a computer's half-finished thinking is dropped; no turn chime for a rules change)
-  if (m.seq === 0) { G.match = null; loadMatch(newMatch(m.target, m.turn, R)); }
-  else { m.v = 2; m.o = R.o; m.dm = (R.o & DMG_BIT) ? (m.dm || zeros(m.k === 4 ? 12 : 6)) : null; m.last = null; loadMatch(m); }
-  toast('RULES CHANGED: ' + (ruleDiff(was.o, R.o) || rulesLabel(R)));
-}
-async function netChangeRules(R) {              // a small patch on the live match: rules, damage levels, no replay. Seats, scores and the board are untouched.
-  const old = NET.doc && NET.doc.match && fromWire(NET.doc.match);
-  if (!NET.ref || !old || old.status !== 'play' || !NET.side) return;
-  if (old.seq === 0) { netSetRules(R); return; }                                // before the first shot: a fresh opening for the new rules
-  const dm = (R.o & DMG_BIT) ? (old.dm || zeros(old.k === 4 ? 12 : 6)) : null;
-  try { await NET.ref.update({ match: { v: 2, o: R.o, dm, last: null } }); } catch (e) { toast("COULDN'T CHANGE THE RULES."); }
+  const m = MENU_FROM === 'game' && G.match;
+  renderModes($('mRulesBox'), m ? rulesOfMatch(m) : pickRules(store.rules), null, { locked: true, note: '' });
+  $('mRulesNote').textContent = '';
 }
 function openMenu(from) {
-  MENU_FROM = from === 'title' ? 'title' : 'game'; MENU_PEND = null;
+  MENU_FROM = from === 'title' ? 'title' : 'game';
   const T = MENU_FROM === 'title';
   $('mConfirm').hidden = true; $('mNew').hidden = T; $('mQuit').hidden = T;
-  $('mTitle').textContent = 'SETTINGS'; $('mResume').textContent = T ? 'DONE' : 'RESUME';
-  $('mRulesBox').dataset.open = '0';
+  $('mTitle').textContent = 'MENU'; $('mResume').textContent = T ? 'DONE' : 'RESUME';
   $('mSeats').hidden = T || G.mode !== 'online';
   const mm = G.match, quadOn = !T && G.mode === 'online' && A_.kind === 'quad' && NET.side && mm && mm.status === 'play' && quadFull();
   const skip = quadOn && mm.turn !== NET.side && !isBot(mm.turn) && !NET.here[mm.turn];
@@ -3658,7 +3762,6 @@ function openMenu(from) {
   showScreen('scrMenu');
 }
 $('menuBtn').addEventListener('click', () => { auInit(); sfx('blip'); if (G.mode === 'demo') return; openMenu('game'); });
-$('goSettings').addEventListener('click', () => { auInit(); sfx('blip'); openMenu('title'); });
 $('mResume').addEventListener('click', () => { if (MENU_FROM === 'title') { showScreen('scrTitle'); return; } hideScreens(); if (G.mode === 'online') netRetryUnsaved(); if (G.phase === 'over') showScreen('scrOver'); });
 $('mNew').addEventListener('click', () => { $('mNew').hidden = true; $('mConfirm').hidden = false; });
 $('mNo').addEventListener('click', () => { $('mNew').hidden = false; $('mConfirm').hidden = true; });
@@ -3762,7 +3865,7 @@ function boot(data) {
   else bootGo(data);
 }
 function bootGo(data) {
-  arenaReady = true; BG = bgFor(A_.kind);
+  arenaReady = true; BG = bgFor(A_.kind, RU.theme);
   fit();
   if (!store.sound) $('soundLine').textContent = 'SOUND OFF';
   startDemo();
