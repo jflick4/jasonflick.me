@@ -172,7 +172,7 @@ body.quad #hud4{display:grid}
 .gm .gmh .lab{color:var(--sodium)}
 .gmg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .gmg.one{grid-template-columns:1fr}
-.gmt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-height:92px;padding:9px 3px 8px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:7px;line-height:1.35;text-align:center}
+.gmt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-height:82px;padding:9px 3px 8px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:7px;line-height:1.35;text-align:center}
 .gmt{background-size:cover;background-position:center;image-rendering:pixelated;text-shadow:0 1px 0 #000,0 0 6px #000;overflow:hidden}
 .gmt .i{font-size:24px;line-height:1;font-family:system-ui,sans-serif;filter:drop-shadow(0 2px 2px rgba(0,0,0,.8))}
 .gmt .tg{font-size:6px;letter-spacing:.08em;color:#cfc8ea;opacity:.9}
@@ -198,7 +198,9 @@ body.quad #hud4{display:grid}
 .logo p{text-align:center;white-space:nowrap;font-size:clamp(9px,3.1vw,13px)}
 /* V3 editions: Christmas until Jan 1, then the 2027 New Year look (picked by the phone's own date at load) */
 .logo .ed{font-family:var(--f-display);font-size:9px;line-height:1.4;letter-spacing:.12em;padding:6px 10px;margin-top:-2px}
-#scrTitle .card{position:relative;z-index:1}
+#scrTitle .card{position:relative;z-index:1;gap:12px;padding:16px 14px}
+#scrTitle .logo{gap:9px}
+.gmg{gap:6px}
 #scrTitle::after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none}
 .hol-xmas .logo .l1{color:#fff;text-shadow:0 0 6px #ff3048,0 0 14px #ff3048,0 0 30px rgba(54,217,106,.55)}
 .hol-xmas .logo .l2{background:#d0203a;color:#fff;box-shadow:4px 4px 0 #0b3a1e}
@@ -221,14 +223,14 @@ body.quad #hud4{display:grid}
 @keyframes snowfall{from{background-position:0 0}to{background-position:40px 600px}}
 @keyframes twinkle{50%{filter:brightness(1.7) hue-rotate(60deg)}}
 @keyframes flick{0%,17%,21%,61%,64%,100%{opacity:1}19%,62.5%{opacity:.35}}
-.modes{display:flex;flex-direction:column;gap:10px}
+.modes{display:flex;flex-direction:column;gap:8px}
 .try{display:flex;justify-content:flex-end;margin-top:-4px}
 .try button{max-width:210px;padding:11px 14px;background:var(--neon);border:2px solid #ffc4ea;color:#2a0018;text-align:right;font-family:var(--f-display);font-size:11px;line-height:1.4;box-shadow:0 4px 0 #8a1c63,0 0 16px rgba(255,79,184,.5)}
 .try small{display:block;margin-top:6px;font-family:inherit;font-size:7px;line-height:1.5;letter-spacing:.04em;color:#4d0f35;white-space:normal}
 .try button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a1c63,0 0 16px rgba(255,79,184,.5)}
 @keyframes tryPop{0%,100%{transform:none;filter:none}50%{transform:scale(1.09);filter:brightness(1.35);box-shadow:0 4px 0 #8a1c63,0 0 34px rgba(255,79,184,1)}}
 @media (prefers-reduced-motion:no-preference){.try button.blink{animation:tryPop .5s ease-in-out .7s 3}}
-.mode{display:flex;flex-direction:column;gap:7px;text-align:left;padding:13px 14px;background:#110c22;border:2px solid var(--edge);box-shadow:0 4px 0 #06040d}
+.mode{display:flex;flex-direction:column;gap:6px;text-align:left;padding:10px 12px;background:#110c22;border:2px solid var(--edge);box-shadow:0 4px 0 #06040d}
 .mode:active{transform:translateY(3px);box-shadow:0 1px 0 #06040d}
 .mode .k{font-family:var(--f-display);font-size:12px;color:var(--c)}
 .mode .d{color:var(--dim);font-size:13px;line-height:1.3}
@@ -353,7 +355,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="gm" id="gmTitle"></div>
     <div class="modes">
       <button class="mode" id="go2" type="button" style="--c:#5fd4ff"><span class="k">2 PLAYERS</span><span class="d">Play a friend anywhere. Take your shot, send them the link, they shoot back. Live when you're both on.</span><span class="badge" id="txBadge" hidden></span></button>
-      <button class="mode" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k">4 PLAYERS</span><span class="d">Four seats, one link. Any empty seat can be a computer, so you can play alone.</span></button>
+      <button class="mode" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k">4 PLAYERS</span></button>
     </div>
     <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small>One phone: a friend, or the computer</small></button></div>
     <div class="ctrwrap" id="ctrwrap" hidden>
