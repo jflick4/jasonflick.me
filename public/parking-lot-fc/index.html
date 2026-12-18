@@ -299,6 +299,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
     <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small>One phone: a friend, or the computer</small></button></div>
     <ol class="how">
       <li><b>Drag back</b> from one of your cars, aim, let go.</li>
+      <li>Jammed on a wall? Slide to <b>MOVE</b>, then aim from any open spot. Slide to <b>X</b> to drop the car.</li>
       <li><b>Tap TURBO</b> once while it's rolling for a speed boost.</li>
       <li>First to <b>3</b> wins. Own goals count.</li>
     </ol>
@@ -905,7 +906,7 @@ const cleanName = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-
 const G = {
   mode: 'demo', epoch: 0, match: null, disp: null,
   sim: null, simKind: null, simRunning: false, speed: 1, onSimDone: null,
-  phase: 'idle', view: 'blue', aim: null, cpuAim: null, shotCtx: null, pendingAuth: null, queued: null,
+  phase: 'idle', view: 'blue', aim: null, anchor: null, placing: -1, cpuAim: null, shotCtx: null, pendingAuth: null, queued: null,
   skid: new Array(12).fill(0), flame: new Array(12).fill(0), shake: 0, parts: [], frame: 0, over: null,
 };
 if (/[?&]debug\b/.test(location.search)) window.__G = G;
@@ -1293,6 +1294,77 @@ function screenToLogical(X, Y) {
   const [a, b, c, d, e, f] = screenMatrix(), det = a * d - b * c;
   return { x: (d * (X - e) - c * (Y - f)) / det, y: (-b * (X - e) + a * (Y - f)) / det };
 }
+function selCar() { return G.aim ? G.aim.car : G.placing >= 0 ? G.placing : G.anchor ? G.anchor.car : -1; }
+function flyIcons(ox, oy, side) {             // two buttons fan out toward open pitch
+  const cx = (FL + FR) / 2, cy = (FT + FB) / 2, bx = cx - ox, by = cy - oy;
+  const base = Math.hypot(bx, by) > 12 ? Math.atan2(by, bx) : -Math.PI / 2, R = 34;  // toward open pitch
+  void side;
+  return [['move', base - 0.62], ['x', base + 0.62]].map(([k, a]) => ({ k, x: clamp(ox + Math.cos(a) * R, 10, W - 10), y: clamp(oy + Math.sin(a) * R, 10, H - 10) }));
+}
+const TR = { key: '', pts: [], hit: null };
+function tracer(a) {                          // dry-run the real physics: the car's path up to its first contact, plus a short glance
+  const sp = TYPES[a.car % 3].vmax * a.p, vx = r3(a.dx * sp), vy = r3(a.dy * sp);
+  const key = G.match.id + ':' + G.match.seq + ':' + a.car + ',' + vx + ',' + vy;
+  if (TR.key === key) return TR;
+  const S = makeSim(G.match.bodies, { car: a.car, vx, vy, nitro: -1 }), c = S.b[a.car], pts = [];
+  let hit = null, tail = -1;
+  for (let t = 0; t < 240 && !S.done && tail !== 0; t++) {
+    step(S); pts.push(c.x, c.y);
+    if (tail > 0) tail--;
+    else if (!hit) { const e = S.ev.find(v => v.i === a.car || v.j === a.car); if (e) { hit = [e.x, e.y]; tail = 8; } }
+    S.ev.length = 0;
+  }
+  TR.key = key; TR.pts = pts; TR.hit = hit; return TR;
+}
+function drawTracer(a, skip) {
+  const T = tracer(a), P = T.pts, n = P.length >> 1; if (n < 2) return;
+  const o = bodiesNow()[a.car]; let lx = -99, ly = -99;
+  ctx.fillStyle = '#ffffff';
+  for (let t = 0; t < n; t++) {
+    const x = Math.round(P[2 * t]), y = Math.round(P[2 * t + 1]);
+    if (Math.hypot(x - o.x, y - o.y) < skip || Math.abs(x - lx) + Math.abs(y - ly) < 3) continue;
+    lx = x; ly = y;
+    const u = t / n; ctx.globalAlpha = 0.03 + 0.27 * (1 - u) * (1 - u);
+    ctx.fillRect(x, y, 1, 1);
+  }
+  if (T.hit) { const hx = Math.round(T.hit[0]), hy = Math.round(T.hit[1]); ctx.globalAlpha = 0.16; ctx.fillRect(hx - 1, hy, 3, 1); ctx.fillRect(hx, hy - 1, 1, 3); }
+  ctx.globalAlpha = 1;
+}
+function dots(x1, y1, x2, y2, col, gap, skip) {
+  const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 1) return;
+  ctx.fillStyle = col;
+  for (let s = skip; s < l; s += gap) ctx.fillRect(Math.round(x1 + dx / l * s), Math.round(y1 + dy / l * s), 1, 1);
+}
+function drawIcon(ic, ox, oy, k, hot) {
+  const x = Math.round(ox + (ic.x - ox) * k), y = Math.round(oy + (ic.y - oy) * k), h = hot ? 9 : 7;
+  ctx.globalAlpha = hot ? 1 : 0.85 * k;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - h + 1, y - h + 2, h * 2 + 1, h * 2 + 1);
+  ctx.fillStyle = hot ? '#ffffff' : '#8b84b0'; ctx.fillRect(x - h, y - h, h * 2 + 1, h * 2 + 1);
+  ctx.fillStyle = '#0d0a1c'; ctx.fillRect(x - h + 1, y - h + 1, h * 2 - 1, h * 2 - 1);
+  ctx.fillStyle = ic.k === 'x' ? '#ff4a3d' : '#ffb340';
+  if (ic.k === 'x') for (let d = -3; d <= 3; d++) { ctx.fillRect(x + d, y + d, 1, 1); ctx.fillRect(x + d, y - d, 1, 1); }
+  else {
+    for (let d = -4; d <= 4; d++) { ctx.fillRect(x + d, y, 1, 1); ctx.fillRect(x, y + d, 1, 1); }
+    for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.fillRect(x + sx * 3 + sy, y + sy * 3 + sx, 1, 1); ctx.fillRect(x + sx * 3 - sy, y + sy * 3 - sx, 1, 1); }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawAimUI(B, f) {
+  if (!G.match || G.phase !== 'aim') return;
+  const sc = selCar(); if (sc < 0) return;
+  const o = B[sc], a = G.aim, col = paintOf(sideOf(sc));
+  if (!(G.placing >= 0 && !a && ((f >> 4) & 1))) ring(o.x, o.y, 12, '#ffffff', 0, false);
+  const n = G.anchor;
+  if (n) { dots(o.x, o.y, n.x, n.y, 'rgba(255,255,255,0.22)', 4, 13); ring(n.x, n.y, 6, col, f >> 2, true); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(n.x), Math.round(n.y), 1, 1); }
+  if (!a) return;
+  if (!a.hover && a.p > 0) {
+    if (a.p >= 0.1) drawTracer(a, TYPES[a.car % 3].r + 8 + 12 + a.p * 64);
+    drawAim(a.car, a.dx, a.dy, a.p, powerCol(a.p), 1, a.spot ? null : a.fx, a.fy);
+    if (a.spot) dots(a.ox, a.oy, a.fx, a.fy, 'rgba(255,255,255,0.35)', 3, 0);
+  }
+  const k = REDUCED ? 1 : 1 - Math.pow(1 - clamp((performance.now() - a.t0) / 140, 0, 1), 3);
+  for (const ic of a.icons) drawIcon(ic, a.ox, a.oy, k, a.hover === ic.k);
+}
 function render() {
   const B = bodiesNow(); if (!B || !BG) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1310,7 +1382,7 @@ function render() {
   const f = G.frame;
   if (G.phase === 'aim' && controller(G.match.turn) === 'human') {
     const lo = teamLo(G.match.turn), col = paintOf(G.match.turn);
-    for (let i = lo; i < lo + 3; i++) if (!G.aim || G.aim.car !== i) ring(B[i].x, B[i].y, 12, col, f >> 2, true);
+    const sc = selCar(); for (let i = lo; i < lo + 3; i++) if (i !== sc) ring(B[i].x, B[i].y, 12, col, f >> 2, true);
   }
   for (let i = 0; i < NC; i++) drawCar(i, B[i]);
   if (RU.dmg) for (let i = 0; i < BI; i++) {                                    // one pip per level of damage
@@ -1318,8 +1390,7 @@ function render() {
     for (let k = 0; k < lv; k++) { ctx.fillStyle = '#10080a'; ctx.fillRect(Math.round(B[i].x) - 5 + k * 4, Math.round(B[i].y) - RU.carR[i % 3] - 6, 4, 4); ctx.fillStyle = lv === 3 ? '#ff4a2a' : '#ff9a3a'; ctx.fillRect(Math.round(B[i].x) - 4 + k * 4, Math.round(B[i].y) - RU.carR[i % 3] - 5, 2, 2); }
   }
   if (turboReady()) { const o = B[G.shotCtx.input.car]; ring(o.x, o.y, 13 + ((G.frame >> 2) & 1) * 2, '#ffb340', G.frame >> 1, false); }     // boost ready
-  if (G.aim && G.aim.p > 0) { ring(B[G.aim.car].x, B[G.aim.car].y, 12, '#ffffff', 0, false); drawAim(G.aim.car, G.aim.dx, G.aim.dy, G.aim.p, powerCol(G.aim.p), 1, G.aim.fx, G.aim.fy); }
-  else if (G.aim) ring(B[G.aim.car].x, B[G.aim.car].y, 12, '#ffffff', 0, false);
+  drawAimUI(B, f);
   if (G.cpuAim) drawAim(G.cpuAim.car, G.cpuAim.dx, G.cpuAim.dy, G.cpuAim.p, paintOf(sideOf(G.cpuAim.car)), 0.9);
   if ((G.mode === 'online' || G.mode === 'text') && G.phase === 'wait' && NET.ghost) { const g = NET.ghostD || NET.ghost; ring(B[g.car].x, B[g.car].y, 12, paintOf(sideOf(g.car)), f >> 2, true); if (g.p > 0) drawAim(g.car, g.dx, g.dy, g.p, paintOf(sideOf(g.car)), 0.75); }
   for (const p of G.parts) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
@@ -1561,6 +1632,15 @@ function audioFrame() {
 }
 if (/[?&]debug\b/.test(location.search)) window.__AUD = { SFX, AU, auInit };
 function setSound(on) { store.sound = on; save(); if (AU.c) AU.m.gain.setTargetAtTime(on ? 0.85 : 0, AU.c.currentTime, 0.02); }
+function auFocus(on) {                         // silence everything while the game isn't the thing in front of you
+  if (!AU.c) return;
+  try { if (on) { if (AU.c.state !== 'running') AU.c.resume().catch(() => {}); } else if (AU.c.state === 'running') AU.c.suspend().catch(() => {}); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => auFocus(!document.hidden));
+window.addEventListener('blur', () => auFocus(false));
+window.addEventListener('focus', () => auFocus(!document.hidden));
+window.addEventListener('pagehide', () => auFocus(false));
+window.addEventListener('pageshow', () => auFocus(!document.hidden));
 function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
 /* ================= HUD ================= */
@@ -1646,7 +1726,7 @@ function loadMatch(m) {
   useMatch(m);
   const prev = G.match && G.match.id;
   G.match = JSON.parse(JSON.stringify(m));
-  G.sim = null; G.simRunning = false; G.shotCtx = null; G.pendingAuth = null; G.aim = null; G.cpuAim = null;
+  G.sim = null; G.simRunning = false; G.shotCtx = null; G.pendingAuth = null; G.aim = null; G.cpuAim = null; G.anchor = null; G.placing = -1;
   G.disp = makeSim(G.match.bodies).b;
   if (prev !== m.id) clearDecal(); else fadeDecal();
   hideFlash(); $('rtag').hidden = true;
@@ -2271,7 +2351,7 @@ function playVideo(g, by, shots, end, kind, done) {
   useMatch(end);
   const start = moveStart(end, by, shots);
   G.epoch++; TXT.g = g; G.mode = 'text'; G.view = g.me; G.parts = []; hideScreens();
-  G.match = start; G.disp = makeSim(start.bodies).b; G.sim = null; G.simRunning = false; G.aim = null; G.cpuAim = null; NET.ghost = null; clearDecal(); updateHUD();
+  G.match = start; G.disp = makeSim(start.bodies).b; G.sim = null; G.simRunning = false; G.aim = null; G.cpuAim = null; G.anchor = null; G.placing = -1; NET.ghost = null; clearDecal(); updateHUD();
   const who = by === g.me ? 'YOUR MOVE' : (cleanName(g.names[by]) || 'THEIR') + "'S MOVE";
   const v = $('vhs'); v.classList.toggle('live', kind === 'live'); $('vhsTag').textContent = kind === 'live' ? 'JUST NOW' : 'REPLAY'; $('vhsWho').textContent = who;
   const info = () => { $('vhsInfo').textContent = shots.length > 1 ? 'SHOT ' + Math.max(1, k) + ' OF ' + shots.length : 'SCORE ' + G.match.score[g.me] + '–' + G.match.score[other(g.me)]; };
@@ -3243,9 +3323,9 @@ function toLogical(e) {
   const r = cv.getBoundingClientRect();
   return screenToLogical((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
 }
-function pickCar(p) {
+function pickCar(p, rad = 30) {
   const lo = teamLo(G.match.turn), B = bodiesNow();
-  let best = -1, bd = 30;
+  let best = -1, bd = rad;
   for (let i = lo; i < lo + 3; i++) { const d = Math.hypot(B[i].x - p.x, B[i].y - p.y); if (d < bd) { bd = d; best = i; } }
   return best;
 }
@@ -3258,20 +3338,32 @@ cv.addEventListener('pointerdown', e => {
   if (G.phase === 'replay') { skipReplay(); return; }
   if (G.phase === 'roll' && G.shotCtx && G.shotCtx.human && !G.shotCtx.remote) { triggerNitro(); return; }
   if (G.phase !== 'aim' || controller(G.match.turn) !== 'human') return;
-  const p = toLogical(e), car = pickCar(p);
+  const p = toLogical(e);
+  let car, spot = false;
+  if (G.placing >= 0 || G.anchor) {             // a car is waiting on an aim spot: any open touch becomes the spot
+    const ac = G.placing >= 0 ? G.placing : G.anchor.car, hit = pickCar(p, 11);
+    G.placing = -1;
+    if (hit < 0) { G.anchor = { car: ac, x: p.x, y: p.y }; car = ac; spot = true; }
+    else { G.anchor = null; car = hit; }
+  } else car = pickCar(p);
   if (car < 0) { toast('GRAB ONE OF YOUR OWN CARS.'); return; }
-  G.aim = { car, id: e.pointerId, dx: 0, dy: -1, p: 0, fx: p.x, fy: p.y };
+  const o = bodiesNow()[car], ox = spot ? p.x : o.x, oy = spot ? p.y : o.y;
+  G.aim = { car, id: e.pointerId, dx: 0, dy: -1, p: 0, fx: p.x, fy: p.y, ox, oy, spot, hover: null, t0: performance.now(), icons: flyIcons(ox, oy, G.match.turn) };
+  if (spot) setStatus('AIM SPOT SET', 'Pull back from here to aim ' + TYPES[car % 3].name + '.');
   try { cv.setPointerCapture(e.pointerId); } catch (er) {}
   sfx('blip');
 });
 cv.addEventListener('pointermove', e => {
   const a = G.aim; if (!a || e.pointerId !== a.id) return;
-  const p = toLogical(e), o = bodiesNow()[a.car];
-  const vx = o.x - p.x, vy = o.y - p.y, l = Math.hypot(vx, vy);
+  const p = toLogical(e);
+  const vx = a.ox - p.x, vy = a.oy - p.y, l = Math.hypot(vx, vy);
   a.fx = p.x; a.fy = p.y;
   if (l > 0.5) { a.dx = vx / l; a.dy = vy / l; }
   const cap = capOf(G.match.dm, a.car);
   a.p = Math.min(cap, clamp((l - 6) / 56, 0, 1));
+  const hv = a.icons.find(ic => Math.hypot(p.x - ic.x, p.y - ic.y) < 13), hk = hv ? hv.k : null;
+  if (hk !== a.hover) { a.hover = hk; if (hk) { sfx('blip'); buzz(8); } }
+  if (hk) { setStatus(hk === 'x' ? 'LET GO TO DROP IT' : 'LET GO TO MOVE AIM', hk === 'x' ? 'Puts this car back. Pick any car.' : 'Then touch any open spot and pull back.', false); presenceAim({ ...a, p: 0 }); return; }
   setStatus(a.p < 0.1 ? 'PULL BACK FURTHER' : 'POWER ' + Math.round(a.p * 100) + '%' + (cap < 1 ? ' · DAMAGED, MAX ' + Math.round(cap * 100) + '%' : ''), a.p < 0.1 ? 'Let go here to cancel.' : TYPES[a.car % 3].name + ' · let go to launch', false);
   presenceAim(a);
   if (G.mode === 'text') liveAimChanged();
@@ -3280,7 +3372,10 @@ function endAim(e, cancel) {
   const a = G.aim; if (!a || e.pointerId !== a.id) return;
   G.aim = null; presenceAim(null);
   if (G.mode === 'text' && LIVE.them) { clearTimeout(LIVE.aimT); liveTick(); }
-  if (cancel || a.p < 0.1 || G.phase !== 'aim') { onTurnStart(); return; }
+  if (cancel || G.phase !== 'aim' || a.hover === 'x') { G.anchor = null; G.placing = -1; onTurnStart(); return; }
+  if (a.hover === 'move') { G.anchor = null; G.placing = a.car; setStatus('TAP AN OPEN SPOT', 'Then pull back from there to aim ' + TYPES[a.car % 3].name + '.'); return; }
+  if (a.p < 0.1) { if (G.anchor) setStatus('AIM SPOT SET', 'Touch any open spot and pull back. Slide to X to drop it.'); else onTurnStart(); return; }
+  G.anchor = null; G.placing = -1;
   const sp = TYPES[a.car % 3].vmax * a.p;
   startShot({ car: a.car, vx: r3(a.dx * sp), vy: r3(a.dy * sp), nitro: -1 }, { human: true });
 }
