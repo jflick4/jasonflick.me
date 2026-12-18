@@ -172,8 +172,14 @@ body.quad #hud4{display:grid}
 .gm .gmh .lab{color:var(--sodium)}
 .gmg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .gmg.one{grid-template-columns:1fr}
-.gmt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:72px;padding:9px 3px 8px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:7px;line-height:1.35;text-align:center}
-.gmt .i{font-size:24px;line-height:1;font-family:system-ui,sans-serif}
+.gmt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-height:92px;padding:9px 3px 8px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:7px;line-height:1.35;text-align:center}
+.gmt{background-size:cover;background-position:center;image-rendering:pixelated;text-shadow:0 1px 0 #000,0 0 6px #000;overflow:hidden}
+.gmt .i{font-size:24px;line-height:1;font-family:system-ui,sans-serif;filter:drop-shadow(0 2px 2px rgba(0,0,0,.8))}
+.gmt .tg{font-size:6px;letter-spacing:.08em;color:#cfc8ea;opacity:.9}
+.gmt[aria-pressed=true] .tg{color:#fff}
+@media (prefers-reduced-motion:no-preference){.gmt[aria-pressed=true] .i{animation:gmBob 1.2s ease-in-out infinite}}
+@keyframes gmBob{50%{transform:translateY(-3px) scale(1.08)}}
+.gmg.one .gmt .tg{display:none}
 .gmt:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
 .gmt[aria-pressed=true]{border-color:var(--sodium);background:#2b2110;color:var(--sodium);box-shadow:0 0 0 2px var(--sodium),0 0 18px rgba(255,190,60,.35)}
 .gmt[aria-pressed=true]::after{content:'✓';position:absolute;top:3px;right:5px;font-size:9px}
@@ -575,21 +581,21 @@ const quad4 = (d, r, e, k, look) => [[160 - d, 160 - d, r, e, k, look], [160 + d
 const zq4 = (d, r, fc, fb) => [[160 - d, 160 - d, r, fc, fb], [160 + d, 160 - d, r, fc, fb], [160 - d, 160 + d, r, fc, fb], [160 + d, 160 + d, r, fc, fb]];
 const SAND_C = [0.94, 0.03], SAND_B = [0.95, 0.02], OIL_C = [0.985, 0.006], OIL_B = [0.99, 0.003];
 const MODES = [
-  { key: 'lot', name: 'PARKING LOT', icon: '🅿️', o: S_, d: 'The classic. Asphalt, sodium lights, nothing in your way.' },
-  { key: 'xmas', name: 'SLEIGH BALL', icon: '🎄', o: S_, d: 'A snowy lot. Slippery, with Christmas trees and snowmen in the way.',
+  { key: 'lot', name: 'PARKING LOT', icon: '🅿️', tag: 'THE ORIGINAL', o: S_, d: 'The classic. Asphalt, sodium lights, nothing in your way.' },
+  { key: 'xmas', name: 'SLEIGH BALL', icon: '🎄', tag: 'SNOW · TREES', o: S_, d: 'A snowy lot. Slippery, with Christmas trees and snowmen in the way.',
     fc: [0.976, 0.011], fb: [0.984, 0.005],
     obs: { duel: [[62, 118, 8, 0.35, 0, 'tree'], [178, 242, 8, 0.35, 0, 'tree'], [178, 118, 8, 0.35, 0, 'tree'], [62, 242, 8, 0.35, 0, 'tree'], [36, 180, 6, 0.5, 0, 'snowman'], [204, 180, 6, 0.5, 0, 'snowman']],
            quad: quad4(52, 8, 0.35, 0, 'tree').concat([[88, 232, 6, 0.5, 0, 'snowman'], [232, 232, 6, 0.5, 0, 'snowman'], [88, 88, 6, 0.5, 0, 'snowman'], [232, 88, 6, 0.5, 0, 'snowman']]) } },
-  { key: 'pin', name: 'TILT! PINBALL', icon: '🕹️', o: S_ | B_, d: 'Neon bumpers fire anything that touches them. Bouncy walls.',
+  { key: 'pin', name: 'TILT! PINBALL', icon: '🕹️', tag: 'BUMPERS!', o: S_ | B_, d: 'Neon bumpers fire anything that touches them. Bouncy walls.',
     obs: { duel: [[72, 132, 9, 0.9, 2.6, 'bump'], [168, 228, 9, 0.9, 2.6, 'bump'], [168, 132, 9, 0.9, 2.6, 'bump'], [72, 228, 9, 0.9, 2.6, 'bump'], [36, 180, 5, 0.9, 2, 'bump'], [204, 180, 5, 0.9, 2, 'bump']],
            quad: quad4(50, 9, 0.9, 2.6, 'bump') } },
-  { key: 'moon', name: 'MOON LOT', icon: '🌙', o: S_, d: 'Low gravity. Light cars float and glide forever. Mind the asteroids.',
+  { key: 'moon', name: 'MOON LOT', icon: '🌙', tag: 'LOW GRAVITY', o: S_, d: 'Low gravity. Light cars float and glide forever. Mind the asteroids.',
     fc: [0.989, 0.005], fb: [0.993, 0.0025], mk: 0.6, bm: 0.6, ec: 0.85,
     obs: { duel: [[70, 150, 10, 0.6, 0, 'rock'], [170, 210, 10, 0.6, 0, 'rock']], quad: quad4(56, 9, 0.6, 0, 'rock') } },
-  { key: 'junk', name: 'JUNKYARD DERBY', icon: '💥', o: S_ | D_, d: 'Damage is on. Tire stacks, oil slicks, smash their cars.',
+  { key: 'junk', name: 'JUNKYARD DERBY', icon: '💥', tag: 'SMASH · BURN', o: S_ | D_, d: 'Damage is on. Tire stacks, oil slicks, smash their cars.',
     obs: { duel: [[48, 108, 8, 0.95, 0, 'tire'], [192, 252, 8, 0.95, 0, 'tire'], [192, 108, 8, 0.95, 0, 'tire'], [48, 252, 8, 0.95, 0, 'tire']], quad: quad4(86, 8, 0.95, 0, 'tire') },
     zones: { duel: [[72, 180, 17, OIL_C, OIL_B], [168, 180, 17, OIL_C, OIL_B]], quad: zq4(46, 15, OIL_C, OIL_B) } },
-  { key: 'beach', name: 'BEACH BASH', icon: '🏖️', o: S_ | P_, d: 'A giant beach ball, palm trees and sand traps that slow you down.',
+  { key: 'beach', name: 'BEACH BASH', icon: '🏖️', tag: 'SAND TRAPS', o: S_ | P_, d: 'A giant beach ball, palm trees and sand traps that slow you down.',
     obs: { duel: [[40, 112, 6, 0.4, 0, 'palm'], [200, 248, 6, 0.4, 0, 'palm'], [200, 112, 6, 0.4, 0, 'palm'], [40, 248, 6, 0.4, 0, 'palm']], quad: quad4(86, 6, 0.4, 0, 'palm') },
     zones: { duel: [[76, 180, 22, SAND_C, SAND_B], [164, 180, 22, SAND_C, SAND_B]], quad: zq4(48, 17, SAND_C, SAND_B) } },
 ];
@@ -2350,19 +2356,38 @@ function renderModes(el, R, onPick, opts = {}) {
   el.textContent = '';
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const cur = R.v === 2 ? modeOf(R.o) : 0, custom = R.v !== 2 || (!cur && (R.o & 31) !== MODES[0].o);
-  const head = mk('div', 'gmh'); head.append(mk('span', 'lab', opts.locked ? 'THIS GAME' : (opts.title || 'PICK YOUR GAME')));
+  const head = mk('div', 'gmh'); head.append(mk('span', 'lab', opts.locked ? 'THIS GAME' : (opts.title || 'PICK YOUR GAME THEME')));
   el.appendChild(head);
   const grid = mk('div', 'gmg' + (opts.locked ? ' one' : ''));
   MODES.forEach((M, k) => {
     if (opts.locked && k !== cur) return;
     const b = mk('button', 'gmt'); b.type = 'button'; b.setAttribute('aria-pressed', String(k === cur && !opts.locked));
-    b.append(mk('span', 'i', M.icon), mk('span', 'n', custom && opts.locked ? rulesLabel(R) : M.name));
+    const th = modeThumb(k); if (th) b.style.backgroundImage = 'linear-gradient(rgba(10,7,20,.15),rgba(10,7,20,.55) 45%,rgba(10,7,20,.92)),url(' + th + ')';
+    b.append(mk('span', 'i', M.icon), mk('span', 'n', custom && opts.locked ? rulesLabel(R) : M.name), mk('span', 'tg', M.tag));
     if (opts.locked) b.disabled = true;
     else b.addEventListener('click', () => { sfx('blip'); if (k !== cur || custom) onPick(k); });
     grid.appendChild(b);
   });
   el.appendChild(grid);
   el.appendChild(mk('p', 'gmd', opts.note != null && opts.locked ? (MODES[cur].d + (opts.note ? ' ' + opts.note : '')) : MODES[cur].d));
+}
+/* a little picture of each mode's pitch, its obstacles included, for the picker tiles (made once, from the 2-player board) */
+const THUMBS = {};
+function modeThumb(k) {
+  if (THUMBS[k] !== undefined) return THUMBS[k];
+  if (!arenaReady || A_.kind !== 'duel') return '';
+  const M = MODES[k], bg = bgFor('duel', M.key), c = mk(120, 96), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.drawImage(bg, 0, 84, 240, 192, 0, 0, 120, 96);
+  const col = { bump: ['#ff46c8', '#26d9ff'], tree: ['#1f7a3a', '#2fa050'], snowman: ['#ffffff', '#ffffff'], rock: ['#7a7584', '#9a96a4'], tire: ['#101014', '#3a3a44'], palm: ['#3fb24a', '#7a4a20'] };
+  for (const q of (M.obs ? M.obs.duel : [])) {
+    const [a, b2] = col[q[5]] || ['#fff', '#fff'], px = q[0] / 2, py = (q[1] - 84) / 2, r = Math.max(2, q[2] / 2);
+    x.fillStyle = 'rgba(0,0,0,.5)'; x.beginPath(); x.arc(px + 1, py + 1, r, 0, 7); x.fill();
+    x.fillStyle = a; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+    x.fillStyle = b2; x.beginPath(); x.arc(px - r / 3, py - r / 3, r / 2, 0, 7); x.fill();
+  }
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(60, 48, k === 5 ? 4 : 2.2, 0, 7); x.fill();
+  return (THUMBS[k] = c.toDataURL());
 }
 function pickMode(k) { store.gm = k; store.rules = modeRules(k); save(); }
 function renderTitleModes() { renderModes($('gmTitle'), pickRules(store.rules), k => { pickMode(k); renderTitleModes(); if (G.mode === 'demo') { G.epoch++; G.match = null; G.parts = []; loadMatch(newMatch(3, 'blue')); } }); }
