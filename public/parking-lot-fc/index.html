@@ -226,7 +226,8 @@ body.quad #hud4{display:grid}
 .modes{display:flex;flex-direction:column;gap:8px}
 .try{display:flex;justify-content:flex-end;margin-top:-4px}
 .try button{max-width:210px;padding:11px 14px;background:var(--neon);border:2px solid #ffc4ea;color:#2a0018;text-align:right;font-family:var(--f-display);font-size:11px;line-height:1.4;box-shadow:0 4px 0 #8a1c63,0 0 16px rgba(255,79,184,.5)}
-.try small{display:block;margin-top:6px;font-family:inherit;font-size:7px;line-height:1.5;letter-spacing:.04em;color:#4d0f35;white-space:normal}
+.try small{display:block;margin-top:6px;font-family:inherit;font-size:clamp(5px,1.75vw,7px);line-height:1.5;letter-spacing:.02em;color:#4d0f35;white-space:nowrap}
+.try button{max-width:100%}
 .try button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a1c63,0 0 16px rgba(255,79,184,.5)}
 @keyframes tryPop{0%,100%{transform:none;filter:none}50%{transform:scale(1.09);filter:brightness(1.35);box-shadow:0 4px 0 #8a1c63,0 0 34px rgba(255,79,184,1)}}
 @media (prefers-reduced-motion:no-preference){.try button.blink{animation:tryPop .5s ease-in-out .7s 3}}
