@@ -677,7 +677,7 @@ $('edition').textContent = HOLIDAY === 'xmas' ? '🎄 HOLIDAY EDITION 🎄' : '�
    its four sides. useArena() points the physics, drawing and input at one of them. */
 let W, H, FL, FR, FT, FB, GL, GR, GD, GT, GB;     // active pitch: size, interior, goal mouth [GL,GR] and depth, back of the nets
 let SIDES, NC, BI, SEGS;
-let RS = 1;                                       // canvas pixels per pitch pixel (the four-player pitch is drawn at 2x so a zoomed camera stays sharp)                          // active sides, number of cars, index of the ball, wall segments
+let RS = 1;                                       // canvas pixels per pitch pixel (pitches draw at 2x so a zoomed camera stays sharp)                          // active sides, number of cars, index of the ball, wall segments
 const SUB = 4;
 const TYPES_V1 = [
   { key: 'suv',   name: 'BRICK',  r: 8.5, m: 4.0, vmax: 5.6 },
@@ -1446,7 +1446,7 @@ function bgFor(kind, th) {
 }
 function arenaChanged(a) {                       // called by useArena() once the canvas exists
   if (!arenaReady) return;
-  RS = a.kind === 'quad' ? 2 : 1;
+  RS = 2;                                        // both pitches draw at 2x so the zoomed shot camera stays sharp
   cv.width = W * RS; cv.height = H * RS; ctx.imageSmoothingEnabled = false;
   DEC.width = W; DEC.height = H;
   camReset();
@@ -1798,11 +1798,11 @@ function viewMatrix() {
   const [a, b, c, d] = VIEWM[viewQuarter()], cx = W / 2, cy = H / 2;
   return [a, b, c, d, cx - a * cx - c * cy, cy - b * cx - d * cy];
 }
-/* Camera (four-player only). You aim with the whole pitch in view. While a shot rolls, on a goal, and in the replay, the camera eases toward the
+/* Shot camera (two- and four-player). You aim with the whole pitch in view. While a shot rolls, on a goal, and in the replay, the camera eases toward the
    action and zooms in a little, then eases back out for the next turn. It works in the rotated frame (what you actually see); aiming maps the
    pointer back through the very same matrix, so it stays exact at any zoom. */
 const CAM = { fx: 160, fy: 160, z: 1, view: '' };
-const camOn = () => A_.kind === 'quad' && store.cam !== false && !REDUCED;
+const camOn = () => store.cam !== false && !REDUCED;
 function camReset() { CAM.fx = W / 2; CAM.fy = H / 2; CAM.z = 1; CAM.view = G.view; }
 function camTarget() {                           // where the camera wants to be: {fx, fy, z} in the rotated frame, and how fast to get there
   const rest = { fx: W / 2, fy: H / 2, z: 1, k: 4 };
@@ -1817,7 +1817,7 @@ function camTarget() {                           // where the camera wants to be
   let w = 0, mx = 0, my = 0; for (const [x, y, k] of pts) { w += k; mx += x * k; my += y * k; } mx /= w; my /= w;
   let spread = 0; for (const [x, y] of pts) spread = Math.max(spread, Math.hypot(x - mx, y - my));
   const p = toV(mx, my);
-  return { fx: p[0], fy: p[1], z: clamp(W * 0.5 / (spread + 70), 1, 1.6), k: 4 };                               // close together: zoom in. Far apart: stay wide
+  return { fx: p[0], fy: p[1], z: clamp(160 / (spread + 70), 1, 1.6), k: 4 };                               // close together: zoom in. Far apart: stay wide
 }
 function updateCam(dt) {
   if (!arenaReady || window.__CAMFREEZE) return;
@@ -4174,7 +4174,7 @@ function openMenu(from) {
   $('mShare').hidden = T || !(HOSTED && (G.mode === 'online' || G.mode === 'text'));
   $('mAlerts').hidden = !(HOSTED && (T || G.mode === 'online')); $('mAlerts').textContent = store.alerts ? 'TURN ALERTS: ON' : 'TURN ALERTS';
   $('mSound').textContent = (store.sound ? '🔊 SOUND: ON' : '🔇 SOUND: OFF');
-  $('mCam').hidden = T ? REDUCED : !(A_.kind === 'quad' && !REDUCED); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON');
+  $('mCam').hidden = REDUCED; $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON');
   renderMenuRules();
   showScreen('scrMenu');
 }
@@ -4294,8 +4294,7 @@ function boot(data) {
   else bootGo(data);
 }
 function bootGo(data) {
-  arenaReady = true; BG = bgFor(A_.kind, RU.theme);
-  fit();
+  arenaReady = true; arenaChanged(A_);              // sizes the canvas (2x), background and camera for the starting pitch
   if (!store.sound) $('soundLine').textContent = 'SOUND OFF';
   startDemo();
   if (HOSTED) {
