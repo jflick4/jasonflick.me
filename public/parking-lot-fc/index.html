@@ -1716,9 +1716,9 @@ function rainTrailCtx() {
   if (!RAIN.trail || RAIN.trail.width !== W * 2 || RAIN.trail.height !== H * 2) { RAIN.trail = mk(W * 2, H * 2); RAIN.tx = RAIN.trail.getContext('2d'); RAIN.tx.setTransform(2, 0, 0, 2, 0, 0); RAIN.tx.lineCap = 'round'; RAIN.prev = []; }
   return RAIN.tx;
 }
-function rainReset(id) {                       // a new turn of the same match keeps its smashed lights and fading trails; a new match starts clean
+function rainReset(id, first) {                       // a new turn of the same match keeps its smashed lights and fading trails; a new match starts clean
   RAIN.prev = []; if (id != null && id === RAIN.mid) return;
-  RAIN.mid = id; RAIN.introAt = id != null ? performance.now() + 250 : 0; if (RAIN.tx) RAIN.tx.clearRect(0, 0, W, H); RAIN.dead = []; RAIN.acc = []; RAIN.brk = []; RAIN.sp = []; RAIN.fx = [];
+  RAIN.mid = id; RAIN.introAt = id != null && first ? performance.now() + 250 : 0;   // the TV pan only opens a brand-new match if (RAIN.tx) RAIN.tx.clearRect(0, 0, W, H); RAIN.dead = []; RAIN.acc = []; RAIN.brk = []; RAIN.sp = []; RAIN.fx = [];
 }
 function rainHit(e, S) {                       // a hard knock on a front corner puts that headlight out
   if (!rainOn()) return;
@@ -2772,7 +2772,7 @@ function controller(side) {
   return side === NET.side ? 'human' : (isBot(side) && iDrive()) ? 'ai' : 'remote';
 }
 function loadMatch(m) {
-  rainReset(m && m.id);
+  rainReset(m && m.id, !!m && !m.seq);
   useMatch(m);
   const prev = G.match && G.match.id;
   G.match = JSON.parse(JSON.stringify(m));
