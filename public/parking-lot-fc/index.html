@@ -17,6 +17,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Parking Lot FC">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script>/* widescreen (beta): auto in the Tesla browser, or forced with the title's WIDE SCREEN button. plfcWide: '1' on, '0' off, unset = auto */
+(function(){try{var f=localStorage.getItem('plfcWide'),t=/Tesla|QtCarBrowser/i.test(navigator.userAgent);if(f==='1'||(f!=='0'&&t))document.documentElement.classList.add('wide');if(t)document.documentElement.classList.add('tesla')}catch(e){}})();</script>
 <script>window.PLFC_HOSTED=1;window.PLFC_API='/api/parking-lot-fc'</script>
 </head><body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -352,6 +354,37 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
   #flash .big,.bub,.bub.rx.r,.rxbig{animation:none}
   .rxp{display:none}
 }
+
+/* ---------- widescreen (beta): scoreboard left, pitch filling the height in the middle, dashboard right ---------- */
+.widebtn{display:flex;align-items:center;justify-content:center;gap:8px;align-self:center;padding:7px 12px;background:transparent;border:2px dashed #5fd4ff;color:#9fe6ff;font-family:var(--f-display);font-size:8px;line-height:1.4;letter-spacing:.04em}
+.widebtn .b{background:#5fd4ff;color:#06222e;padding:2px 4px;font-size:6px}
+.widebtn .s{color:var(--dim)}
+html.wide .widebtn{border-style:solid;background:rgba(95,212,255,.12)}
+html.wide #app{max-width:none;display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2.4fr) minmax(210px,1fr);grid-template-rows:minmax(0,1fr);column-gap:28px;padding:16px max(28px,env(safe-area-inset-right,0px)) 16px max(28px,env(safe-area-inset-left,0px))}
+html.wide #hud,html.wide #hud4{grid-column:1;grid-row:1;align-self:center;max-width:340px;width:100%;justify-self:end}
+html.wide #hud{grid-template-columns:1fr;gap:14px}
+html.wide #hud4{grid-template-columns:1fr;gap:10px}
+html.wide .team.right{flex-direction:row;text-align:left}
+html.wide .team{padding:10px 12px}
+html.wide .team .sc{font-size:40px}
+html.wide .team .nm{font-size:13px}
+html.wide .team .tag{font-size:13px}
+html.wide .mid{font-size:14px;padding:6px 0}
+html.wide .mid b{font-size:11px}
+html.wide .p4{padding:8px 10px}
+html.wide .p4 .nm{font-size:11px}
+html.wide .p4 .sc{font-size:24px}
+html.wide .p4 .tag{font-size:12px}
+html.wide #stage{grid-column:2;grid-row:1;height:100%}
+html.wide #bar{grid-column:3;grid-row:1;align-self:center;max-width:340px;width:100%;justify-self:start;gap:14px}
+html.wide #stT{font-size:14px}
+html.wide #stS{font-size:15px}
+html.wide #emotes{flex-wrap:wrap}
+html.wide #emotes .chip{font-size:22px;min-height:56px;flex:1 1 60px}
+html.wide #emotes #menuBtn{font-size:12px;flex-basis:100%}
+html.wide .turbo{position:static;min-height:72px}
+html.wide .screen .card{max-width:520px}
+html.wide #scrTitle .card{max-width:600px}
 </style>
 
 <div id="app">
@@ -416,6 +449,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
       <button class="mode" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k">4 PLAYERS</span></button>
     </div>
     <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small class="vs">VS <i>🧑</i> OR <i>💻</i></small></button></div>
+    <button class="widebtn" id="goWide" type="button"><span class="b">BETA</span><span>🖥️ WIDE SCREEN</span><span class="s" id="wideSt">OFF</span></button>
     <div class="ctrwrap" id="ctrwrap" hidden>
       <div class="ctr" id="ctr"><div><b id="ctStart">0</b><span>GAMES STARTED</span></div><div><b id="ctDone">0</b><span>GAMES FINISHED</span></div></div>
       <button class="linkbtn" id="goAll" type="button">SEE ALL GAMES ▸</button>
@@ -3819,6 +3853,17 @@ async function pasteLink() {
   if (!g) { const a = window.prompt('Paste the game link you were sent:', ''); g = gameFromText(a); if (a && !g) toast("THAT DOESN'T LOOK LIKE A GAME LINK."); }
   if (g) { rememberGame(g.gid, { q: g.q4 ? 1 : 0, touch: false }); openGame(g.gid, g.q4); }
 }
+function wideUI() { const on = document.documentElement.classList.contains('wide'); $('wideSt').textContent = on ? 'ON' : 'OFF'; $('goWide').setAttribute('aria-pressed', on ? 'true' : 'false'); }
+$('goWide').addEventListener('click', () => {
+  auInit(); sfx('blip');
+  const on = !document.documentElement.classList.contains('wide');
+  document.documentElement.classList.toggle('wide', on);
+  try { localStorage.setItem('plfcWide', on ? '1' : '0'); } catch (e) {}
+  wideUI(); requestAnimationFrame(() => { if (arenaReady) fit(); });
+  const d = document.documentElement, rf = d.requestFullscreen || d.webkitRequestFullscreen;      // best effort: go full browser when turning it on
+  if (on && rf && !(document.fullscreenElement || document.webkitFullscreenElement)) { try { const p = rf.call(d); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+});
+wideUI();
 $('goPaste').addEventListener('click', () => { auInit(); sfx('blip'); pasteLink(); });
 if (HOSTED) { $('goApp').hidden = false; $('goPaste').hidden = !isStandalone(); alertsKeep(); }
 if (/[?&]debug\b/.test(location.search)) window.__APP = APP;
