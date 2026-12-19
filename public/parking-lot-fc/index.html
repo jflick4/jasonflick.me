@@ -711,7 +711,10 @@ const S_ = 1, D_ = 2, B_ = 8, P_ = 16;                                          
 // obstacle: [x, y, r, bounce, kick(, look)]  zone: [x, y, r, carFriction[k, c], ballFriction[k, c]]  (duel = 2-player pitch, quad = 4-player)
 const quad4 = (d, r, e, k, look) => [[160 - d, 160 - d, r, e, k, look], [160 + d, 160 - d, r, e, k, look], [160 - d, 160 + d, r, e, k, look], [160 + d, 160 + d, r, e, k, look]];
 const zq4 = (d, r, fc, fb) => [[160 - d, 160 - d, r, fc, fb], [160 + d, 160 - d, r, fc, fb], [160 - d, 160 + d, r, fc, fb], [160 + d, 160 + d, r, fc, fb]];
-const SAND_C = [0.94, 0.03], SAND_B = [0.95, 0.02], OIL_C = [0.985, 0.006], OIL_B = [0.99, 0.003];
+const SAND_C = [0.94, 0.03], SAND_B = [0.95, 0.02], OIL_C = [0.985, 0.006], OIL_B = [0.99, 0.003], PUD_C = [0.955, 0.02], PUD_B = [0.962, 0.011];
+// Rain Night puddles: the same list draws the water and (a little inside its edge) slows whatever drives through it
+const PUDDLES_QUAD = [[118, 150, 15], [206, 108, 11], [98, 228, 12], [232, 218, 10], [160, 262, 7], [72, 92, 7], [250, 150, 6]];
+const PUDDLES_DUEL = [[100, 178, 19], [180, 98, 13], [46, 292, 15], [198, 256, 10], [64, 70, 9], [150, 316, 8], [30, 208, 6], [214, 182, 8]];
 const MODES = [
   { key: 'lot', name: 'PARKING LOT', icon: '🅿️', tag: 'THE ORIGINAL', o: S_, d: 'The classic. Asphalt, sodium lights, nothing in your way.' },
   { key: 'xmas', name: 'SLEIGH BALL', icon: '🎄', tag: 'SNOW · TREES', o: S_, d: 'A snowy lot. Slippery, with Christmas trees and snowmen in the way.',
@@ -731,7 +734,8 @@ const MODES = [
     obs: { duel: [[40, 112, 6, 0.4, 0, 'palm'], [200, 248, 6, 0.4, 0, 'palm'], [200, 112, 6, 0.4, 0, 'palm'], [40, 248, 6, 0.4, 0, 'palm']], quad: quad4(86, 6, 0.4, 0, 'palm') },
     zones: { duel: [[76, 180, 22, SAND_C, SAND_B], [164, 180, 22, SAND_C, SAND_B]], quad: zq4(48, 17, SAND_C, SAND_B) } },
   // RAIN NIGHT plays exactly like the classic lot (same o), so phones that don't know it yet just show the lot. It's the realistic look.
-  { key: 'rain', name: 'RAIN NIGHT', icon: '🌧️', tag: 'ULTRA REAL', o: S_, d: 'The classic lot, soaked. Puddles, splashes, spray and lightning. Same rules as the original.' },
+  { key: 'rain', name: 'RAIN NIGHT', icon: '🌧️', tag: 'ULTRA REAL', o: S_, d: 'The classic lot, soaked. Deep puddles drag you down, splashes, spray and lightning.',
+    zones: { duel: PUDDLES_DUEL.map(p => [p[0], p[1], Math.round(p[2] * 0.8), PUD_C, PUD_B]), quad: PUDDLES_QUAD.map(p => [p[0], p[1], Math.round(p[2] * 0.8), PUD_C, PUD_B]) } },
 ];
 const modeOf = o => { const k = ((o | 0) >> MODE_SHIFT) & 7; return k < MODES.length ? k : 0; };
 const modeRules = k => ({ v: 2, o: (MODES[k] || MODES[0]).o | ((MODES[k] ? k : 0) << MODE_SHIFT) });
@@ -1447,9 +1451,7 @@ function rnW(x, y) { const xi = Math.floor(x), yi = Math.floor(y); let f1 = 9, i
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = xi + i, cy = yi + j, dx = cx + rnH(cx, cy * 7 + 1) - x, dy = cy + rnH(cx * 13 + 5, cy) - y, d = dx * dx + dy * dy; if (d < f1) { f1 = d; id = rnH(cx * 3, cy * 5); } }
   return [Math.sqrt(f1), id]; }
 const rnS = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function rainPuddles(kind) { return kind === 'quad'
-  ? [[118, 150, 15], [206, 108, 11], [98, 228, 12], [232, 218, 10], [160, 262, 7], [72, 92, 7], [250, 150, 6]]
-  : [[100, 178, 19], [180, 98, 13], [46, 292, 15], [198, 256, 10], [64, 70, 9], [150, 316, 8], [30, 208, 6], [214, 182, 8]]; }
+function rainPuddles(kind) { return kind === 'quad' ? PUDDLES_QUAD : PUDDLES_DUEL; }
 function rainLamps(kind) { return kind === 'quad'
   ? [{ x: 8, y: 8, h: 52, c: [1, 0.6, 0.28], i: 2.0 }, { x: W - 8, y: 8, h: 52, c: [0.78, 0.86, 1], i: 1.6 }, { x: 8, y: H - 8, h: 52, c: [0.78, 0.86, 1], i: 1.6 }, { x: W - 8, y: H - 8, h: 52, c: [1, 0.6, 0.28], i: 2.0 }]
   : [{ x: 4, y: 96, h: 48, c: [1, 0.6, 0.28], i: 2.0 }, { x: W - 4, y: 84, h: 48, c: [0.78, 0.86, 1], i: 1.6 }, { x: 4, y: H - 84, h: 48, c: [0.78, 0.86, 1], i: 1.6 }, { x: W - 4, y: H - 98, h: 48, c: [1, 0.6, 0.28], i: 2.0 }]; }
@@ -1726,8 +1728,8 @@ function rainEmit(S) {
       F.push({ t: 4, x: o.x - c * (L + j) + nx * (w + e), y: o.y - s * (L + j) + ny * (w + e), vx: nx * out - c * 0.05, vy: ny * out - s * 0.05, ang: Math.atan2(ny, nx) + (rnd() - 0.5) * 0.5, r: (ball ? 0.6 : 1) * (0.8 + rnd() * 0.8), gr: (ball ? 0.02 : 0.035) * (0.6 + k), a0: (0.2 + 0.3 * k) * (0.6 + rnd() * 0.6), dots: rnd() < 0.5, life: 90 + rnd() * 50, max: 140 }); } }
   for (let i = 0; i <= BI; i++) { const o = S.b[i], sp = Math.hypot(o.vx, o.vy); if (sp < 0.6) continue;
     const ball = i === BI, wet = inPuddle(o.x, o.y), dir = Math.atan2(o.vy, o.vx);
-    if (wet) { const n = Math.min(14, Math.floor(sp * (ball ? 3 : 2.2)));
-      for (let k = 0; k < n; k++) { const a = dir + (rnd() - 0.5) * 3.2, v = sp * (0.06 + rnd() * 0.22); F.push({ t: 0, x: o.x + Math.cos(a) * 3, y: o.y + Math.sin(a) * 3, vx: Math.cos(a) * v + o.vx * 0.12, vy: Math.sin(a) * v + o.vy * 0.12, z: 0.5, vz: 0.3 + rnd() * (0.25 + sp * 0.1), r: 0.15 + rnd() * 0.35, life: 60 }); }
+    if (wet) { const n = Math.min(26, Math.floor(sp * (ball ? 5 : 4)));
+      for (let k = 0; k < n; k++) { const a = dir + (rnd() - 0.5) * 3.2, v = sp * (0.06 + rnd() * 0.22); F.push({ t: 0, x: o.x + Math.cos(a) * 3, y: o.y + Math.sin(a) * 3, vx: Math.cos(a) * v + o.vx * 0.12, vy: Math.sin(a) * v + o.vy * 0.12, z: 0.5, vz: 0.3 + rnd() * (0.3 + sp * 0.14), r: 0.15 + rnd() * 0.45, dark: rnd() < 0.55, life: 60 }); }
       if (sp > 1.5 && S.tick % 2 === 0) F.push({ t: 2, x: o.x - o.vx * 0.5, y: o.y - o.vy * 0.5, vx: o.vx * 0.05, vy: o.vy * 0.05, r: (ball ? 4 : 6) + sp * 0.5, life: 22, max: 22, foam: 1 });
       if (S.tick % 3 === 0) F.push({ t: 1, x: o.x, y: o.y, r: ball ? 3 : 5, vr: 0.35 + sp * 0.05, life: 34, max: 34 });
       if (ball && sp > 2.5 && performance.now() > RAIN.sfxAt) { RAIN.sfxAt = performance.now() + 260; rainSplashSfx(Math.min(1, sp / 7), o.x); }
@@ -1761,7 +1763,7 @@ function rainDraw(f) {
   }
   for (const p of RAIN.fx) if (p.t === 0) {                                     // airborne droplets with their shadows on the ground
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(p.x + p.z * 0.4, p.y + p.z * 0.5, p.r, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(220,234,255,0.75)'; ctx.lineWidth = p.r * 2; ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.8, p.y - p.vy * 0.8 - p.z * 0.25); ctx.lineTo(p.x, p.y - p.z * 0.25); ctx.stroke(); }
+    ctx.strokeStyle = p.dark ? 'rgba(14,15,20,0.85)' : 'rgba(220,234,255,0.75)'; ctx.lineWidth = p.r * 2; ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.8, p.y - p.vy * 0.8 - p.z * 0.25); ctx.lineTo(p.x, p.y - p.z * 0.25); ctx.stroke(); }
   // rain falling toward the camera: streaks pointing out from the middle of the screen
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const PW = cv.width, PH = cv.height, cx = PW / 2, cy = PH / 2, R = seeded(f * 7919 + 13);
   if (!REDUCED) { ctx.lineWidth = Math.max(1, RS * 0.45);
@@ -2149,9 +2151,15 @@ function ring(x, y, r, col, phase, dashed) {
     ctx.globalAlpha = (0.2 + 0.15 * th) * k; ctx.lineWidth = 0.35; ctx.stroke();
     const g = ctx.createRadialGradient(x, y, r * 0.7, x, y, r + 3); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.8, col); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.globalAlpha = 0.07 * k * (0.5 + th); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.fill();                 // light pooling on the wet ground
-    const n = Math.round((34 + 34 * th) * k), seed = (x * 7 + y * 13) | 0; ctx.lineCap = 'round';
+    const seed = (x * 7 + y * 13) | 0, rays = [0, 1, 2].map(m => t * (0.9 + m * 0.37) * (m & 1 ? -1 : 1) + m * 2.1 + seed);   // three beams chasing round the ring
+    ctx.lineCap = 'round';
+    for (const ra of rays) { for (let q = 0; q < 5; q++) { const aa = ra + (q - 2) * 0.09, ux = Math.cos(aa), uy = Math.sin(aa), fl = 0.6 + 0.4 * Math.sin(t * 9 + q + ra);
+        const g2 = ctx.createLinearGradient(x + ux * (r - 2), y + uy * (r - 2), x + ux * (r + 4), y + uy * (r + 4)); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(0.35, col); g2.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (0.16 + 0.12 * th) * k * fl * (1 - Math.abs(q - 2) * 0.3); ctx.strokeStyle = g2; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(x + ux * (r - 2), y + uy * (r - 2)); ctx.lineTo(x + ux * (r + 4), y + uy * (r + 4)); ctx.stroke(); }
+      ctx.globalAlpha = (0.35 + 0.2 * th) * k; ctx.strokeStyle = col; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(x, y, r, ra - 0.22, ra + 0.22); ctx.stroke(); }
+    const n = Math.round((34 + 34 * th) * k);
     for (let q = 0; q < n; q++) { const life = 0.18 + rnH(q, seed) * 0.25, ph = t / life + rnH(seed, q * 3), slot = Math.floor(ph), f = ph - slot;   // each drop flashes as it crosses the light
-      const a = rnH(slot * 31 + q, seed + 7) * Math.PI * 2, rr = r + (rnH(slot + q * 17, seed) - 0.5) * 1.6, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr, b = Math.sin(f * Math.PI);
+      const u0 = rnH(slot * 31 + q, seed + 7), a = q % 3 ? rays[q % 3] + (u0 - 0.5) * 1.1 : u0 * Math.PI * 2, rr = r + (rnH(slot + q * 17, seed) - 0.5) * 1.6, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr, b = Math.sin(f * Math.PI);
       const dx = px - cx, dy = py - cy, dl = Math.hypot(dx, dy) || 1, len = 0.4 + rnH(q, slot) * 1.4;
       ctx.globalAlpha = b * (0.55 + 0.45 * th) * k; ctx.strokeStyle = col; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(px - dx / dl * len * 0.5, py - dy / dl * len * 0.5); ctx.lineTo(px + dx / dl * len * 0.5, py + dy / dl * len * 0.5); ctx.stroke();
       ctx.globalAlpha = b * 0.9 * k; ctx.fillStyle = '#fff'; ctx.fillRect(px - 0.12, py - 0.12, 0.24, 0.24); }
