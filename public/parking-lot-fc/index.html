@@ -18,7 +18,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Parking Lot FC">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <script>/* widescreen (beta): auto in the Tesla browser, or forced with the title's WIDE SCREEN button. plfcWide: '1' on, '0' off, unset = auto */
-(function(){try{var f=localStorage.getItem('plfcWide'),t=/Tesla|QtCarBrowser/i.test(navigator.userAgent);if(f==='1'||(f!=='0'&&t))document.documentElement.classList.add('wide');if(t)document.documentElement.classList.add('tesla')}catch(e){}})();</script>
+(function(){try{var u=navigator.userAgent,f=localStorage.getItem('plfcWide'),
+t=/Tesla|QtCarBrowser/i.test(u),
+/* car screens don't always say Tesla: a Linux (not Android/ChromeOS) touch screen held in landscape and wide is almost surely a dashboard */
+car=t||(/Linux|X11/.test(u)&&!/Android|CrOS/.test(u)&&(navigator.maxTouchPoints>0||'ontouchstart' in window)&&Math.max(screen.width,innerWidth)>=900&&Math.max(screen.width,innerWidth)>Math.max(screen.height,innerHeight)*1.15);
+window.PLFC_CAR=car;if(f&&(f==='1')===car){localStorage.removeItem('plfcWide');f=null}/* a choice that matches auto goes back to auto */if(f==='1'||(f!=='0'&&car))document.documentElement.classList.add('wide');if(car)document.documentElement.classList.add('tesla')}catch(e){}})();</script>
 <script>window.PLFC_HOSTED=1;window.PLFC_API='/api/parking-lot-fc'</script>
 </head><body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -376,6 +380,7 @@ input[type=text]{font-family:var(--f-display);font-size:14px;padding:10px;backgr
 .widebtn{display:flex;align-items:center;justify-content:center;gap:8px;align-self:center;padding:7px 12px;background:transparent;border:2px dashed #5fd4ff;color:#9fe6ff;font-family:var(--f-display);font-size:8px;line-height:1.4;letter-spacing:.04em}
 .widebtn .b{background:#5fd4ff;color:#06222e;padding:2px 4px;font-size:6px}
 .widebtn .s{color:var(--dim)}
+.wideua{font-size:9px;line-height:1.3;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;opacity:.7;margin:0}
 html.wide .widebtn{border-style:solid;background:rgba(95,212,255,.12)}
 html.wide #app{max-width:none;display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2.4fr) minmax(210px,1fr);grid-template-rows:minmax(0,1fr);column-gap:28px;padding:16px max(28px,env(safe-area-inset-right,0px)) 16px max(28px,env(safe-area-inset-left,0px))}
 html.wide #hud,html.wide #hud4{grid-column:1;grid-row:1;align-self:center;max-width:340px;width:100%;justify-self:end}
@@ -467,6 +472,7 @@ html.wide #scrTitle .card{max-width:600px}
     </div>
     <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small class="vs">VS <i>🧑</i> OR <i>💻</i></small></button></div>
     <button class="widebtn" id="goWide" type="button"><span class="b">BETA</span><span>🖥️ WIDE SCREEN</span><span class="s" id="wideSt">OFF</span></button>
+    <p class="tiny wideua" id="wideUA" hidden></p>
     <div class="tips" id="tips" role="button" tabindex="0" aria-label="How to play. Tap for the next tip.">
     <div class="th"><span class="lab">HOW TO PLAY</span><span class="tdots" id="tdots"></span></div>
     <ul class="how ico" id="tipList">
@@ -3874,12 +3880,12 @@ async function pasteLink() {
   if (!g) { const a = window.prompt('Paste the game link you were sent:', ''); g = gameFromText(a); if (a && !g) toast("THAT DOESN'T LOOK LIKE A GAME LINK."); }
   if (g) { rememberGame(g.gid, { q: g.q4 ? 1 : 0, touch: false }); openGame(g.gid, g.q4); }
 }
-function wideUI() { const on = document.documentElement.classList.contains('wide'); $('wideSt').textContent = on ? 'ON' : 'OFF'; $('goWide').setAttribute('aria-pressed', on ? 'true' : 'false'); }
+function wideUI() { const on = document.documentElement.classList.contains('wide'); $('wideSt').textContent = on ? 'ON' : 'OFF'; $('goWide').setAttribute('aria-pressed', on ? 'true' : 'false'); const ua = $('wideUA'); ua.hidden = !on; ua.textContent = (window.PLFC_CAR ? 'AUTO: CAR SCREEN · ' : 'AUTO DID NOT MATCH · ') + screen.width + '×' + screen.height + ' · touch ' + (navigator.maxTouchPoints || 0) + ' · ' + navigator.userAgent; }
 $('goWide').addEventListener('click', () => {
   auInit(); sfx('blip');
   const on = !document.documentElement.classList.contains('wide');
   document.documentElement.classList.toggle('wide', on);
-  try { localStorage.setItem('plfcWide', on ? '1' : '0'); } catch (e) {}
+  try { if (on === !!window.PLFC_CAR) localStorage.removeItem('plfcWide'); else localStorage.setItem('plfcWide', on ? '1' : '0'); } catch (e) {}
   wideUI(); requestAnimationFrame(() => { if (arenaReady) fit(); });
   const d = document.documentElement, rf = d.requestFullscreen || d.webkitRequestFullscreen;      // best effort: go full browser when turning it on
   if (on && rf && !(document.fullscreenElement || document.webkitFullscreenElement)) { try { const p = rf.call(d); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
