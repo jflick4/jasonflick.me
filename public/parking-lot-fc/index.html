@@ -1526,14 +1526,32 @@ function* rainBgGen(kind, sc) {                // a generator, so the title scre
   const x = out.getContext('2d'); x.putImageData(img, 0, 0); world(x);
   // goal nets lean up toward the camera; lamp posts lean out, and their heads glow
   const par = (u, v, h) => [(u - C[0]) * h / (Hc - h), (v - C[1]) * h / (Hc - h)];
-  for (const [gx, gy, dx, dy, nx, ny] of GO) { const len = GR - GL, ex = gx + dx * len, ey = gy + dy * len, p1 = par(gx, gy, 8), p2 = par(ex, ey, 8);
-    x.strokeStyle = 'rgba(230,232,236,0.34)'; x.lineWidth = 0.14;
-    for (let k = 0; k <= 30; k++) { const f = k / 30, bx = gx + dx * len * f, by = gy + dy * len * f, ox = p1[0] * (1 - f) + p2[0] * f, oy = p1[1] * (1 - f) + p2[1] * f;
-      x.beginPath(); x.moveTo(bx + ox, by + oy); x.quadraticCurveTo(bx + ox * 0.3 + nx * GD * 0.7, by + oy * 0.3 + ny * GD * 0.7, bx + nx * GD, by + ny * GD); x.stroke(); }
-    for (let k = 1; k <= 6; k++) { const f = k / 6; x.beginPath(); x.moveTo(gx + p1[0] * (1 - f) + nx * GD * f, gy + p1[1] * (1 - f) + ny * GD * f); x.lineTo(ex + p2[0] * (1 - f) + nx * GD * f, ey + p2[1] * (1 - f) + ny * GD * f); x.stroke(); }
-    x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(gx + p1[0] + 1, gy + p1[1] + 1.5); x.lineTo(ex + p2[0] + 1, ey + p2[1] + 1.5); x.stroke();
-    x.strokeStyle = '#e8e8ec'; x.lineWidth = 1.1; x.lineCap = 'round'; x.beginPath(); x.moveTo(gx + p1[0], gy + p1[1]); x.lineTo(ex + p2[0], ey + p2[1]); x.stroke();
-    x.lineWidth = 0.9; x.beginPath(); x.moveTo(gx, gy); x.lineTo(gx + p1[0], gy + p1[1]); x.moveTo(ex, ey); x.lineTo(ex + p2[0], ey + p2[1]); x.stroke(); }
+  for (const [gx, gy, dx, dy, nx, ny] of GO) {       // chain-link goals: galvanized diamond mesh, rusty, sagging, one torn hole, rain on the wire
+    const len = GR - GL, ex = gx + dx * len, ey = gy + dy * len, p1 = par(gx, gy, 8), p2 = par(ex, ey, 8), Rg = seeded((gx * 7 + gy * 3) | 0);
+    const at = (a, b) => { const lx = p1[0] * (1 - a) + p2[0] * a, ly = p1[1] * (1 - a) + p2[1] * a, up = Math.pow(1 - b, 1.6), sag = Math.sin(a * Math.PI) * Math.sin(b * Math.PI) * 1.6;
+      return [gx + dx * len * a + nx * (GD * b + sag) + lx * up, gy + dy * len * a + ny * (GD * b + sag) + ly * up]; };
+    const hole = { a: 0.25 + Rg() * 0.5, b: 0.35 + Rg() * 0.35, r: 0.09 }, inHole = (a, b) => Math.hypot((a - hole.a) * len / GD, b - hole.b) < hole.r * 4;
+    const cell = 2.1, na = Math.ceil(len / cell), nb = Math.ceil(GD / cell) + 1;
+    for (const pass of [0, 1]) for (const dir of [1, -1]) for (let k = -nb; k <= na + nb; k++) {   // pass 0 = the mesh's shadow on the ground, pass 1 = the wire
+      let open = false; x.beginPath();
+      for (let t = 0; t <= 60; t++) { const b = t / 60, a = (k * cell + dir * (b * GD)) / len; if (a < 0 || a > 1) { open = false; continue; }
+        if (inHole(a, b)) { if (open && pass) { const q = at(a, b); x.lineTo(q[0] + (Rg() - 0.5) * 0.8, q[1] + (Rg() - 0.5) * 0.8); } open = false; continue; }   // torn wire curls into the hole
+        let [px, py] = at(a, b); const zz = ((t & 1) ? 0.18 : -0.18); px += -ny * zz; py += nx * zz;                // the little zigzag of chain link
+        if (!pass) { px += 1.4 + (1 - b) * 2; py += 1.8 + (1 - b) * 2.2; }
+        if (open) x.lineTo(px, py); else x.moveTo(px, py); open = true; }
+      if (!pass) { x.strokeStyle = 'rgba(0,0,6,0.25)'; x.lineWidth = 0.3; x.stroke(); continue; }
+      const rust = rnF(k * 0.31 + gx, dir * 3 + gy * 0.1, 2); x.strokeStyle = rust > 0.58 ? 'rgba(150,84,42,0.78)' : rust > 0.5 ? 'rgba(150,128,104,0.72)' : 'rgba(176,182,188,0.68)';
+      x.lineWidth = 0.24; x.stroke(); }
+    for (let n = 0; n < 70; n++) { const a = Rg(), b = Rg(); if (inHole(a, b)) continue; const q = at(a, b);                // raindrops hanging on the wire catch the light
+      x.fillStyle = 'rgba(235,242,255,' + (0.35 + Rg() * 0.5) + ')'; x.fillRect(q[0] - 0.12, q[1] - 0.12, 0.24, 0.24); }
+    for (let n = 0; n < 14; n++) { const a = Rg(), q = at(a, Rg() * 0.3); x.fillStyle = 'rgba(120,60,28,0.5)'; x.beginPath(); x.arc(q[0], q[1], 0.3 + Rg() * 0.5, 0, 7); x.fill(); }   // rust streaks
+    // frame: worn steel tube, rust breaking through the white paint
+    x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1.3; x.beginPath(); x.moveTo(gx + p1[0] + 1.2, gy + p1[1] + 1.6); x.lineTo(ex + p2[0] + 1.2, ey + p2[1] + 1.6); x.stroke();
+    const tube = (ax, ay, bx, by, w) => { x.lineCap = 'round'; x.strokeStyle = '#8c9096'; x.lineWidth = w; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke();
+      x.strokeStyle = 'rgba(235,236,238,0.9)'; x.lineWidth = w * 0.45; x.beginPath(); x.moveTo(ax - 0.15, ay - 0.15); x.lineTo(bx - 0.15, by - 0.15); x.stroke();
+      const L2 = Math.hypot(bx - ax, by - ay); for (let m = 0; m < L2 / 3; m++) { const f = Rg(); if (Rg() < 0.55) continue; x.fillStyle = Rg() < 0.5 ? 'rgba(130,62,26,0.85)' : 'rgba(80,44,24,0.8)'; x.beginPath(); x.ellipse(ax + (bx - ax) * f, ay + (by - ay) * f, 0.4 + Rg() * 0.7, w * 0.35, Math.atan2(by - ay, bx - ax), 0, 7); x.fill(); } };
+    tube(gx + p1[0], gy + p1[1], ex + p2[0], ey + p2[1], 1.15); tube(gx, gy, gx + p1[0], gy + p1[1], 0.95); tube(ex, ey, ex + p2[0], ey + p2[1], 0.95);
+    const b0 = at(0, 1), b1 = at(1, 1); tube(b0[0], b0[1], b1[0], b1[1], 0.6); }
   for (const L of LAMPS) { const p = par(L.x, L.y, L.h), hx = L.x + p[0], hy = L.y + p[1], ax = L.x < W / 2 ? 1 : -1, ay = quad ? (L.y < H / 2 ? 1 : -1) : 0, ex = hx + ax * 8, ey = hy + ay * 8;
     x.strokeStyle = '#2a2c30'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(L.x, L.y); x.lineTo(hx, hy); x.lineTo(ex, ey); x.stroke(); x.fillStyle = '#3a3c42'; x.beginPath(); x.arc(L.x, L.y, 1.6, 0, 7); x.fill();
     const col = (a) => 'rgba(' + (L.c[0] * 255 | 0) + ',' + (L.c[1] * 255 | 0) + ',' + (L.c[2] * 255 | 0) + ',' + a + ')';
