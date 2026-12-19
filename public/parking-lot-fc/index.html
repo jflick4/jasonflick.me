@@ -113,12 +113,12 @@ body.quad #hud4{display:grid}
 .how[hidden]{display:none}
 .ctr{display:flex;justify-content:center;gap:10px}
 .ctr[hidden]{display:none}
-.ctr div{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:104px;padding:8px 10px;background:#0a0716;border:2px solid var(--edge)}
-.ctr b{font-family:var(--f-display);font-size:16px;font-weight:400;color:var(--sodium);letter-spacing:.05em;font-variant-numeric:tabular-nums}
-.ctr span{font-family:var(--f-display);font-size:6px;line-height:1.4;color:var(--dim);letter-spacing:.06em}
-.ctrwrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+.ctrwrap{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px dashed #3a3358;background:rgba(10,7,22,.6);margin-top:-6px}
+.ctrwrap .pc{font-family:var(--f-display);font-size:6px;letter-spacing:.08em;color:var(--dim);white-space:nowrap}
+.ctrwrap .ctr{display:flex;gap:12px;font-family:var(--f-display);font-size:8px;color:var(--ink);white-space:nowrap}
+.ctrwrap .ctr b{font-weight:400;color:var(--sodium);font-variant-numeric:tabular-nums}
 .ctrwrap[hidden]{display:none}
-.ctrwrap .linkbtn{align-self:center;font-family:var(--f-display);font-size:8px;letter-spacing:.05em;color:var(--ink)}
+.ctrwrap .linkbtn{font-family:var(--f-display);font-size:7px;letter-spacing:.05em;color:#5fd4ff;white-space:nowrap}
 .alrow{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;padding:10px 12px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d}
 .alrow:active{transform:translateY(2px);box-shadow:0 1px 0 #06040d}
 .alrow .l1{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -467,10 +467,6 @@ html.wide #scrTitle .card{max-width:600px}
     </div>
     <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small class="vs">VS <i>🧑</i> OR <i>💻</i></small></button></div>
     <button class="widebtn" id="goWide" type="button"><span class="b">BETA</span><span>🖥️ WIDE SCREEN</span><span class="s" id="wideSt">OFF</span></button>
-    <div class="ctrwrap" id="ctrwrap" hidden>
-      <div class="ctr" id="ctr"><div><b id="ctStart">0</b><span>GAMES STARTED</span></div><div><b id="ctDone">0</b><span>GAMES FINISHED</span></div></div>
-      <button class="linkbtn" id="goAll" type="button">SEE ALL GAMES ▸</button>
-    </div>
     <div class="tips" id="tips" role="button" tabindex="0" aria-label="How to play. Tap for the next tip.">
     <div class="th"><span class="lab">HOW TO PLAY</span><span class="tdots" id="tdots"></span></div>
     <ul class="how ico" id="tipList">
@@ -481,6 +477,11 @@ html.wide #scrTitle .card{max-width:600px}
       <li class="wrap"><i>⭐</i><span><b>STRIKER:</b> middle car, bigger, heavier and quicker like Reid</span></li>
       <li><i>🏆</i><span>First to <b>3</b>. Own goals count.</span></li>
     </ul>
+    </div>
+    <div class="ctrwrap" id="ctrwrap" hidden>
+      <span class="pc">🔧 PIT CREW</span>
+      <span class="ctr" id="ctr"><span title="Games started">🎮 <b id="ctStart">0</b></span><span title="Games finished">🏁 <b id="ctDone">0</b></span></span>
+      <button class="linkbtn" id="goAll" type="button">ALL GAMES ▸</button>
     </div>
     <p class="tiny"><button class="linkbtn" id="goApp" type="button" hidden>GET THE APP · TURN ALERTS</button></p>
     <p class="tiny"><button class="linkbtn" id="goPaste" type="button" hidden>GOT A GAME LINK? PASTE IT</button></p>
