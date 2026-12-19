@@ -178,6 +178,7 @@ body.quad #hud4{display:grid}
 .gm .gmh .lab{color:var(--sodium)}
 .gmg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .gmg.one{grid-template-columns:1fr}
+.gmt.wide{grid-column:1/-1}
 .gmt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-height:82px;padding:9px 3px 8px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:7px;line-height:1.35;text-align:center}
 .gmt{background-size:cover;background-position:center;image-rendering:pixelated;text-shadow:0 1px 0 #000,0 0 6px #000;overflow:hidden}
 .gmt .i{font-size:24px;line-height:1;font-family:system-ui,sans-serif;filter:drop-shadow(0 2px 2px rgba(0,0,0,.8))}
@@ -197,6 +198,7 @@ body.quad #hud4{display:grid}
 .gmd.th-pin{border-color:#ff46c8;background:#14082e;color:#bff6ff;box-shadow:0 0 12px rgba(255,70,200,.55),inset 0 0 10px rgba(38,217,255,.35)}
 .gmd.th-moon{border-color:#9aa0b0;background:#05050c radial-gradient(1px 1px at 12px 8px,#fff 50%,transparent 51%) 0 0/34px 22px;color:#dfe8ff}
 .gmd.th-junk{border-color:#ff8a1a;border-style:dashed;background:#2a2018;color:#ffd9b0}
+.gmd.th-rain{border-color:#7fa6d8;background:linear-gradient(#1c2230,#11151e);color:#cfe0ff}
 .gmd.th-beach{border-color:#fff;background:linear-gradient(#d6b878,#c9a866);color:#3a2408;box-shadow:inset 0 -4px 0 #1b5f8c}
 @media (prefers-reduced-motion:no-preference){
   .gmd.drop{animation:gmDrop .45s cubic-bezier(.2,1.3,.4,1) both}
@@ -728,6 +730,8 @@ const MODES = [
   { key: 'beach', name: 'BEACH BASH', icon: '🏖️', tag: 'SAND TRAPS', o: S_ | P_, d: 'A giant beach ball, palm trees and sand traps that slow you down.',
     obs: { duel: [[40, 112, 6, 0.4, 0, 'palm'], [200, 248, 6, 0.4, 0, 'palm'], [200, 112, 6, 0.4, 0, 'palm'], [40, 248, 6, 0.4, 0, 'palm']], quad: quad4(86, 6, 0.4, 0, 'palm') },
     zones: { duel: [[76, 180, 22, SAND_C, SAND_B], [164, 180, 22, SAND_C, SAND_B]], quad: zq4(48, 17, SAND_C, SAND_B) } },
+  // RAIN NIGHT plays exactly like the classic lot (same o), so phones that don't know it yet just show the lot. It's the realistic look.
+  { key: 'rain', name: 'RAIN NIGHT', icon: '🌧️', tag: 'ULTRA REAL', o: S_, d: 'The classic lot, soaked. Puddles, splashes, spray and lightning. Same rules as the original.' },
 ];
 const modeOf = o => { const k = ((o | 0) >> MODE_SHIFT) & 7; return k < MODES.length ? k : 0; };
 const modeRules = k => ({ v: 2, o: (MODES[k] || MODES[0]).o | ((MODES[k] ? k : 0) << MODE_SHIFT) });
@@ -760,7 +764,8 @@ const pickRules = r => ({ v: r && r.v === 1 ? 1 : 2, o: r && r.v === 1 ? 0 : (((
 const NO_OBS = [];
 const obsOf = ru => (ru.obs ? ru.obs[A_.kind] : NO_OBS), zonesOf = ru => (ru.zones ? ru.zones[A_.kind] : NO_OBS);
 const rulesOfMatch = m => (m && m.v === 2 ? { v: 2, o: (m.o | 0) & RULE_ALL } : { v: 1, o: 0 });
-function useRules(m) { RU = rulesOf(m); TYPES = RU.types; if (arenaReady) BG = bgFor(A_.kind, RU.theme); }
+function useRules(m) { RU = rulesOf(m); TYPES = RU.types; if (arenaReady) { if (RS !== rsNow()) arenaChanged(A_); else BG = bgFor(A_.kind, RU.theme); } }
+const rsNow = () => RU.theme === 'rain' ? 3 : 2;          // the realistic board draws at 3x
 const capOf = (dm, i) => (RU.dmg && dm && dm[i] > 0 ? DMG_CAP[Math.min(3, dm[i])] : 1);   // fraction of full power a car has left
 const PAINTS = [
   ['NEON BLUE', '#36a9ff'], ['RACING RED', '#ff4054'], ['TOXIC LIME', '#8fe33a'], ['SUNSET', '#ff8a2a'],
@@ -1427,9 +1432,277 @@ function makeBackgroundQuad(T) {
   if (T.decor) T.decor(x, R, true);
   return c;
 }
+/* ================= RAIN NIGHT: the "ultra realism" board =================
+   A visual skin only: it plays by exactly the Parking Lot rules (o = SMALL CARS), so older phones that don't know mode 6 show the
+   classic lot and every shot still replays the same. The ground (wet asphalt, puddles, paint, lamp light and its reflections) is
+   rendered once per pitch at RAIN_SC canvas pixels per pitch pixel. Cars, ball, splashes, spray and rain are drawn live on top. */
+const RAIN_SC = 3;
+const RAIN = { fx: [], pg: null, pcells: [], kind: '', cars: {}, cone: null, flash: 0, nextFlash: 0, sfxAt: 0 };
+const rainOn = () => RU.theme === 'rain';
+const rnH = (x, y) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function rnV(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = rnH(xi, yi), b = rnH(xi + 1, yi), c = rnH(xi, yi + 1), d = rnH(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function rnF(x, y, o) { let s = 0, a = 0.5, n = 0; for (let i = 0; i < o; i++) { s += a * rnV(x, y); n += a; a *= 0.5; const nx = (x * 0.8 - y * 0.6) * 2.03 + 17.1; y = (x * 0.6 + y * 0.8) * 2.03 + 3.7; x = nx; } return s / n; }
+function rnW(x, y) { const xi = Math.floor(x), yi = Math.floor(y); let f1 = 9, id = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = xi + i, cy = yi + j, dx = cx + rnH(cx, cy * 7 + 1) - x, dy = cy + rnH(cx * 13 + 5, cy) - y, d = dx * dx + dy * dy; if (d < f1) { f1 = d; id = rnH(cx * 3, cy * 5); } }
+  return [Math.sqrt(f1), id]; }
+const rnS = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function rainPuddles(kind) { return kind === 'quad'
+  ? [[118, 150, 15], [206, 108, 11], [98, 228, 12], [232, 218, 10], [160, 262, 7], [72, 92, 7], [250, 150, 6]]
+  : [[100, 178, 19], [180, 98, 13], [46, 292, 15], [198, 256, 10], [64, 70, 9], [150, 316, 8], [30, 208, 6], [214, 182, 8]]; }
+function rainLamps(kind) { return kind === 'quad'
+  ? [{ x: 8, y: 8, h: 52, c: [1, 0.6, 0.28], i: 2.0 }, { x: W - 8, y: 8, h: 52, c: [0.78, 0.86, 1], i: 1.6 }, { x: 8, y: H - 8, h: 52, c: [0.78, 0.86, 1], i: 1.6 }, { x: W - 8, y: H - 8, h: 52, c: [1, 0.6, 0.28], i: 2.0 }]
+  : [{ x: 4, y: 96, h: 48, c: [1, 0.6, 0.28], i: 2.0 }, { x: W - 4, y: 84, h: 48, c: [0.78, 0.86, 1], i: 1.6 }, { x: 4, y: H - 84, h: 48, c: [0.78, 0.86, 1], i: 1.6 }, { x: W - 4, y: H - 98, h: 48, c: [1, 0.6, 0.28], i: 2.0 }]; }
+function rainGoals(kind) {                     // [x, y, dx, dy, nx, ny]: mouth start, along the mouth, and out into the net
+  const g = [[GL, FT, 1, 0, 0, -1], [GL, FB, 1, 0, 0, 1]];
+  if (kind === 'quad') g.push([FL, GL, 0, 1, -1, 0], [FR, GL, 0, 1, 1, 0]);
+  return g;
+}
+function rainBackground(kind, sc) {
+  const PW = Math.round(W * sc), PH = Math.round(H * sc), out = mk(PW, PH), C = [W / 2, H / 2], Hc = 420;
+  const world = g => g.setTransform(sc, 0, 0, sc, 0, 0);
+  const PUD = rainPuddles(kind), LAMPS = rainLamps(kind), GO = rainGoals(kind), quad = kind === 'quad';
+  const inGoal = (u, v) => (u >= GL && u <= GR && ((v < FT && v > FT - GD - 3) || (v > FB && v < FB + GD + 3))) || (quad && v >= GL && v <= GR && ((u < FL && u > FL - GD - 3) || (u > FR && u < FR + GD + 3)));
+  // painted markings: red = white paint, green = spray-painted yellow, blue = red paint
+  const paint = mk(PW, PH), pg = paint.getContext('2d'); world(pg); pg.lineCap = 'round';
+  pg.strokeStyle = 'rgb(255,0,0)'; pg.lineWidth = 1.3; const cx = (FL + FR) / 2, cy = (FT + FB) / 2;
+  if (!quad) { pg.beginPath(); pg.moveTo(FL + 2, cy); pg.lineTo(FR - 2, cy); pg.stroke(); }
+  for (const [gx, gy, dx, dy, nx, ny] of GO) { const a = 18, d = 30, x0 = gx - dx * a, y0 = gy - dy * a, x1 = gx + dx * (GR - GL + a), y1 = gy + dy * (GR - GL + a);
+    pg.beginPath(); pg.moveTo(x0, y0); pg.lineTo(x0 - nx * d, y0 - ny * d); pg.lineTo(x1 - nx * d, y1 - ny * d); pg.lineTo(x1, y1); pg.stroke(); }
+  if (!quad) for (let k = 0; k < 6; k++) { for (const [xa, xb, y] of [[FL + 1, FL + 24, 74 + k * 44], [FR - 1, FR - 24, 62 + k * 44]]) { if (Math.abs(y - cy) < 8) continue; pg.beginPath(); pg.moveTo(xa, y); pg.lineTo(xb, y); pg.stroke(); } }
+  pg.strokeStyle = 'rgb(0,255,0)'; pg.lineWidth = 1.7; pg.beginPath(); pg.arc(cx, cy, quad ? 36 : 30, 0, 7); pg.stroke(); pg.fillStyle = 'rgb(0,255,0)'; pg.beginPath(); pg.arc(cx, cy, 1.8, 0, 7); pg.fill();
+  if (!quad) { pg.fillStyle = 'rgb(255,0,0)'; pg.font = 'bold 9px Arial'; pg.textAlign = 'center'; pg.save(); pg.translate(FR - 26, FB - 34); pg.rotate(-Math.PI / 2); pg.fillText('SLOW', 0, 0); pg.restore();
+    pg.save(); pg.translate(FR - 30, FB - 62); pg.beginPath(); pg.moveTo(0, 10); pg.lineTo(-4, 2); pg.lineTo(-1.4, 2); pg.lineTo(-1.4, -12); pg.lineTo(1.4, -12); pg.lineTo(1.4, 2); pg.lineTo(4, 2); pg.closePath(); pg.fill(); pg.restore();
+    pg.fillStyle = 'rgb(0,0,255)'; pg.font = 'bold 6px Arial'; pg.save(); pg.translate(FR - 5, cy + 20); pg.rotate(Math.PI / 2); pg.fillText('FIRE  LANE', 0, 0); pg.restore(); }
+  const cracks = mk(PW, PH), cg = cracks.getContext('2d'); world(cg); cg.lineCap = 'round'; cg.lineJoin = 'round'; const R = seeded(77);
+  for (let k = 0; k < 24; k++) { let x = FL + R() * (FR - FL), y = FT + R() * (FB - FT), a = R() * 7; const n = 12 + R() * 40, seal = R() < 0.45;
+    cg.strokeStyle = seal ? 'rgb(0,0,255)' : 'rgb(255,0,0)'; cg.lineWidth = seal ? 0.9 + R() * 0.8 : 0.3 + R() * 0.3; cg.beginPath(); cg.moveTo(x, y);
+    for (let i = 0; i < n; i++) { a += (R() - 0.5) * 0.9; x += Math.cos(a) * 1.4; y += Math.sin(a) * 1.4; cg.lineTo(x, y); } cg.stroke(); }
+  const pd = pg.getImageData(0, 0, PW, PH).data, cd = cg.getImageData(0, 0, PW, PH).data;
+  const refl = LAMPS.map(L => { const k = Hc / (Hc + L.h), px = C[0] + (L.x - C[0]) * k, py = C[1] + (L.y - C[1]) * k, dx = C[0] - px, dy = C[1] - py, dl = Math.hypot(dx, dy) || 1; return { px, py, ax: dx / dl, ay: dy / dl }; });
+  const pf = (u, v) => { let w = (rnF(u * 0.03 + 40, v * 0.03 + 9, 2) - 0.5) * 0.6; for (const p of PUD) { const dx = u - p[0], dy = v - p[1]; w += Math.exp(-(dx * dx + dy * dy) / (p[2] * p[2] * 0.55)); } return w + (rnF(u * 0.18, v * 0.18, 2) - 0.5) * 0.38; };
+  const patches = quad ? [[200, 186, 40, 34], [60, 120, 30, 26]] : [[150, 150, 46, 54], [26, 214, 44, 30]];
+  const img = new ImageData(PW, PH), o = img.data, EXP = 2.1;
+  const tm = x => { x *= EXP; x = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14); return 255 * Math.sqrt(x < 0 ? 0 : x > 1 ? 1 : x); };
+  for (let py = 0; py < PH; py++) for (let px = 0; px < PW; px++) {
+    const i = py * PW + px, u = (px + 0.5) / sc, v = (py + 0.5) / sc;
+    const inF = u >= FL && u <= FR && v >= FT && v <= FB, gl = inGoal(u, v), curb = !inF && !gl && u > FL - 3.4 && u < FR + 3.4 && v > FT - 3.4 && v < FB + 3.4;
+    let r, g, b, gloss = 0.5, wet = 0.55, pud = 0, glint = 0;
+    const n1 = rnF(u * 0.04, v * 0.04, 3), n2 = rnF(u * 0.35 + 9, v * 0.35, 2), n3 = rnV(u * 2.1, v * 2.1);
+    if (!inF && !gl) {                                                         // concrete curb and sidewalk
+      const g0 = 0.42 + 0.12 * n1 + 0.06 * n2 + (rnH(px * 3 + 1, py * 5) - 0.5) * 0.05; r = g0; g = g0 * 0.98; b = g0 * 0.94;
+      if (curb) { if (rnF(u * 0.9 + 3, v * 0.9, 2) < 0.56) { const t = 0.85 + n2 * 0.2; r = 0.78 * t; g = 0.6 * t; b = 0.12; } const e = Math.min(Math.abs(u - FL), Math.abs(u - FR), Math.abs(v - FT), Math.abs(v - FB)); if (e < 0.5) { r *= 0.55; g *= 0.55; b *= 0.55; } }
+      else { if ((v + 1000) % 24 < 0.3 || (u + 1000) % 24 < 0.3) { r *= 0.7; g *= 0.7; b *= 0.7; } const m = rnF(u * 0.3, v * 0.3 + 50, 3); if (m > 0.6) { const t = 0.35 * rnS(0.6, 0.8, m); r = r * (1 - t) + 0.2 * t; g = g * (1 - t) + 0.24 * t; b = b * (1 - t) + 0.14 * t; } }
+      gloss = 0.25; wet = 0.45 + 0.2 * n2;
+    } else {                                                                   // asphalt: binder, aggregate stones, repairs, cracks, oil, paint
+      const wl = rnW(u * 2.6, v * 2.6), stone = rnS(0.32, 0.2, wl[0]), worn = rnS(0.35, 0.75, n1);
+      const base = 0.16 + 0.07 * worn + 0.04 * (n2 - 0.5) + (rnH(px, py) - 0.5) * 0.035, st = stone * (0.05 + 0.18 * wl[1] * worn);
+      r = base + st * 1.02; g = base + st; b = base + st * 0.96 + 0.006;
+      glint = stone * rnS(0.12, 0.0, wl[0]) * (wl[1] > 0.93 ? 0.9 : 0.04);
+      const jit = (rnF(u * 0.6, v * 0.6 + 20, 2) - 0.5) * 2.2, pu = u + jit, pv = v - jit;
+      for (const [x0, y0, w, h] of patches) if (pu > x0 && pu < x0 + w && pv > y0 && pv < y0 + h) { r = g = 0.075 + 0.03 * n2 + st * 0.3; b = r * 1.04; gloss = 0.7; if (Math.min(pu - x0, x0 + w - pu, pv - y0, y0 + h - pv) < 0.6) r = g = b = 0.05; }
+      if (rnF(u * 0.05 + 70, v * 0.05, 2) > 0.66) { const w2 = rnW(u * 0.45, v * 0.45); if (w2[0] > 0.5 && w2[0] < 0.53) { r *= 0.35; g *= 0.35; b *= 0.35; } }
+      const pr = pd[i * 4] / 255, py2 = pd[i * 4 + 1] / 255, pb = pd[i * 4 + 2] / 255, sum = pr + py2 + pb;
+      if (sum > 0.02) { const wear = rnS(0.42, 0.62, rnF(u * 1.3 + 5, v * 1.3, 3)) * (1 - 0.6 * stone), k = Math.min(1, sum) * (1 - wear * 0.92);
+        r = r * (1 - k) + (pr * 0.82 + py2 * 0.86 + pb * 0.75) / sum * k; g = g * (1 - k) + (pr * 0.8 + py2 * 0.66 + pb * 0.12) / sum * k; b = b * (1 - k) + (pr * 0.74 + py2 * 0.1 + pb * 0.12) / sum * k; }
+      const cr = cd[i * 4] / 255, cs = cd[i * 4 + 2] / 255;
+      if (cr) { r *= 1 - 0.8 * cr; g *= 1 - 0.8 * cr; b *= 1 - 0.8 * cr; }
+      if (cs) { r = r * (1 - cs) + 0.035 * cs; g = g * (1 - cs) + 0.035 * cs; b = b * (1 - cs) + 0.04 * cs; gloss = Math.max(gloss, cs); }
+      const f = pf(u, v); pud = rnS(0.62, 0.7, f); wet = Math.min(1, 0.55 + 0.45 * rnS(0.3, 0.62, f)); gloss = Math.max(gloss, 0.35 + 0.4 * rnS(0.3, 0.62, f));
+      if (f > 0.56 && f < 0.64) { r *= 0.8; g *= 0.8; b *= 0.82; }
+    }
+    const dk = (1 - 0.45 * wet) * (1 - 0.8 * pud); r = r * r * dk; g = g * g * dk; b = b * b * dk;
+    let lr = 0.05, lg = 0.058, lb = 0.08, sr = 0, sg = 0, sb = 0;
+    for (let k = 0; k < LAMPS.length; k++) { const L = LAMPS[k], dx = u - L.x, dy = v - L.y, ct = L.h / Math.sqrt(dx * dx + dy * dy + L.h * L.h), I = L.i * ct * ct * (0.4 + 0.6 * ct);
+      lr += L.c[0] * I; lg += L.c[1] * I; lb += L.c[2] * I;
+      const Q = refl[k], qx = u - Q.px, qy = v - Q.py, a = qx * Q.ax + qy * Q.ay, p = qx * Q.ay - qy * Q.ax, rough = 1 - pud, sa = 2 + 34 * rough, sp = 1.4 + 3.2 * rough * (0.7 + 0.6 * n2);
+      let s = Math.exp(-(a * a) / (sa * sa) - (p * p) / (sp * sp)) * (pud * 12 + rough * gloss * wet * 1.2 * Math.pow(n3, 2.2));
+      s += I * 0.12 * wet * gloss * (0.3 + 0.7 * n3) * (1 - pud) + (inF ? I * glint : 0);
+      const k6 = L.i * 0.6; sr += L.c[0] * s * k6; sg += L.c[1] * s * k6; sb += L.c[2] * s * k6; }
+    if (pud > 0) { const sky = (0.006 + 0.016 * rnF(u * 0.08 + 3, v * 0.08, 2)) * pud + pud * (1 - pud) * 0.18; sr += sky * 0.55; sg += sky * 0.7; sb += sky; }
+    o[i * 4] = tm(r * lr + sr); o[i * 4 + 1] = tm(g * lg + sg); o[i * 4 + 2] = tm(b * lb + sb); o[i * 4 + 3] = 255;
+  }
+  const x = out.getContext('2d'); x.putImageData(img, 0, 0); world(x);
+  // goal nets lean up toward the camera; lamp posts lean out, and their heads glow
+  const par = (u, v, h) => [(u - C[0]) * h / (Hc - h), (v - C[1]) * h / (Hc - h)];
+  for (const [gx, gy, dx, dy, nx, ny] of GO) { const len = GR - GL, ex = gx + dx * len, ey = gy + dy * len, p1 = par(gx, gy, 8), p2 = par(ex, ey, 8);
+    x.strokeStyle = 'rgba(230,232,236,0.34)'; x.lineWidth = 0.14;
+    for (let k = 0; k <= 30; k++) { const f = k / 30, bx = gx + dx * len * f, by = gy + dy * len * f, ox = p1[0] * (1 - f) + p2[0] * f, oy = p1[1] * (1 - f) + p2[1] * f;
+      x.beginPath(); x.moveTo(bx + ox, by + oy); x.quadraticCurveTo(bx + ox * 0.3 + nx * GD * 0.7, by + oy * 0.3 + ny * GD * 0.7, bx + nx * GD, by + ny * GD); x.stroke(); }
+    for (let k = 1; k <= 6; k++) { const f = k / 6; x.beginPath(); x.moveTo(gx + p1[0] * (1 - f) + nx * GD * f, gy + p1[1] * (1 - f) + ny * GD * f); x.lineTo(ex + p2[0] * (1 - f) + nx * GD * f, ey + p2[1] * (1 - f) + ny * GD * f); x.stroke(); }
+    x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(gx + p1[0] + 1, gy + p1[1] + 1.5); x.lineTo(ex + p2[0] + 1, ey + p2[1] + 1.5); x.stroke();
+    x.strokeStyle = '#e8e8ec'; x.lineWidth = 1.1; x.lineCap = 'round'; x.beginPath(); x.moveTo(gx + p1[0], gy + p1[1]); x.lineTo(ex + p2[0], ey + p2[1]); x.stroke();
+    x.lineWidth = 0.9; x.beginPath(); x.moveTo(gx, gy); x.lineTo(gx + p1[0], gy + p1[1]); x.moveTo(ex, ey); x.lineTo(ex + p2[0], ey + p2[1]); x.stroke(); }
+  for (const L of LAMPS) { const p = par(L.x, L.y, L.h), hx = L.x + p[0], hy = L.y + p[1], ax = L.x < W / 2 ? 1 : -1, ay = quad ? (L.y < H / 2 ? 1 : -1) : 0, ex = hx + ax * 8, ey = hy + ay * 8;
+    x.strokeStyle = '#2a2c30'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(L.x, L.y); x.lineTo(hx, hy); x.lineTo(ex, ey); x.stroke(); x.fillStyle = '#3a3c42'; x.beginPath(); x.arc(L.x, L.y, 1.6, 0, 7); x.fill();
+    const col = (a) => 'rgba(' + (L.c[0] * 255 | 0) + ',' + (L.c[1] * 255 | 0) + ',' + (L.c[2] * 255 | 0) + ',' + a + ')';
+    x.globalCompositeOperation = 'lighter'; for (const [rr, a] of [[34, 0.16], [12, 0.35], [5, 0.6]]) { const gr = x.createRadialGradient(ex, ey, 0, ex, ey, rr); gr.addColorStop(0, col(a)); gr.addColorStop(1, col(0)); x.fillStyle = gr; x.fillRect(ex - rr, ey - rr, 2 * rr, 2 * rr); }
+    x.globalCompositeOperation = 'source-over'; x.fillStyle = '#fff8e8'; x.fillRect(ex - 3, ey - 1.6, 6, 3.2); }
+  const vg = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(0,0,8,0)'); vg.addColorStop(1, 'rgba(0,0,8,0.45)'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
+  out.sc = sc;
+  if (sc === RAIN_SC || !RAIN.pg || RAIN.kind !== kind) {                     // a 1-pitch-pixel grid of where the water is, for splashes and ripples
+    const pgd = new Uint8Array(W * H), cells = [];
+    for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) if (u > FL && u < FR && v > FT && v < FB && pf(u + 0.5, v + 0.5) > 0.66) { pgd[v * W + u] = 1; cells.push(v * W + u); }
+    RAIN.pg = pgd; RAIN.pcells = cells; RAIN.kind = kind;
+  }
+  return out;
+}
+const inPuddle = (x, y) => { const g = RAIN.pg; if (!g || RAIN.kind !== A_.kind) return false; const u = x | 0, v = y | 0; return u >= 0 && v >= 0 && u < W && v < H && g[v * W + u] === 1; };
+
+/* ---------- cars: drawn once per type and paint at high resolution ---------- */
+const RAIN_SHAPE = { coupe: { g0: -0.3, g1: 0.24, r0: -0.21, r1: 0.12, rw: 0.66, nose: 3, tail: 2.2 }, suv: { g0: -0.42, g1: 0.25, r0: -0.38, r1: 0.15, rw: 0.76, nose: 1.8, tail: 1.2 },
+  striker: { g0: -0.42, g1: 0.25, r0: -0.38, r1: 0.15, rw: 0.76, nose: 2, tail: 1.3, stripes: true }, wedge: { g0: -0.36, g1: 0.12, r0: -0.3, r1: 0.02, rw: 0.66, nose: 4.2, tail: 1.4 } };
+const CAR_PX = 7;
+function rainCarSprite(type, hex) {
+  const key = type + hex; if (RAIN.cars[key]) return RAIN.cars[key];
+  const S = RAIN_SHAPE[type] || RAIN_SHAPE.coupe, L2 = MAPS[type][0].length / 2, w = MAPS[type].length / 2 - 0.4, L = L2 * 2;
+  const T = { g0: S.g0 * L, g1: S.g1 * L, r0: S.r0 * L, r1: S.r1 * L, rw: S.rw * w * 2 }, pad = 4, cw = Math.ceil((L2 + pad) * 2 * CAR_PX), ch = Math.ceil((w + pad) * 2 * CAR_PX);
+  const base = hex2rgb(hex), deep = rgbs(mix(base, [6, 6, 14], 0.55)), paint = rgbs(mix(base, [20, 20, 30], 0.12)), lum = 0.299 * base[0] + 0.587 * base[1] + 0.114 * base[2], stripe = lum > 150 ? '#16161c' : '#eef0f4';
+  const c = mk(cw, ch), g = c.getContext('2d'); g.setTransform(CAR_PX, 0, 0, CAR_PX, cw / 2, ch / 2);
+  const rr = (x, y, ww, hh, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + ww, y, x + ww, y + hh, r); g.arcTo(x + ww, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + ww, y, r); g.closePath(); };
+  const body = (grow) => { const Lx = L2 + grow, wy = w + grow, rf = S.nose, rt = S.tail; g.beginPath(); g.moveTo(-Lx + rt, -wy); g.lineTo(Lx - rf, -wy + 0.3); g.bezierCurveTo(Lx - rf * 0.3, -wy + 0.4, Lx, -wy + rf * 0.5, Lx, -wy + rf); g.quadraticCurveTo(Lx + 0.45, 0, Lx, wy - rf);
+    g.bezierCurveTo(Lx, wy - rf * 0.5, Lx - rf * 0.3, wy - 0.4, Lx - rf, wy - 0.3); g.lineTo(-Lx + rt, wy); g.quadraticCurveTo(-Lx, wy, -Lx, wy - rt); g.quadraticCurveTo(-Lx - 0.3, 0, -Lx, -wy + rt); g.quadraticCurveTo(-Lx, -wy, -Lx + rt, -wy); g.closePath(); };
+  const glass = (inset) => { const gf = w - 1.8 - inset, gb = w - 1.2 - inset, a = T.g1 - inset * 0.6, z = T.g0 + inset * 0.6; g.beginPath(); g.moveTo(a, -gf + 0.8); g.quadraticCurveTo(a + 0.5, 0, a, gf - 0.8); g.lineTo(a - 1.2, gf); g.lineTo(z + 0.9, gb);
+    g.quadraticCurveTo(z, gb, z, gb - 0.9); g.quadraticCurveTo(z - 0.3, 0, z, -gb + 0.9); g.quadraticCurveTo(z, -gb, z + 0.9, -gb); g.lineTo(a - 1.2, -gf); g.closePath(); };
+  const fwd = L2 - 3.8, rwd = -L2 + 3.6;
+  for (const fx of [fwd, rwd]) for (const s of [-1, 1]) { g.fillStyle = '#0c0c0e'; rr(fx - 2, s * (w - 0.8) - 1.1, 4, 2.2, 0.6); g.fill(); g.fillStyle = '#26262a'; for (let k = -1.6; k < 1.8; k += 0.55) g.fillRect(fx + k, s * (w - 0.8) - 1.05, 0.22, 2.1); }
+  body(0); g.fillStyle = paint; g.fill(); g.save(); g.clip();
+  let gr = g.createLinearGradient(0, -w, 0, w); gr.addColorStop(0, deep); gr.addColorStop(0.22, 'rgba(0,0,0,0)'); gr.addColorStop(0.78, 'rgba(0,0,0,0)'); gr.addColorStop(1, deep); g.fillStyle = gr; g.fillRect(-L2 - 1, -w - 1, L + 2, 2 * w + 2);
+  gr = g.createLinearGradient(-L2, 0, L2, 0); gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(0.12, 'rgba(0,0,0,0)'); gr.addColorStop(0.9, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.3)'); g.fillStyle = gr; g.fillRect(-L2 - 1, -w - 1, L + 2, 2 * w + 2);
+  if (S.stripes) { g.fillStyle = stripe; g.globalAlpha = 0.9; g.fillRect(-L2 - 1, -1.5, L + 2, 0.95); g.fillRect(-L2 - 1, 0.55, L + 2, 0.95); g.globalAlpha = 1; }
+  const Rm = seeded(hex.length * 97 + L); for (let k = 0; k < 160; k++) { const s = Rm() < 0.5 ? -1 : 1, fx = (Rm() < 0.5 ? fwd : rwd) + (Rm() - 0.5) * 6 - 1.2, fy = s * (w - Rm() * Rm() * 2.8);
+    g.fillStyle = 'rgba(' + (40 + Rm() * 30 | 0) + ',' + (30 + Rm() * 20 | 0) + ',20,' + (0.25 + Rm() * 0.4) + ')'; g.beginPath(); g.arc(fx, fy, 0.08 + Rm() * 0.2, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 0.13; g.beginPath();
+  g.moveTo(T.g1 + 0.8, -w + 1.3); g.quadraticCurveTo(L2 - 1.4, -w + 1.1, L2 - 0.8, -w + 2.4); g.moveTo(T.g1 + 0.8, w - 1.3); g.quadraticCurveTo(L2 - 1.4, w - 1.1, L2 - 0.8, w - 2.4);
+  for (const dx of [T.g1 - 0.5, (T.g1 + T.g0) / 2]) for (const s of [-1, 1]) { g.moveTo(dx, s * w); g.lineTo(dx, s * (w - 1.5)); }
+  g.moveTo(T.g0 - 0.5, -w + 1.5); g.quadraticCurveTo(-L2 + 1.1, -w + 1.3, -L2 + 0.5, -w + 2.8); g.moveTo(T.g0 - 0.5, w - 1.5); g.quadraticCurveTo(-L2 + 1.1, w - 1.3, -L2 + 0.5, w - 2.8); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.moveTo(T.g1 + 1.1, -2.2); g.lineTo(L2 - 1.3, -1.9); g.moveTo(T.g1 + 1.1, 2.2); g.lineTo(L2 - 1.3, 1.9); g.stroke();
+  g.fillStyle = 'rgba(210,210,220,0.9)'; for (const dx of [T.g1 - 2, (T.g1 + T.g0) / 2 - 1.4]) for (const s of [-1, 1]) g.fillRect(dx, s * (w - 0.32) - 0.11, 0.8, 0.22);
+  g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(rwd + 2.4, w - 0.45, 0.4, 0, 7); g.fill();
+  const hl = g.createRadialGradient(L2 * 0.4, -w * 0.45, 0, L2 * 0.4, -w * 0.45, L2 * 0.8); hl.addColorStop(0, 'rgba(255,245,230,0.35)'); hl.addColorStop(1, 'rgba(255,245,230,0)'); g.fillStyle = hl; g.fillRect(-L2, -w, L, 2 * w);
+  g.strokeStyle = 'rgba(255,250,240,0.4)'; g.lineWidth = 0.2; g.beginPath(); g.moveTo(L2 - 3.2, -w + 0.5); g.lineTo(-L2 + 3, -w + 0.5); g.stroke();
+  const Rb = seeded(L * 13 + base[0]); for (let n = 0; n < 220; n++) { const x = (Rb() - 0.5) * L, y = (Rb() - 0.5) * 2 * w, r = 0.06 + Rb() * Rb() * 0.2;    // rain beading on the clearcoat
+    g.fillStyle = 'rgba(0,0,0,0.33)'; g.beginPath(); g.arc(x + r * 0.35, y + r * 0.35, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.42, 0, 7); g.fill(); }
+  g.restore();
+  g.fillStyle = '#0d0d10'; rr(L2 - 1, -w + 2.4, 1.15, 2 * w - 4.8, 0.4); g.fill(); g.strokeStyle = 'rgba(120,120,130,0.6)'; g.lineWidth = 0.08; g.beginPath(); for (let y = -w + 2.8; y < w - 2.4; y += 0.5) { g.moveTo(L2 - 0.9, y); g.lineTo(L2 + 0.1, y); } g.stroke();
+  g.fillStyle = '#151518'; rr(-L2 - 0.25, -w + 1.5, 0.9, 2 * w - 3, 0.4); g.fill(); g.fillStyle = '#e8e6da'; g.fillRect(-L2 - 0.3, -1.3, 0.45, 2.6);
+  for (const s of [-1, 1]) { g.fillStyle = '#fffaf0'; g.beginPath(); g.moveTo(L2 - 0.5, s * (w - 2.2)); g.lineTo(L2 - 2.4, s * (w - 0.7)); g.lineTo(L2 - 1.7, s * (w - 0.5)); g.lineTo(L2 - 0.15, s * (w - 1.8)); g.closePath(); g.fill();
+    g.fillStyle = '#ff4a3a'; g.beginPath(); g.moveTo(-L2 + 0.15, s * (w - 1.9)); g.lineTo(-L2 + 1.7, s * (w - 0.55)); g.lineTo(-L2 + 0.9, s * (w - 0.4)); g.lineTo(-L2 - 0.05, s * (w - 1.2)); g.closePath(); g.fill(); }
+  for (const s of [-1, 1]) { g.fillStyle = deep; g.beginPath(); g.moveTo(T.g1 - 1.3, s * (w - 1.5)); g.lineTo(T.g1 - 2.2, s * (w + 0.65)); g.lineTo(T.g1 - 0.8, s * (w + 0.7)); g.lineTo(T.g1 - 0.25, s * (w - 1.5)); g.closePath(); g.fill(); g.fillStyle = 'rgba(160,190,220,0.6)'; g.fillRect(T.g1 - 2.05, s * (w + 0.12) - 0.22, 1.0, 0.44); }
+  glass(0); g.fillStyle = deep; g.fill(); glass(0.25); const gg = g.createLinearGradient(T.g1, -w, T.g0, w); gg.addColorStop(0, '#22324a'); gg.addColorStop(0.5, '#0a0f17'); gg.addColorStop(1, '#16202e'); g.fillStyle = gg; g.fill();
+  g.save(); g.clip(); g.fillStyle = 'rgba(20,20,24,0.9)'; rr(T.r1 - 1.2, -w + 2, 2, 2.4, 0.6); g.fill(); rr(T.r1 - 1.2, w - 4.4, 2, 2.4, 0.6); g.fill();
+  const gl2 = g.createLinearGradient(T.g1 - 3, -w, T.g1 + 1, w); gl2.addColorStop(0, 'rgba(150,175,210,0)'); gl2.addColorStop(0.45, 'rgba(150,175,210,0.3)'); gl2.addColorStop(0.55, 'rgba(230,235,245,0.5)'); gl2.addColorStop(0.62, 'rgba(150,175,210,0)'); g.fillStyle = gl2; g.fillRect(T.g0 - 1, -w, T.g1 - T.g0 + 3, 2 * w);
+  for (let n = 0; n < 50; n++) { g.fillStyle = 'rgba(200,220,255,0.35)'; g.beginPath(); g.arc(T.g0 + Rb() * (T.g1 - T.g0), (Rb() - 0.5) * 2 * w, 0.05 + Rb() * 0.11, 0, 7); g.fill(); } g.restore();
+  g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 0.14; g.beginPath(); g.moveTo(T.g1 - 0.25, -2.5); g.lineTo(T.g1 - 1.0, 0.2); g.moveTo(T.g1 - 0.15, 0.6); g.lineTo(T.g1 - 0.9, 3.1); g.stroke();
+  rr(T.r0, -T.rw / 2, T.r1 - T.r0, T.rw, 1.5); g.fillStyle = paint; g.fill(); g.save(); g.clip();
+  gr = g.createLinearGradient(0, -T.rw / 2, 0, T.rw / 2); gr.addColorStop(0, deep); gr.addColorStop(0.25, 'rgba(0,0,0,0)'); gr.addColorStop(0.75, 'rgba(0,0,0,0)'); gr.addColorStop(1, deep); g.fillStyle = gr; g.fillRect(T.r0, -w, T.r1 - T.r0, 2 * w);
+  if (S.stripes) { g.fillStyle = stripe; g.globalAlpha = 0.9; g.fillRect(T.r0 - 1, -1.5, T.r1 - T.r0 + 2, 0.95); g.fillRect(T.r0 - 1, 0.55, T.r1 - T.r0 + 2, 0.95); g.globalAlpha = 1; }
+  const rh = g.createRadialGradient((T.r0 + T.r1) / 2 + 1, -T.rw * 0.2, 0, (T.r0 + T.r1) / 2 + 1, -T.rw * 0.2, T.rw * 0.6); rh.addColorStop(0, 'rgba(255,245,230,0.3)'); rh.addColorStop(1, 'rgba(255,245,230,0)'); g.fillStyle = rh; g.fillRect(T.r0, -w, T.r1 - T.r0, 2 * w);
+  for (let n = 0; n < 60; n++) { const x = T.r0 + Rb() * (T.r1 - T.r0), y = (Rb() - 0.5) * T.rw, r = 0.06 + Rb() * 0.16; g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(x + 0.05, y + 0.05, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.4, 0, 7); g.fill(); }
+  g.restore();
+  if (type === 'suv' || type === 'striker') { g.strokeStyle = '#1a1a1e'; g.lineWidth = 0.42; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(T.r0 + 0.5, s * (T.rw / 2 - 0.6)); g.lineTo(T.r1 - 0.6, s * (T.rw / 2 - 0.6)); g.stroke(); } }
+  g.strokeStyle = '#111'; g.lineWidth = 0.12; g.beginPath(); g.moveTo(T.r0 + 0.8, T.rw / 2 - 1.1); g.lineTo(T.r0 - 1.5, T.rw / 2 - 0.9); g.stroke();
+  // soft shadow, made with shadowBlur (works on every browser, unlike ctx.filter)
+  const sh = mk(cw, ch), sx = sh.getContext('2d'); sx.setTransform(CAR_PX, 0, 0, CAR_PX, cw / 2 - 4000, ch / 2); sx.shadowColor = 'rgba(0,0,6,0.85)'; sx.shadowBlur = 1.3 * CAR_PX; sx.shadowOffsetX = 4000;
+  const gsave = g; void gsave; sx.beginPath(); { const Lx = L2 + 0.5, wy = w + 0.5; sx.moveTo(-Lx + 2, -wy); sx.lineTo(Lx - 2, -wy); sx.quadraticCurveTo(Lx, -wy, Lx, -wy + 2); sx.lineTo(Lx, wy - 2); sx.quadraticCurveTo(Lx, wy, Lx - 2, wy); sx.lineTo(-Lx + 2, wy); sx.quadraticCurveTo(-Lx, wy, -Lx, wy - 2); sx.lineTo(-Lx, -wy + 2); sx.quadraticCurveTo(-Lx, -wy, -Lx + 2, -wy); }
+  sx.fillStyle = '#000'; sx.fill();
+  return (RAIN.cars[key] = { s: c, sh, L: L2, w });
+}
+function rainCone() {                           // one soft headlight beam, built per pixel
+  if (RAIN.cone) return RAIN.cone;
+  const k = 4, cw = 70 * k, ch = 44 * k, c = mk(cw, ch), x = c.getContext('2d'), im = x.createImageData(cw, ch), d = im.data;
+  for (let py = 0; py < ch; py++) for (let px = 0; px < cw; px++) { const u = px / k, v = py / k - 22, a = Math.atan2(v, u + 2), r = Math.hypot(u + 2, v);
+    const I = Math.exp(-(a * a) / 0.09) * Math.min(1, r / 5) * Math.exp(-r / 26) * 0.9, o = (py * cw + px) * 4; d[o] = 255; d[o + 1] = 238; d[o + 2] = 205; d[o + 3] = Math.min(255, I * 255); }
+  x.putImageData(im, 0, 0); return (RAIN.cone = c);
+}
+function rainHeadlights(o, i) {
+  const sp = RAIN.cars[TYPES[i % 3].key + paintOf(sideOf(i))], L = sp ? sp.L : 9, w = sp ? sp.w : 5, c = rainCone();
+  ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.h); ctx.globalAlpha = 0.22;
+  for (const s of [-1, 1]) ctx.drawImage(c, L - 1, s * (w - 1.6) - 22, 70, 44);
+  ctx.globalAlpha = 1; ctx.restore();
+}
+function rainShadow(i, o) { const sp = rainCarSprite(TYPES[i % 3].key, paintOf(sideOf(i))); ctx.save(); ctx.translate(o.x + 1, o.y + 1.6); ctx.rotate(o.h); ctx.drawImage(sp.sh, -sp.sh.width / CAR_PX / 2, -sp.sh.height / CAR_PX / 2, sp.sh.width / CAR_PX, sp.sh.height / CAR_PX); ctx.restore(); }
+function rainCar(i, o) {
+  const sp = rainCarSprite(TYPES[i % 3].key, paintOf(sideOf(i))), L = sp.L, w = sp.w;
+  ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.h); ctx.drawImage(sp.s, -sp.s.width / CAR_PX / 2, -sp.s.height / CAR_PX / 2, sp.s.width / CAR_PX, sp.s.height / CAR_PX);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const s of [-1, 1]) { glow(L - 1, s * (w - 1.4), 3.2, '255,240,215', 0.55); glow(-L + 0.6, s * (w - 1.1), 2.6, '255,40,25', 0.5); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+  function glow(x, y, r, c, a) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(' + c + ',' + a + ')'); g.addColorStop(1, 'rgba(' + c + ',0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); }
+}
+const ICO = (() => { const t = (1 + Math.sqrt(5)) / 2; return [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }); })();
+function rainBall(o) {
+  const r = RU.ballR, ch = Math.cos(o.h), sh = Math.sin(o.h), cs = Math.cos(o.spin), sn = Math.sin(o.spin);
+  ctx.save(); ctx.translate(o.x, o.y);
+  const g0 = ctx.createRadialGradient(1.2, 1.4, 0, 1.2, 1.4, r * 1.5); g0.addColorStop(0, 'rgba(0,0,6,0.6)'); g0.addColorStop(1, 'rgba(0,0,6,0)'); ctx.fillStyle = g0; ctx.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fillStyle = '#eceae2'; ctx.fill(); ctx.save(); ctx.clip();
+  const rot = v => { const x1 = v[0] * cs + v[2] * sn, z1 = -v[0] * sn + v[2] * cs, y1 = v[1]; return [x1 * ch - y1 * sh, x1 * sh + y1 * ch, z1]; };   // roll about the axis across the direction of travel
+  ctx.fillStyle = '#1b1b20';
+  for (const v0 of ICO) { const v = rot(v0); if (v[2] < -0.15) continue; let ux = -v[1], uy = v[0]; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul; const wx = -v[2] * uy, wy = v[2] * ux, wz = v[0] * uy - v[1] * ux;
+    ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566, ca = Math.cos(a) * 0.36, sa = Math.sin(a) * 0.36, px = v[0] + ux * ca + wx * sa, py = v[1] + uy * ca + wy * sa, pz = v[2] + wz * sa, l = Math.hypot(px, py, pz); k ? ctx.lineTo(px / l * r, py / l * r) : ctx.moveTo(px / l * r, py / l * r); } ctx.closePath(); ctx.fill(); }
+  const s1 = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.2, 0, 0, r * 1.05); s1.addColorStop(0, 'rgba(0,0,0,0)'); s1.addColorStop(0.7, 'rgba(0,0,0,0.18)'); s1.addColorStop(1, 'rgba(0,0,10,0.6)'); ctx.fillStyle = s1; ctx.fillRect(-r, -r, 2 * r, 2 * r);
+  const s2 = ctx.createRadialGradient(-r * 0.3, -r * 0.38, 0, -r * 0.3, -r * 0.38, r * 0.5); s2.addColorStop(0, 'rgba(255,248,235,0.8)'); s2.addColorStop(1, 'rgba(255,248,235,0)'); ctx.fillStyle = s2; ctx.fillRect(-r, -r, 2 * r, 2 * r);
+  ctx.restore(); ctx.restore();
+}
+
+/* ---------- water: splashes, spray, ripples, rain ---------- */
+function rainEmit(S) {
+  if (!rainOn() || REDUCED) return;
+  const F = RAIN.fx, rnd = Math.random;
+  for (let i = 0; i <= BI; i++) { const o = S.b[i], sp = Math.hypot(o.vx, o.vy); if (sp < 0.6) continue;
+    const ball = i === BI, wet = inPuddle(o.x, o.y), dir = Math.atan2(o.vy, o.vx);
+    if (wet) { const n = Math.min(14, Math.floor(sp * (ball ? 3 : 2.2)));
+      for (let k = 0; k < n; k++) { const a = dir + (rnd() - 0.5) * 3.2, v = sp * (0.06 + rnd() * 0.22); F.push({ t: 0, x: o.x + Math.cos(a) * 3, y: o.y + Math.sin(a) * 3, vx: Math.cos(a) * v + o.vx * 0.12, vy: Math.sin(a) * v + o.vy * 0.12, z: 0.5, vz: 0.3 + rnd() * (0.25 + sp * 0.1), r: 0.15 + rnd() * 0.35, life: 60 }); }
+      if (sp > 1.5 && S.tick % 2 === 0) F.push({ t: 2, x: o.x - o.vx * 0.5, y: o.y - o.vy * 0.5, vx: o.vx * 0.05, vy: o.vy * 0.05, r: (ball ? 4 : 6) + sp * 0.5, life: 22, max: 22, foam: 1 });
+      if (S.tick % 3 === 0) F.push({ t: 1, x: o.x, y: o.y, r: ball ? 3 : 5, vr: 0.35 + sp * 0.05, life: 34, max: 34 });
+      if (ball && sp > 2.5 && performance.now() > RAIN.sfxAt) { RAIN.sfxAt = performance.now() + 260; rainSplashSfx(Math.min(1, sp / 7), o.x); }
+    }
+    if (!ball && sp > 1.2 && S.tick % 2 === 0) { const c = Math.cos(o.h), s = Math.sin(o.h), sp2 = RAIN.cars[TYPES[i % 3].key + paintOf(sideOf(i))], L = sp2 ? sp2.L : 9, w = sp2 ? sp2.w : 5;   // tyre spray off the wet
+      for (const side of [-1, 1]) { const bx = o.x - c * (L - 3) - s * side * (w - 0.6), by = o.y - s * (L - 3) + c * side * (w - 0.6);
+        F.push({ t: 2, x: bx, y: by, vx: -c * sp * 0.35 + (rnd() - 0.5) * 0.4 - s * side * 0.2, vy: -s * sp * 0.35 + (rnd() - 0.5) * 0.4 + c * side * 0.2, r: 1 + rnd(), life: 26, max: 26 }); } }
+  }
+  if (F.length > 700) F.splice(0, F.length - 700);
+}
+function rainUpdate(k) {
+  const F = RAIN.fx;
+  for (const p of F) { p.life -= k; if (p.t === 0) { p.x += p.vx * k; p.y += p.vy * k; p.z += p.vz * k; p.vz -= 0.07 * k; p.vx *= Math.pow(0.97, k); p.vy *= Math.pow(0.97, k); if (p.z <= 0) { p.life = 0; if (inPuddle(p.x, p.y) && Math.random() < 0.3) F.push({ t: 1, x: p.x, y: p.y, r: 0.3, vr: 0.12, life: 18, max: 18 }); } }
+    else if (p.t === 1) p.r += p.vr * k; else { p.x += p.vx * k; p.y += p.vy * k; p.r += 0.12 * k; } }
+  RAIN.fx = F.filter(p => p.life > 0);
+  if (!REDUCED && RAIN.pcells.length) for (let n = 0; n < 2; n++) if (Math.random() < 0.8 * k) { const c = RAIN.pcells[(Math.random() * RAIN.pcells.length) | 0]; RAIN.fx.push({ t: 1, x: (c % W) + Math.random(), y: ((c / W) | 0) + Math.random(), r: 0.2, vr: 0.06 + Math.random() * 0.05, life: 22, max: 22 }); }
+  if (RAIN.flash > 0) RAIN.flash -= 0.05 * k;
+  const now = performance.now(); if (!RAIN.nextFlash) RAIN.nextFlash = now + 25000 + Math.random() * 30000;
+  if (now > RAIN.nextFlash && !REDUCED) { RAIN.flash = 1; RAIN.nextFlash = now + 30000 + Math.random() * 50000; rainThunder(); }
+}
+function rainDraw(f) {
+  ctx.lineCap = 'round';
+  for (const p of RAIN.fx) {
+    if (p.t === 1) { const a = Math.max(0, p.life / p.max) * 0.45; ctx.strokeStyle = 'rgba(215,228,255,' + a + ')'; ctx.lineWidth = 0.22; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.r * 0.92, 0, 0, 7); ctx.stroke(); }
+    else if (p.t === 2) { const a = Math.max(0, p.life / p.max) * (p.foam ? 0.35 : 0.16), g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, 'rgba(205,220,245,' + a + ')'); g.addColorStop(1, 'rgba(205,220,245,0)'); ctx.fillStyle = g; ctx.fillRect(p.x - p.r, p.y - p.r, 2 * p.r, 2 * p.r); }
+  }
+  for (const p of RAIN.fx) if (p.t === 0) {                                     // airborne droplets with their shadows on the ground
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(p.x + p.z * 0.4, p.y + p.z * 0.5, p.r, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(220,234,255,0.75)'; ctx.lineWidth = p.r * 2; ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.8, p.y - p.vy * 0.8 - p.z * 0.25); ctx.lineTo(p.x, p.y - p.z * 0.25); ctx.stroke(); }
+  // rain falling toward the camera: streaks pointing out from the middle of the screen
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const PW = cv.width, PH = cv.height, cx = PW / 2, cy = PH / 2, R = seeded(f * 7919 + 13);
+  if (!REDUCED) { ctx.lineWidth = Math.max(1, RS * 0.45);
+    for (let n = 0; n < 150; n++) { const x = R() * PW, y = R() * PH, k = 0.03 + R() * 0.05; ctx.strokeStyle = 'rgba(200,215,240,' + (0.07 + R() * 0.14) + ')'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (x - cx) * k, y + (y - cy) * k); ctx.stroke(); }
+    for (let n = 0; n < 60; n++) { ctx.fillStyle = 'rgba(220,230,255,' + (0.15 + R() * 0.25) + ')'; ctx.fillRect(R() * PW, R() * PH, RS * 0.6, RS * 0.6); } }
+  if (RAIN.flash > 0) { const a = RAIN.flash > 0.8 ? 0.55 : RAIN.flash > 0.6 ? 0.1 : RAIN.flash > 0.45 ? 0.35 : RAIN.flash * 0.3; ctx.fillStyle = 'rgba(220,230,255,' + a + ')'; ctx.fillRect(0, 0, PW, PH); }
+  ctx.restore();
+}
+function rainSplashSfx(p, x) {
+  if (!AU.c || !AU.nb) return; try { const c = AU.c, t = c.currentTime, s = c.createBufferSource(); s.buffer = AU.nb; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900 + p * 1400; f.Q.value = 0.8;
+    const g = c.createGain(); env(g, t, 0.004, 0.12 + p * 0.25, 0.22 + p * 0.2); s.connect(f); f.connect(g); g.connect(panNode(x)); s.start(t, Math.random()); s.stop(t + 0.6); } catch (e) {}
+}
+function rainThunder() {
+  if (!AU.c || !AU.bn) return; try { const c = AU.c, t = c.currentTime + 0.5 + Math.random(), s = c.createBufferSource(); s.buffer = AU.bn; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.15); g.gain.exponentialRampToValueAtTime(0.18, t + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.5);
+    s.connect(f); f.connect(g); g.connect(AU.m); s.start(t); s.stop(t + 3.6); } catch (e) {}
+}
 const BGS = {};
 function bgFor(kind, th) {
   const k = kind + ':' + th; if (BGS[k]) return BGS[k];
+  if (th === 'rain') return (BGS[k] = rainBackground(kind, RAIN_SC));
   const T = Object.assign({}, BG_THEMES.lot, BG_THEMES[th] || {}), c = kind === 'quad' ? makeBackgroundQuad(T) : makeBackground(T);
   const M = MODES.find(m => m.key === th), x = c.getContext('2d'), R = seeded(77);
   if (M && M.zones) for (const z of M.zones[kind]) {                                   // sand traps and oil slicks are painted into the board
@@ -1446,7 +1719,7 @@ function bgFor(kind, th) {
 }
 function arenaChanged(a) {                       // called by useArena() once the canvas exists
   if (!arenaReady) return;
-  RS = 2;                                        // both pitches draw at 2x so the zoomed shot camera stays sharp
+  RS = rsNow();                                  // pitches draw at 2x (3x for Rain Night) so the zoomed shot camera stays sharp
   cv.width = W * RS; cv.height = H * RS; ctx.imageSmoothingEnabled = false;
   DEC.width = W; DEC.height = H;
   camReset();
@@ -1693,6 +1966,7 @@ function skidAt(o) {
 }
 const BALLMAP = ['...KKK...', '.KKWWWKK.', '.KWWWWWK.', 'KWWWWWWWK', 'KWWWWWWWK', 'KWWWWWWWK', '.KWWWWWK.', '.KKWWWKK.', '...KKK...'];
 function drawBall(o) {
+  if (rainOn()) return rainBall(o);
   const z = RU.beach ? 2 : 1, bx = Math.round(o.x) - 4 * z, by = Math.round(o.y) - 4 * z;      // the beach ball is the same sprite drawn twice as big
   ctx.fillStyle = 'rgba(4,2,12,0.55)';
   ctx.fillRect(bx + 2 * z, by + 3 * z, 7 * z, 7 * z);
@@ -1745,6 +2019,7 @@ function drawObstacles(f) {
   }
 }
 function drawWeather(f) {
+  if (rainOn()) return rainDraw(f);
   if (REDUCED) return;
   if (RU.theme === 'xmas') { ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 60; k++) { const sp = 0.25 + (k % 4) * 0.12, x = (k * 53 + Math.sin(f * 0.02 + k) * 6 + 1000) % W, y = (k * 97 + f * sp) % H; ctx.fillRect(Math.round(x), Math.round(y), 1 + (k % 5 === 0), 1); } }
   else if (RU.theme === 'moon') { for (let k = 0; k < 8; k++) { const tw = Math.sin(f * 0.05 + k * 2.1); if (tw < 0.6) continue; ctx.fillStyle = 'rgba(200,230,255,' + (tw - 0.6) * 2 + ')'; const x = (k * 137) % W, y = (k * 211) % H; if (!inField(x, y)) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); } } }
@@ -1759,10 +2034,12 @@ function wreckSprite(i) {                        // burnt out: charred paint, no
   return SPR[key];
 }
 function drawCar(i, o) {
+  if (rainOn()) return rainCar(i, o);
   const sp = RU.dmg && damageOf(i) >= DMG_DEAD ? wreckSprite(i) : sprite(i);
   ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y)); ctx.rotate(o.h); ctx.drawImage(sp.s, -(sp.s.width >> 1), -(sp.s.height >> 1)); ctx.restore();
 }
 function drawShadow(i, o) {
+  if (rainOn()) return rainShadow(i, o);
   const sp = sprite(i);
   ctx.save(); ctx.translate(Math.round(o.x) + 1, Math.round(o.y) + 2); ctx.rotate(o.h); ctx.drawImage(sp.sh, -(sp.sh.width >> 1), -(sp.sh.height >> 1)); ctx.restore();
 }
@@ -1920,9 +2197,11 @@ function render() {
   let sx = 0, sy = 0;
   if (G.shake > 0.25 && !REDUCED) { sx = Math.round((Math.random() * 2 - 1) * G.shake); sy = Math.round((Math.random() * 2 - 1) * G.shake); }
   const vm = screenMatrix(); ctx.setTransform(vm[0] * RS, vm[1] * RS, vm[2] * RS, vm[3] * RS, (vm[4] + sx) * RS, (vm[5] + sy) * RS);
-  ctx.drawImage(BG, 0, 0); ctx.drawImage(DEC, 0, 0);
+  const wet = rainOn(); ctx.imageSmoothingEnabled = wet;
+  if (BG.sc) ctx.drawImage(BG, 0, 0, W, H); else ctx.drawImage(BG, 0, 0);
+  ctx.drawImage(DEC, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < NC; i++) if (!(RU.dmg && damageOf(i) >= DMG_DEAD)) drawHeadlights(B[i]);
+  for (let i = 0; i < NC; i++) if (!(RU.dmg && damageOf(i) >= DMG_DEAD)) { if (wet) rainHeadlights(B[i], i); else drawHeadlights(B[i]); }
   ctx.globalCompositeOperation = 'source-over';
   for (let i = 0; i < NC; i++) drawShadow(i, B[i]);
   drawObstacles(G.frame);
@@ -1946,7 +2225,7 @@ function render() {
   for (const p of G.parts) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
   drawWeather(f);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
 }
 
 /* ================= effects ================= */
@@ -1986,6 +2265,7 @@ function updateFx(dt) {
   const k = dt * 60;
   for (const p of G.parts) { p.x += p.vx * k; p.y += p.vy * k; p.vx *= Math.pow(p.drag, k); p.vy *= Math.pow(p.drag, k); if (p.g) p.vy += p.g * k; p.life -= k; }
   G.parts = G.parts.filter(p => p.life > 0);
+  if (rainOn()) rainUpdate(k); else if (RAIN.fx.length) RAIN.fx = [];
   G.shake *= Math.pow(0.86, k);
 }
 function handleEvents(S, replay) {
@@ -2016,6 +2296,7 @@ function tickSim() {
   step(S);
   const replay = G.simKind === 'replay';
   handleEvents(S, replay);
+  rainEmit(S);
   for (let i = 0; i < BI; i++) {
     const o = S.b[i], sp = Math.hypot(o.vx, o.vy);
     if (sp > 0.6 && (G.skid[i] > 0 || (i === S.shot && S.tick < 16))) skidAt(o);
@@ -2047,6 +2328,7 @@ function auInit() {
     const bed = (freq) => { const s = c.createBufferSource(); s.buffer = AU.bn; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = c.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(AU.m); s.start(); return { g, f }; };
     AU.roll = bed(320);                 // tyres on asphalt
     AU.city = bed(150);                 // distant city hum
+    { const s = c.createBufferSource(); s.buffer = AU.nb; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.5; const g = c.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(AU.m); s.start(); AU.rain = { g, f }; }   // rain hiss for Rain Night
     AU.engF = c.createBiquadFilter(); AU.engF.type = 'lowpass'; AU.engF.frequency.value = 420; AU.engF.Q.value = 2;
     AU.engG = c.createGain(); AU.engG.gain.value = 0;
     AU.eng = c.createOscillator(); AU.eng.type = 'sawtooth'; AU.eng.frequency.value = 45;
@@ -2221,6 +2503,7 @@ function audioFrame() {
   AU.eng2.frequency.setTargetAtTime((20 + mx * 8) * k, t, 0.08);
   AU.engF.frequency.setTargetAtTime(300 + mx * 120, t, 0.1);
   AU.city.g.gain.setTargetAtTime(on ? 0.05 : 0, t, 0.5);
+  if (AU.rain) AU.rain.g.gain.setTargetAtTime(on && rainOn() ? 0.05 : 0, t, 0.6);
   if (on && performance.now() > AU.sirenAt) { if (AU.sirenAt) sfx('siren', Math.random() < 0.5 ? -60 : 300); AU.sirenAt = performance.now() + 35000 + Math.random() * 50000; }
 }
 if (/[?&]debug\b/.test(location.search)) window.__AUD = { SFX, AU, auInit };
@@ -2611,7 +2894,7 @@ function renderModes(el, R, onPick, opts = {}) {
   const grid = mk('div', 'gmg' + (opts.locked ? ' one' : ''));
   MODES.forEach((M, k) => {
     if (opts.locked && k !== cur) return;
-    const b = mk('button', 'gmt'); b.type = 'button'; b.setAttribute('aria-pressed', String(k === cur && !opts.locked));
+    const b = mk('button', 'gmt' + (M.key === 'rain' && !opts.locked ? ' wide' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(k === cur && !opts.locked));
     const th = modeThumb(k); if (th) b.style.backgroundImage = 'linear-gradient(rgba(10,7,20,.15),rgba(10,7,20,.55) 45%,rgba(10,7,20,.92)),url(' + th + ')';
     b.append(mk('span', 'i', M.icon), mk('span', 'n', custom && opts.locked ? rulesLabel(R) : M.name), mk('span', 'tg', M.tag));
     if (opts.locked) b.disabled = true;
@@ -2630,7 +2913,7 @@ const THUMBS = {};
 function modeThumb(k) {
   if (THUMBS[k] !== undefined) return THUMBS[k];
   if (!arenaReady || A_.kind !== 'duel') return '';
-  const M = MODES[k], bg = bgFor('duel', M.key), c = mk(120, 96), x = c.getContext('2d');
+  const M = MODES[k], bg = M.key === 'rain' ? rainBackground('duel', 1) : bgFor('duel', M.key), c = mk(120, 96), x = c.getContext('2d');
   x.imageSmoothingEnabled = false;
   x.drawImage(bg, 0, 84, 240, 192, 0, 0, 120, 96);
   const col = { bump: ['#ff46c8', '#26d9ff'], tree: ['#1f7a3a', '#2fa050'], snowman: ['#ffffff', '#ffffff'], rock: ['#7a7584', '#9a96a4'], tire: ['#101014', '#3a3a44'], palm: ['#3fb24a', '#7a4a20'] };
