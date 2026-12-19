@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40" width="160" height="40">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EED9A2"/>
+      <stop offset="50%" stop-color="#D0A870"/>
+      <stop offset="100%" stop-color="#C8A468"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="6" width="28" height="28" rx="4" fill="url(#tile)" stroke="#8B6020" stroke-width="1.5"/>
+  <text x="16" y="27" font-family="'Inter', sans-serif" font-size="20" font-weight="800" fill="#2C1204" text-anchor="middle">U</text>
+  <text x="40" y="28" font-family="'Inter', sans-serif" font-size="20" font-weight="800" fill="#E8A040">Upwords</text>
+</svg>

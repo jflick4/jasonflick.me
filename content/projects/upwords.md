@@ -8,10 +8,10 @@ image: /images/projects/upwords-board.jpg
 imageAlt: "An Upwords board mid-game — SEDGY crossing TED, tiles stacked three high"
 links:
   - label: Play it now
-    href: https://upwords-solver.replit.app
+    href: /upwords
 ---
 
-**[Play Upwords →](https://upwords-solver.replit.app)**
+**[Play Upwords →](/upwords)**
 
 My mom and I have played Upwords for years. It's Scrabble's quieter cousin: a 10×10 board, and instead of only placing tiles beside each other you can stack them *on top* of each other, up to five high, as long as the new letter differs from the one underneath. Change one letter and the whole word becomes a different word. Every tile scores its stack height — so a word lying flat on the board is worth exactly one point, no matter how clever it is. The game pushes you upward.
 
