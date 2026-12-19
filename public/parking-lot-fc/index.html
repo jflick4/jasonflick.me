@@ -260,14 +260,19 @@ body.quad #hud4{display:grid}
 @keyframes flick{0%,17%,21%,61%,64%,100%{opacity:1}19%,62.5%{opacity:.35}}
 .modes{display:flex;flex-direction:column;gap:8px}
 .try{display:flex;justify-content:center;margin-top:-2px}
-.try button{display:flex;align-items:center;gap:12px;max-width:100%;padding:8px 16px;background:transparent;border:2px solid var(--neon);color:#ff9ad6;font-family:var(--f-display);font-size:10px;line-height:1.4;box-shadow:0 3px 0 #4a0f36}
-.try small{display:block;font-family:inherit;line-height:1.5;color:#ffc4ea;white-space:nowrap}
-.try button:active{transform:translateY(2px);box-shadow:0 1px 0 #4a0f36}
+.try button{display:flex;align-items:center;gap:12px;max-width:100%;padding:11px 18px;background:var(--neon);border:2px solid #ffc4ea;color:#2a0018;font-family:var(--f-display);font-size:11px;line-height:1.4;box-shadow:0 4px 0 #8a1c63,0 0 18px rgba(255,79,184,.65)}
+.try small{display:block;font-family:inherit;line-height:1.5;color:#4d0f35;white-space:nowrap}
+.try button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a1c63,0 0 16px rgba(255,79,184,.5)}
+@media (prefers-reduced-motion:no-preference){.try button.fresh{animation:tryGlow 1.6s ease-in-out infinite}}          /* glows until you've played once */
+@keyframes tryGlow{50%{box-shadow:0 4px 0 #8a1c63,0 0 32px rgba(255,79,184,1);filter:brightness(1.12)}}
 /* the 2-player button is the main door: bigger, and your games sit right in it */
 .mode.big{padding:14px;gap:9px;border:3px solid #5fd4ff;background:linear-gradient(#141030,#0d0a22);box-shadow:0 5px 0 #1f6a85,0 0 22px rgba(95,212,255,.22);cursor:pointer}
 .mode.big:active{transform:translateY(3px);box-shadow:0 2px 0 #1f6a85}
 .mode.big .k{display:flex;justify-content:space-between;align-items:center;font-size:17px}
 .mode.big .k .go{font-size:13px;padding:6px 8px;background:#5fd4ff;color:#06222e}
+.mode.big.four{border-color:#8dff7a;box-shadow:0 5px 0 #2f7a24,0 0 22px rgba(141,255,122,.2)}
+.mode.big.four:active{box-shadow:0 2px 0 #2f7a24}
+.mode.big.four .k .go{background:#8dff7a;color:#0d2a08}
 .go2g{display:flex;flex-wrap:wrap;gap:6px}
 .go2g[hidden]{display:none}
 .gch{display:flex;align-items:center;gap:6px;max-width:100%;padding:7px 9px;background:#0a0716;border:2px solid var(--c);box-shadow:0 2px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:8px;line-height:1.3;white-space:nowrap}
@@ -446,7 +451,7 @@ html.wide #scrTitle .card{max-width:600px}
     <div class="gm" id="gmTitle"></div>
     <div class="modes">
       <div class="mode big" id="go2" role="button" tabindex="0" style="--c:#5fd4ff"><span class="k"><span>2 PLAYERS</span><span class="go">▶</span></span><span class="d">🔗 Send a friend a link. Play live or turn by turn.</span><div class="go2g" id="go2g" hidden></div><span class="badge" id="txBadge" hidden></span></div>
-      <button class="mode" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k">4 PLAYERS</span></button>
+      <button class="mode big four" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k"><span>4 PLAYERS</span><span class="go">▶</span></span></button>
     </div>
     <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small class="vs">VS <i>🧑</i> OR <i>💻</i></small></button></div>
     <button class="widebtn" id="goWide" type="button"><span class="b">BETA</span><span>🖥️ WIDE SCREEN</span><span class="s" id="wideSt">OFF</span></button>
@@ -4161,7 +4166,8 @@ $('mCam').addEventListener('click', () => { store.cam = store.cam === false; sav
 $('mQuit').addEventListener('click', () => { startDemo(); });
 $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnline'); });
 /* JUST TRY IT blinks a few times for someone who hasn't played yet (their first three visits, until they pick anything) */
-function triedIt() { if (!store.tried) { store.tried = true; save(); } $('goLocal').classList.remove('blink'); }
+function triedIt() { if (!store.tried) { store.tried = true; save(); } $('goLocal').classList.remove('blink', 'fresh'); }
+if (!store.tried) $('goLocal').classList.add('fresh');
 if (!store.tried && (store.tryBlinks || 0) < 3) { store.tryBlinks = (store.tryBlinks || 0) + 1; save(); $('goLocal').classList.add('blink'); $('goLocal').addEventListener('animationend', () => $('goLocal').classList.remove('blink'), { once: true }); }
 $('goLocal').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); openSetup('local'); });
 $('go2').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('go2').click(); } });
