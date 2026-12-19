@@ -916,7 +916,7 @@ function makeSim(bodies, input, dm) {           // dm: damage levels before this
     const car = i < BI;
     return { x: p[0], y: p[1], h: p[2] || 0, vx: 0, vy: 0, r: car ? RU.carR[i % 3] : RU.ballR, m: car ? TYPES[i % 3].m * RU.mk : RU.ballM, spin: 0 };
   });
-  const S = { b, ru: RU, tick: 0, shot: -1, nitroTick: -1, nitroUsed: false, done: false, goal: null, touch: null, ev: [], quiet: false, dmg: RU.dmg ? new Array(BI).fill(0) : null, dm0: null, dead: null };
+  const S = { b, ru: RU, tick: 0, shot: -1, nitroTick: -1, nitroUsed: false, done: false, goal: null, touch: null, hit: {}, ev: [], quiet: false, dmg: RU.dmg ? new Array(BI).fill(0) : null, dm0: null, dead: null };
   if (RU.dmg && dm) {
     S.dm0 = dm.slice(); S.dead = new Array(BI).fill(0);
     for (let i = 0; i < BI; i++) if (dm[i] >= DMG_DEAD && !(input && input.car === i)) wreck(S, i);
@@ -970,7 +970,7 @@ function pair(S, i, j) {
   a.vx -= jj * ia * nx; a.vy -= jj * ia * ny;
   c.vx += jj * ib * nx; c.vy += jj * ib * ny;
   capV(a); capV(c);
-  if (isBall) S.touch = sideOf(i);
+  if (isBall) { S.touch = sideOf(i); S.hit[S.touch] = 1; }
   if (!S.quiet && -rv > 0.35) S.ev.push({ k: isBall ? 'kick' : 'crash', x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, p: -rv, i, j });
 }
 function wall(S, o, g, i) {
@@ -1057,6 +1057,9 @@ function newMatchQ(target, first, rules) {            // 4-player: k = 4
 }
 /* damage after a shot: whatever the sim recorded is added (a goal repairs everyone); the levels before the shot ride along in `last` so a replay can start from them */
 function dmgNext(m, S, goal) { return goal ? zeros(m.dm.length) : m.dm.map((x, i) => Math.min(DMG_MAX, x + ((S.dmg && S.dmg[i]) || 0))); }
+/* LAYUP rule: the first shot of your turn has to touch the ball (with any of your cars). Miss it and it's a LAYUP: you shoot again,
+   once. m.ly = 1 marks that bonus shot, so a second miss passes the turn as usual. Older phones ignore ly and just pass the turn. */
+const layupOf = (m, S) => !S.goal && !m.ly && !(S.hit && S.hit[m.turn]);
 function resolveShot(m, S, input) {
   if (m.k === 4) return resolveShotQ(m, S, input);
   const n = JSON.parse(JSON.stringify(m));
@@ -1072,6 +1075,7 @@ function resolveShot(m, S, input) {
     n.bodies = S.b.map(o => [r3(o.x), r3(o.y), r3(wrapA(o.h))]);
     n.turn = other(m.turn);
   }
+  if (n.status === 'play' && layupOf(m, S)) { n.turn = m.turn; n.ly = 1; } else delete n.ly;
   return n;
 }
 /* 4-player rules. S.goal is the OWNER of the net the ball went into; S.touch is the last side whose car touched the ball.
@@ -1091,6 +1095,7 @@ function resolveShotQ(m, S, input) {
     n.bodies = S.b.map(o => [r3(o.x), r3(o.y), r3(wrapA(o.h))]);
     n.turn = nextSide(m.turn);
   }
+  if (n.status === 'play' && layupOf(m, S)) { n.turn = m.turn; n.ly = 1; } else delete n.ly;
   return n;
 }
 function validMatch(m) {
@@ -2612,6 +2617,7 @@ const SFX = {
   },
   turn() { tone('square', 660, 660, 0.07, 0.05); tone('square', 990, 990, 0.1, 0.05, { d: 0.08 }); },
   blip() { tone('square', 880, 880, 0.05, 0.04); },
+  layup() { tone('triangle', 330, 990, 0.18, 0.06); [784, 988, 1319].forEach((f, i) => tone('square', f, f, 0.08, 0.04, { d: 0.2 + i * 0.07 })); },     // swish up + ding-ding-ding
   boom(x) { noise(1.4, 0.4, 700, { brown: true }); noise(0.3, 0.25, 5000); tone('sine', 140, 28, 1.1, 0.35); tone('sawtooth', 70, 30, 0.6, 0.12, { lp: 400 }); },
   bumper() { tone('square', 1320, 660, 0.07, 0.06); tone('triangle', 2640, 2640, 0.12, 0.035, { d: 0.03 }); },             // pinball pop bumper
   win() { SFX.crowd(3.4, 0.2); [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone('square', f, f, 0.14, 0.065, { d: 0.9 + i * 0.12 })); },
@@ -2792,7 +2798,7 @@ function onTurnStart() {
   const ctl = controller(m.turn), nm = nameOf(m.turn);
   if (ctl === 'human') {
     G.phase = 'aim';
-    const me = G.mode === 'couch' ? nm + "'S SHOT" : 'YOUR SHOT';
+    const me = (m.ly ? '🏀 LAYUP · ' : '') + (G.mode === 'couch' ? nm + "'S SHOT" : 'YOUR SHOT');
     if (G.mode !== 'couch' && m.seq > 0 && !G.hush) sfx('turn');
     setStatus(me, 'Drag back from a car. Slide to ⚡ for a turbo launch, or tap anywhere once it\'s rolling.');
   } else if (ctl === 'ai') {
@@ -2915,7 +2921,17 @@ function conclude(next, goal, c, touch, after) {
   dmgNote(next);
   const fin = () => { loadMatch(next); if (next.status === 'play') sfx('whistle', 1); if (after) after(); };
   if (goal) celebrate(goal, c, touch, fin);
+  else if (next.ly && next.status === 'play') layupPop(next, fin);
   else { G.phase = 'settle'; later(fin, 380); }
+}
+function layupPop(next, done) {                    // missed the ball on the first shot: LAYUP, same player goes again
+  G.phase = 'settle';
+  const side = next.turn, col = paintOf(side), ball = bodiesNow()[BI];
+  showFlash('🏀 LAYUP!', (G.mode === 'couch' || G.mode === 'demo' ? nameOf(side) : controller(side) === 'human' ? 'YOU' : nameOf(side)) + ' MISSED THE BALL · SHOOT AGAIN', col);
+  sfx('layup'); buzz([30, 30, 30]);
+  setStatus('🏀 LAYUP!', 'Missed the ball on the first shot of the turn. One more go, then it passes.', true);
+  if (ball) burst(ball.x, ball.y, 26, [col, '#ff8a1f', '#ffffff'], 1.8, 34, 1.4);
+  later(done, 1250);
 }
 function celebrate(side, c, touch, done) {
   G.phase = 'goal';
@@ -3135,7 +3151,7 @@ function movePayload(g) {
   const m = g.match;
   return {
     v: m.v === 2 ? 2 : 1, g: g.gid, k: g.mn, by: g.me[0], n: [g.names.blue, g.names.red], p: [g.paint.blue, g.paint.red], r: [g.rec.blue || 0, g.rec.red || 0], e: Number.isInteger(g.taunt) ? g.taunt : -1,
-    m: { i: m.id, t: m.target, s: [m.score.blue, m.score.red], u: m.turn[0], q: m.seq, o: m.status === 'over' ? 1 : 0, w: m.winner ? m.winner[0] : '', b: flat3(m.bodies), R: m.v === 2 ? [2, m.o | 0] : undefined, D: m.dm || undefined },
+    m: { i: m.id, t: m.target, s: [m.score.blue, m.score.red], u: m.turn[0], q: m.seq, o: m.status === 'over' ? 1 : 0, w: m.winner ? m.winner[0] : '', b: flat3(m.bodies), R: m.v === 2 ? [2, m.o | 0] : undefined, D: m.dm || undefined, Y: m.ly ? 1 : undefined },
     L: g.shots.map(x => ({ D: x.dm || undefined, f: flat3(x.from), c: x.input.car, x: q3(x.input.vx), y: q3(x.input.vy), n: x.input.nitro, g: x.goal ? x.goal[0] : '', h: x.touch ? x.touch[0] : '' })),
   };
 }
@@ -3148,6 +3164,7 @@ function readPayload(P) {                   // validate everything: the link is 
     if (!Array.isArray(M.R) || M.R[0] !== 2 || !int(M.R[1], 0, RULE_ALL)) throw new Error('bad');
     match.v = 2; match.o = M.R[1]; match.dm = Array.isArray(M.D) ? M.D : zeros(6);
   }
+  if (M.Y === 1 && match.status === 'play') match.ly = 1;
   if (!validMatch(match) || (match.status === 'over' && !match.winner)) throw new Error('bad');
   const by = SIDE1[P.by], shots = [];
   for (const L of Array.isArray(P.L) ? P.L.slice(0, 6) : []) {
@@ -3435,7 +3452,7 @@ window.addEventListener('pagehide', () => liveBye());
 const VID = { on: false, skip: null, count: 0 };
 function moveStart(end, by, shots) {          // the board just before a move: where its first shot began, goals taken back
   const st = JSON.parse(JSON.stringify(end));
-  st.bodies = shots[0].from; st.turn = by; st.status = 'play'; st.winner = null;
+  st.bodies = shots[0].from; st.turn = by; st.status = 'play'; st.winner = null; delete st.ly;
   if (end.dm) st.dm = shots[0].dm ? shots[0].dm.slice() : zeros(end.dm.length);
   st.seq = Math.max(0, end.seq - shots.length);
   for (const x of shots) if (x.goal) st.score[x.goal] = Math.max(0, st.score[x.goal] - 1);
@@ -3781,7 +3798,7 @@ function onNetDoc(snap) {
 }
 function prevOf(m) {
   const p = JSON.parse(JSON.stringify(m));
-  p.seq = m.seq - 1; p.bodies = m.last.from; p.turn = m.last.side; p.status = 'play'; p.winner = null; p.last = null;
+  p.seq = m.seq - 1; p.bodies = m.last.from; p.turn = m.last.side; p.status = 'play'; p.winner = null; p.last = null; delete p.ly;
   if (m.dm && Array.isArray(m.last.dm)) p.dm = m.last.dm.slice();
   if (m.k === 4) { const d = Array.isArray(m.last.d) ? m.last.d : []; SIDES4.forEach((sd, i) => { p.score[sd] -= Number(d[i]) || 0; }); }
   else if (m.last.goal) p.score[m.last.goal] = Math.max(0, p.score[m.last.goal] - 1);
@@ -3937,7 +3954,7 @@ async function netSkipTurn() {                  // four-player: someone who isn'
   const m = G.match;
   if (!NET.ref || !m || m.k !== 4 || m.status !== 'play' || !NET.side) return;
   if (m.turn === NET.side || NET.here[m.turn]) { toast(m.turn === NET.side ? "IT'S YOUR SHOT." : nameOf(m.turn) + ' IS HERE NOW.'); return; }
-  const n = JSON.parse(JSON.stringify(m)); n.seq = m.seq + 1; n.turn = nextSide(m.turn); n.last = null;
+  const n = JSON.parse(JSON.stringify(m)); n.seq = m.seq + 1; n.turn = nextSide(m.turn); n.last = null; delete n.ly;
   try { await NET.ref.update({ match: toWire(n) }); toast('SKIPPED ' + nameOf(m.turn) + '.'); } catch (e) { toast("COULDN'T SKIP."); }
 }
 async function claimSeat(side, force) {
