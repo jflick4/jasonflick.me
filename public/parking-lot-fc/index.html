@@ -178,7 +178,9 @@ body.quad #hud4{display:grid}
 .gm .gmh .lab{color:var(--sodium)}
 .gmg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .gmg.one{grid-template-columns:1fr}
-.gmt.wide{grid-column:1/-1}
+.gmt.wide{grid-column:1/-1;min-height:104px;image-rendering:auto;background-position:center 40%}
+.gmt .free{position:absolute;top:6px;left:6px;background:#ffd23a;color:#1a1200;font-size:7px;letter-spacing:1px;padding:4px 6px;box-shadow:0 2px 0 #7a5a00;text-shadow:none;animation:freeGlow 1.6s ease-in-out infinite alternate}
+@keyframes freeGlow{from{filter:brightness(1)}to{filter:brightness(1.25)}}
 .gmt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-height:82px;padding:9px 3px 8px;background:#110c22;border:2px solid var(--edge);box-shadow:0 3px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:7px;line-height:1.35;text-align:center}
 .gmt{background-size:cover;background-position:center;image-rendering:pixelated;text-shadow:0 1px 0 #000,0 0 6px #000;overflow:hidden}
 .gmt .i{font-size:24px;line-height:1;font-family:system-ui,sans-serif;filter:drop-shadow(0 2px 2px rgba(0,0,0,.8))}
@@ -1568,12 +1570,30 @@ function* rainBgGen(kind, sc) {                // a generator, so the title scre
   }
   return out;
 }
+function rainThumb() {                          // the Rain Night tile: a real slice of the HD board with two cars and the ball in the big puddle
+  const bg = BGS['duel:rain'] || rainBackground('duel', 1), sc = bg.sc || 1, c = mk(540, 180), x = c.getContext('2d'), x0 = 74, y0 = 156, ww = 120, k = c.width / ww;
+  x.imageSmoothingEnabled = true; x.drawImage(bg, x0 * sc, y0 * sc, ww * sc, ww / 3 * sc, 0, 0, c.width, c.height);
+  x.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+  const cone = rainCone(), car = (hex, type, cx, cy, h) => { const sp = rainCarSprite(type, hex); x.save(); x.translate(cx, cy); x.rotate(h);
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.3; for (const s of [-1, 1]) x.drawImage(cone, sp.L - 1, s * (sp.w - 1.6) - 22, 70, 44); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    x.drawImage(sp.sh, -sp.sh.width / CAR_PX / 2 + 1, -sp.sh.height / CAR_PX / 2 + 1.6, sp.sh.width / CAR_PX, sp.sh.height / CAR_PX);
+    x.drawImage(sp.s, -sp.s.width / CAR_PX / 2, -sp.s.height / CAR_PX / 2, sp.s.width / CAR_PX, sp.s.height / CAR_PX); x.restore(); };
+  car('#ff4054', 'coupe', 178, 170, 2.9); car('#36a9ff', 'striker', 118, 186, -2.5);
+  const bx = 100, by = 176; x.fillStyle = 'rgba(0,0,6,0.5)'; x.beginPath(); x.arc(bx + 1, by + 1.4, 4.4, 0, 7); x.fill();
+  const g = x.createRadialGradient(bx - 1.4, by - 1.6, 0.3, bx, by, 4.5); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#d8d6ce'); g.addColorStop(1, '#55534e'); x.fillStyle = g; x.beginPath(); x.arc(bx, by, 4.5, 0, 7); x.fill();
+  x.fillStyle = '#1b1b20'; for (const [px, py] of [[0, 0], [2.6, -1.6], [-2.4, 2], [-2.2, -2.4], [2.4, 2.6]]) { x.beginPath(); x.arc(bx + px, by + py, px || py ? 0.9 : 1.3, 0, 7); x.fill(); }
+  const R = seeded(5); x.lineCap = 'round'; for (let n = 0; n < 90; n++) { const a = -2.2 + (R() - 0.5) * 2.4, d = 5 + R() * 10, px = bx + Math.cos(a) * d, py = by + Math.sin(a) * d, r = 0.15 + R() * 0.35;    // the splash
+    x.strokeStyle = R() < 0.35 ? 'rgba(14,15,20,0.7)' : 'rgba(225,236,255,0.8)'; x.lineWidth = r * 1.4; x.beginPath(); x.moveTo(px - Math.cos(a) * 0.8, py - Math.sin(a) * 0.8); x.lineTo(px, py); x.stroke(); }
+  x.setTransform(1, 0, 0, 1, 0, 0); x.strokeStyle = 'rgba(200,215,240,0.22)'; x.lineWidth = 1.2; for (let n = 0; n < 60; n++) { const px = R() * c.width, py = R() * c.height; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (px - 270) * 0.05, py + (py - 90) * 0.05); x.stroke(); }
+  return c.toDataURL('image/jpeg', 0.85);
+}
 function rainPrebuild() {                       // build the HD board in small slices while the title screen is up, so Rain Night opens instantly
   if (!arenaReady || RAIN.pre || BGS[A_.kind + ':rain']) return;
   const kind = A_.kind, g = rainBgGen(kind, RAIN_SC), P = RAIN.pre = { kind, g };
   const step = () => { if (RAIN.pre !== P) return; if (A_.kind !== kind) { RAIN.pre = null; return; }
     const t = performance.now(); let r; while (!(r = g.next()).done) if (performance.now() - t > 6) { setTimeout(step, 24); return; }
-    BGS[kind + ':rain'] = r.value; RAIN.pre = null; };
+    BGS[kind + ':rain'] = r.value; RAIN.pre = null;
+    if (kind === 'duel') { const k = MODES.findIndex(m => m.key === 'rain'); THUMBS[k] = rainThumb(); try { renderTitleModes(); } catch (e) {} } };
   setTimeout(step, 0);
 }
 function rainIntro() {                          // the TV opening: cut to each side in turn, then pull back to the whole lot
@@ -3015,8 +3035,9 @@ function renderModes(el, R, onPick, opts = {}) {
   MODES.forEach((M, k) => {
     if (opts.locked && k !== cur) return;
     const b = mk('button', 'gmt' + (M.key === 'rain' && !opts.locked ? ' wide' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(k === cur && !opts.locked));
-    const th = modeThumb(k); if (th) b.style.backgroundImage = 'linear-gradient(rgba(10,7,20,.15),rgba(10,7,20,.55) 45%,rgba(10,7,20,.92)),url(' + th + ')';
+    const th = modeThumb(k); if (th) b.style.backgroundImage = (M.key === 'rain' ? 'radial-gradient(ellipse at 50% 70%,rgba(10,7,20,.6),rgba(10,7,20,0) 45%),' : 'linear-gradient(rgba(10,7,20,.15),rgba(10,7,20,.55) 45%,rgba(10,7,20,.92)),') + 'url(' + th + ')';
     b.append(mk('span', 'i', M.icon), mk('span', 'n', custom && opts.locked ? rulesLabel(R) : M.name), mk('span', 'tg', M.tag));
+    if (M.key === 'rain' && !opts.locked) b.append(mk('span', 'free', 'FREE FOR A LIMITED TIME'));
     if (opts.locked) b.disabled = true;
     else b.addEventListener('click', () => { sfx('blip'); if (k !== cur || custom) { GM_ANIM = k; onPick(k); } });
     grid.appendChild(b);
@@ -3033,7 +3054,8 @@ const THUMBS = {};
 function modeThumb(k) {
   if (THUMBS[k] !== undefined) return THUMBS[k];
   if (!arenaReady || A_.kind !== 'duel') return '';
-  const M = MODES[k], bg = M.key === 'rain' ? rainBackground('duel', 1) : bgFor('duel', M.key), c = mk(120, 96), x = c.getContext('2d');
+  if (MODES[k].key === 'rain') return (THUMBS[k] = rainThumb());
+  const M = MODES[k], bg = bgFor('duel', M.key), c = mk(120, 96), x = c.getContext('2d');
   x.imageSmoothingEnabled = false;
   x.drawImage(bg, 0, 84, 240, 192, 0, 0, 120, 96);
   const col = { bump: ['#ff46c8', '#26d9ff'], tree: ['#1f7a3a', '#2fa050'], snowman: ['#ffffff', '#ffffff'], rock: ['#7a7584', '#9a96a4'], tire: ['#101014', '#3a3a44'], palm: ['#3fb24a', '#7a4a20'] };
