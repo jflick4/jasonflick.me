@@ -1458,7 +1458,8 @@ function rainGoals(kind) {                     // [x, y, dx, dy, nx, ny]: mouth 
   if (kind === 'quad') g.push([FL, GL, 0, 1, -1, 0], [FR, GL, 0, 1, 1, 0]);
   return g;
 }
-function rainBackground(kind, sc) {
+function rainBackground(kind, sc) { const g = rainBgGen(kind, sc); let r; while (!(r = g.next()).done); return r.value; }
+function* rainBgGen(kind, sc) {                // a generator, so the title screen can build it a slice at a time
   const PW = Math.round(W * sc), PH = Math.round(H * sc), out = mk(PW, PH), C = [W / 2, H / 2], Hc = 420;
   const world = g => g.setTransform(sc, 0, 0, sc, 0, 0);
   const PUD = rainPuddles(kind), LAMPS = rainLamps(kind), GO = rainGoals(kind), quad = kind === 'quad';
@@ -1484,7 +1485,7 @@ function rainBackground(kind, sc) {
   const patches = quad ? [[200, 186, 40, 34], [60, 120, 30, 26]] : [[150, 150, 46, 54], [26, 214, 44, 30]];
   const img = new ImageData(PW, PH), o = img.data, EXP = 2.1;
   const tm = x => { x *= EXP; x = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14); return 255 * Math.sqrt(x < 0 ? 0 : x > 1 ? 1 : x); };
-  for (let py = 0; py < PH; py++) for (let px = 0; px < PW; px++) {
+  for (let py = 0; py < PH; py++) { if ((py & 7) === 0) yield; for (let px = 0; px < PW; px++) {
     const i = py * PW + px, u = (px + 0.5) / sc, v = (py + 0.5) / sc;
     const inF = u >= FL && u <= FR && v >= FT && v <= FB, gl = inGoal(u, v), curb = !inF && !gl && u > FL - 3.4 && u < FR + 3.4 && v > FT - 3.4 && v < FB + 3.4;
     let r, g, b, gloss = 0.5, wet = 0.55, pud = 0, glint = 0;
@@ -1521,7 +1522,7 @@ function rainBackground(kind, sc) {
       const k6 = L.i * 0.6; sr += L.c[0] * s * k6; sg += L.c[1] * s * k6; sb += L.c[2] * s * k6; }
     if (pud > 0) { const sky = (0.006 + 0.016 * rnF(u * 0.08 + 3, v * 0.08, 2)) * pud + pud * (1 - pud) * 0.18; sr += sky * 0.55; sg += sky * 0.7; sb += sky; }
     o[i * 4] = tm(r * lr + sr); o[i * 4 + 1] = tm(g * lg + sg); o[i * 4 + 2] = tm(b * lb + sb); o[i * 4 + 3] = 255;
-  }
+  } }
   const x = out.getContext('2d'); x.putImageData(img, 0, 0); world(x);
   // goal nets lean up toward the camera; lamp posts lean out, and their heads glow
   const par = (u, v, h) => [(u - C[0]) * h / (Hc - h), (v - C[1]) * h / (Hc - h)];
@@ -1546,6 +1547,20 @@ function rainBackground(kind, sc) {
     RAIN.pg = pgd; RAIN.pcells = cells; RAIN.kind = kind;
   }
   return out;
+}
+function rainPrebuild() {                       // build the HD board in small slices while the title screen is up, so Rain Night opens instantly
+  if (!arenaReady || RAIN.pre || BGS[A_.kind + ':rain']) return;
+  const kind = A_.kind, g = rainBgGen(kind, RAIN_SC), P = RAIN.pre = { kind, g };
+  const step = () => { if (RAIN.pre !== P) return; if (A_.kind !== kind) { RAIN.pre = null; return; }
+    const t = performance.now(); let r; while (!(r = g.next()).done) if (performance.now() - t > 6) { setTimeout(step, 24); return; }
+    BGS[kind + ':rain'] = r.value; RAIN.pre = null; };
+  setTimeout(step, 0);
+}
+function rainIntro() {                          // the TV opening: cut to each side in turn, then pull back to the whole lot
+  if (!RAIN.introAt || RU.theme !== 'rain' || G.mode === 'demo' || G.aim || !camOn()) return null;
+  const t = (performance.now() - RAIN.introAt) / 1000, n = SIDES.length, per = n > 2 ? 1.3 : 1.7, end = n * per + 1.4;
+  if (t > end) { RAIN.introAt = 0; return null; }
+  return { t, n, per, end, k: Math.min(n - 1, Math.floor(t / per)), f: (t % per) / per, settle: t > n * per };
 }
 const inPuddle = (x, y) => { const g = RAIN.pg; if (!g || RAIN.kind !== A_.kind) return false; const u = x | 0, v = y | 0; return u >= 0 && v >= 0 && u < W && v < H && g[v * W + u] === 1; };
 
@@ -1658,7 +1673,7 @@ function rainTrailCtx() {
 }
 function rainReset(id) {                       // a new turn of the same match keeps its smashed lights and fading trails; a new match starts clean
   RAIN.prev = []; if (id != null && id === RAIN.mid) return;
-  RAIN.mid = id; if (RAIN.tx) RAIN.tx.clearRect(0, 0, W, H); RAIN.dead = []; RAIN.acc = []; RAIN.brk = []; RAIN.sp = []; RAIN.fx = [];
+  RAIN.mid = id; RAIN.introAt = id != null ? performance.now() + 250 : 0; if (RAIN.tx) RAIN.tx.clearRect(0, 0, W, H); RAIN.dead = []; RAIN.acc = []; RAIN.brk = []; RAIN.sp = []; RAIN.fx = [];
 }
 function rainHit(e, S) {                       // a hard knock on a front corner puts that headlight out
   if (!rainOn()) return;
@@ -1734,6 +1749,15 @@ function rainDraw(f) {
   if (!REDUCED) { ctx.lineWidth = Math.max(1, RS * 0.45);
     for (let n = 0; n < 150; n++) { const x = R() * PW, y = R() * PH, k = 0.03 + R() * 0.05; ctx.strokeStyle = 'rgba(200,215,240,' + (0.07 + R() * 0.14) + ')'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (x - cx) * k, y + (y - cy) * k); ctx.stroke(); }
     for (let n = 0; n < 60; n++) { ctx.fillStyle = 'rgba(220,230,255,' + (0.15 + R() * 0.25) + ')'; ctx.fillRect(R() * PW, R() * PH, RS * 0.6, RS * 0.6); } }
+  const I = rainIntro();
+  if (I) { const e = Math.min(1, I.t / 0.35, (I.end - I.t) / 0.5), bh = PH * 0.085 * e, fs = Math.round(PH * 0.04);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, PW, bh); ctx.fillRect(0, PH - bh, PW, bh);
+    if (e > 0.6 && !I.settle) { const side = SIDES[I.k], col = paintOf(side);
+      ctx.globalAlpha = Math.min(1, (e - 0.6) * 3); ctx.font = '700 ' + fs + 'px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = col; ctx.fillRect(PW * 0.06, PH - bh / 2 - fs * 0.6, fs * 0.22, fs * 1.2);
+      ctx.fillStyle = '#fff'; ctx.fillText(side.toUpperCase() + '  ·  ' + (I.k + 1) + '/' + I.n, PW * 0.06 + fs * 0.5, PH - bh / 2);
+      ctx.font = '600 ' + Math.round(fs * 0.55) + 'px system-ui, sans-serif'; ctx.fillStyle = (I.t * 2 | 0) % 2 ? '#ff3b3b' : '#7a1010'; ctx.beginPath(); ctx.arc(PW * 0.06 + fs * 0.2, bh / 2, fs * 0.18, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText('LIVE  ·  RAIN NIGHT', PW * 0.06 + fs * 0.6, bh / 2); ctx.globalAlpha = 1; } }
   if (RAIN.flash > 0) { const a = RAIN.flash > 0.8 ? 0.55 : RAIN.flash > 0.6 ? 0.1 : RAIN.flash > 0.45 ? 0.35 : RAIN.flash * 0.3; ctx.fillStyle = 'rgba(220,230,255,' + a + ')'; ctx.fillRect(0, 0, PW, PH); }
   ctx.restore();
 }
@@ -1749,7 +1773,7 @@ function rainThunder() {
 const BGS = {};
 function bgFor(kind, th) {
   const k = kind + ':' + th; if (BGS[k]) return BGS[k];
-  if (th === 'rain') return (BGS[k] = rainBackground(kind, RAIN_SC));
+  if (th === 'rain') { const P = RAIN.pre; if (P && P.kind === kind) { let r; while (!(r = P.g.next()).done); RAIN.pre = null; return (BGS[k] = r.value); } return (BGS[k] = rainBackground(kind, RAIN_SC)); }
   const T = Object.assign({}, BG_THEMES.lot, BG_THEMES[th] || {}), c = kind === 'quad' ? makeBackgroundQuad(T) : makeBackground(T);
   const M = MODES.find(m => m.key === th), x = c.getContext('2d'), R = seeded(77);
   if (M && M.zones) for (const z of M.zones[kind]) {                                   // sand traps and oil slicks are painted into the board
@@ -1771,6 +1795,7 @@ function arenaChanged(a) {                       // called by useArena() once th
   DEC.width = W; DEC.height = H;
   camReset();
   BG = bgFor(a.kind, RU.theme);
+  setTimeout(rainPrebuild, 1500);
   document.body.classList.toggle('quad', a.kind === 'quad');
   fit();
 }
@@ -2134,6 +2159,10 @@ function camTarget() {                           // where the camera wants to be
   const ph = G.phase, B = bodiesNow(); if (!B) return rest;
   const vm = viewMatrix(), toV = (x, y) => [vm[0] * x + vm[2] * y + vm[4], vm[1] * x + vm[3] * y + vm[5]];
   const deep = RU.theme === 'rain';                                                                              // Rain Night is drawn sharp enough to push in much closer
+  const I = deep && rainIntro();
+  if (I && B[I.k * 3 + 2]) { if (I.settle) return { ...rest, k: 2.2 };
+    let mx = 0, my = 0; for (let i = I.k * 3; i < I.k * 3 + 3; i++) { mx += B[i].x; my += B[i].y; } const p = toV(mx / 3, my / 3);
+    return { fx: p[0] + (I.f - 0.5) * 14, fy: p[1], z: 2.4 + I.f * 0.35, k: I.t < 0.25 ? 30 : 2.8 }; }                 // cut in, slow push and drift, then swing to the next side
   if (ph === 'goal') { const p = toV(B[BI].x, B[BI].y); return { fx: p[0], fy: p[1], z: deep ? 2.4 : 1.75, k: 5 }; }          // push in on the net
   if (ph !== 'roll' && ph !== 'replay') return { ...rest, k: ph === 'aim' ? 9 : 4 };                           // aiming: whole pitch, quickly
   const sp = o => Math.hypot(o.vx || 0, o.vy || 0), S = G.sim, ball = B[BI], pts = [[ball.x, ball.y, sp(ball) > 0.4 ? 2 : 1]];
