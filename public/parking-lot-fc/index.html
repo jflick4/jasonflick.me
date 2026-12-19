@@ -294,6 +294,18 @@ body.quad #hud4{display:grid}
 .how.ico{list-style:none;padding-left:0;gap:7px}
 .how.ico li{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:clamp(9px,3.15vw,13px)}
 .how.ico li.wrap{white-space:normal;line-height:1.35}
+/* HOW TO PLAY: one tip at a time in a small box; it cycles on its own, tap to skip ahead */
+.tips{display:flex;flex-direction:column;gap:8px;padding:9px 12px 11px;border:2px solid var(--edge);background:#0d0a1c;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tips .th{display:flex;justify-content:space-between;align-items:center}
+.tips .lab{color:var(--sodium)}
+.tdots{display:flex;gap:5px}
+.tdots i{width:6px;height:6px;background:#3a3358}
+.tdots i.on{background:var(--sodium)}
+.tips .how.ico{position:relative;height:2.9em;overflow:hidden;gap:0}
+.tips .how.ico li{position:absolute;inset:0;opacity:0;pointer-events:none;white-space:normal;line-height:1.35}
+.tips .how.ico li.on{opacity:1}
+@media (prefers-reduced-motion:no-preference){.tips .how.ico li.on{animation:tipIn .35s cubic-bezier(.2,.9,.3,1.2) both}}
+@keyframes tipIn{from{opacity:0;transform:translateX(26px)}}
 .how .pi{width:17px;height:17px;vertical-align:middle;image-rendering:pixelated;margin:0 1px}
 .how.ico i .pi{width:18px;height:18px}
 .how.ico i,.try .vs i{font-style:normal;font-family:system-ui,sans-serif}
@@ -459,7 +471,9 @@ html.wide #scrTitle .card{max-width:600px}
       <div class="ctr" id="ctr"><div><b id="ctStart">0</b><span>GAMES STARTED</span></div><div><b id="ctDone">0</b><span>GAMES FINISHED</span></div></div>
       <button class="linkbtn" id="goAll" type="button">SEE ALL GAMES ▸</button>
     </div>
-    <ul class="how ico">
+    <div class="tips" id="tips" role="button" tabindex="0" aria-label="How to play. Tap for the next tip.">
+    <div class="th"><span class="lab">HOW TO PLAY</span><span class="tdots" id="tdots"></span></div>
+    <ul class="how ico" id="tipList">
       <li><i>👆</i><span><b>DRAG BACK</b> on your cars, let go.</span></li>
       <li><i>🚧</i><span>Stuck? Slide to <svg class="pi" viewBox="0 0 15 15" aria-label="MOVE" role="img" shape-rendering="crispEdges"><rect width="15" height="15" fill="#8b84b0"/><rect x="1" y="1" width="13" height="13" fill="#0d0a1c"/><rect x="3" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="3" width="1" height="1" fill="#ffb340"/><rect x="4" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="4" width="1" height="1" fill="#ffb340"/><rect x="5" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="5" width="1" height="1" fill="#ffb340"/><rect x="6" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="6" width="1" height="1" fill="#ffb340"/><rect x="7" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="7" width="1" height="1" fill="#ffb340"/><rect x="8" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="8" width="1" height="1" fill="#ffb340"/><rect x="9" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="9" width="1" height="1" fill="#ffb340"/><rect x="10" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="10" width="1" height="1" fill="#ffb340"/><rect x="11" y="7" width="1" height="1" fill="#ffb340"/><rect x="7" y="11" width="1" height="1" fill="#ffb340"/><rect x="10" y="8" width="1" height="1" fill="#ffb340"/><rect x="10" y="6" width="1" height="1" fill="#ffb340"/><rect x="4" y="6" width="1" height="1" fill="#ffb340"/><rect x="4" y="8" width="1" height="1" fill="#ffb340"/><rect x="8" y="10" width="1" height="1" fill="#ffb340"/><rect x="6" y="10" width="1" height="1" fill="#ffb340"/><rect x="6" y="4" width="1" height="1" fill="#ffb340"/><rect x="8" y="4" width="1" height="1" fill="#ffb340"/></svg> or <svg class="pi" viewBox="0 0 15 15" aria-label="X" role="img" shape-rendering="crispEdges"><rect width="15" height="15" fill="#8b84b0"/><rect x="1" y="1" width="13" height="13" fill="#0d0a1c"/><rect x="4" y="4" width="1" height="1" fill="#ff4a3d"/><rect x="4" y="10" width="1" height="1" fill="#ff4a3d"/><rect x="5" y="5" width="1" height="1" fill="#ff4a3d"/><rect x="5" y="9" width="1" height="1" fill="#ff4a3d"/><rect x="6" y="6" width="1" height="1" fill="#ff4a3d"/><rect x="6" y="8" width="1" height="1" fill="#ff4a3d"/><rect x="7" y="7" width="1" height="1" fill="#ff4a3d"/><rect x="7" y="7" width="1" height="1" fill="#ff4a3d"/><rect x="8" y="8" width="1" height="1" fill="#ff4a3d"/><rect x="8" y="6" width="1" height="1" fill="#ff4a3d"/><rect x="9" y="9" width="1" height="1" fill="#ff4a3d"/><rect x="9" y="5" width="1" height="1" fill="#ff4a3d"/><rect x="10" y="10" width="1" height="1" fill="#ff4a3d"/><rect x="10" y="4" width="1" height="1" fill="#ff4a3d"/></svg></span></li>
       <li><i><svg class="pi" viewBox="0 0 15 15" aria-label="TURBO" role="img" shape-rendering="crispEdges"><rect width="15" height="15" fill="#8b84b0"/><rect x="1" y="1" width="13" height="13" fill="#0d0a1c"/><rect x="8" y="3" width="2" height="1" fill="#ffd23a"/><rect x="7" y="4" width="2" height="1" fill="#ffd23a"/><rect x="6" y="5" width="2" height="1" fill="#ffd23a"/><rect x="5" y="6" width="5" height="1" fill="#ffd23a"/><rect x="7" y="7" width="2" height="1" fill="#ffd23a"/><rect x="6" y="8" width="2" height="1" fill="#ffd23a"/><rect x="5" y="9" width="2" height="1" fill="#ffd23a"/><rect x="4" y="10" width="2" height="1" fill="#ffd23a"/></svg></i><span><b>TURBO:</b> tap while it rolls.</span></li>
@@ -467,6 +481,7 @@ html.wide #scrTitle .card{max-width:600px}
       <li class="wrap"><i>⭐</i><span><b>STRIKER:</b> middle car, bigger, heavier and quicker like Reid</span></li>
       <li><i>🏆</i><span>First to <b>3</b>. Own goals count.</span></li>
     </ul>
+    </div>
     <p class="tiny"><button class="linkbtn" id="goApp" type="button" hidden>GET THE APP · TURN ALERTS</button></p>
     <p class="tiny"><button class="linkbtn" id="goPaste" type="button" hidden>GOT A GAME LINK? PASTE IT</button></p>
     <p class="tiny" id="soundLine">SOUND ON · TAP ANYWHERE TO SKIP REPLAYS</p>
@@ -4166,6 +4181,16 @@ $('mCam').addEventListener('click', () => { store.cam = store.cam === false; sav
 $('mQuit').addEventListener('click', () => { startDemo(); });
 $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnline'); });
 /* JUST TRY IT blinks a few times for someone who hasn't played yet (their first three visits, until they pick anything) */
+{ // HOW TO PLAY tips: cycle every few seconds while the title is up; a tap jumps to the next one
+  const items = [...$('tipList').children], dots = $('tdots'); let k = 0, t = 0;
+  items.forEach(() => dots.appendChild(document.createElement('i')));
+  const show = n => { k = (n + items.length) % items.length; items.forEach((li, i) => li.classList.toggle('on', i === k)); [...dots.children].forEach((d, i) => d.classList.toggle('on', i === k)); };
+  const tick = () => { clearTimeout(t); t = setTimeout(() => { if (!$('scrTitle').hidden && !document.hidden) show(k + 1); tick(); }, 3600); };
+  const next = () => { sfx('blip'); show(k + 1); tick(); };
+  $('tips').addEventListener('click', next);
+  $('tips').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } });
+  show(0); tick();
+}
 function triedIt() { if (!store.tried) { store.tried = true; save(); } $('goLocal').classList.remove('blink', 'fresh'); }
 if (!store.tried) $('goLocal').classList.add('fresh');
 if (!store.tried && (store.tryBlinks || 0) < 3) { store.tryBlinks = (store.tryBlinks || 0) + 1; save(); $('goLocal').classList.add('blink'); $('goLocal').addEventListener('animationend', () => $('goLocal').classList.remove('blink'), { once: true }); }
