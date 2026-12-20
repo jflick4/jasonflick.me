@@ -1060,6 +1060,11 @@ function dmgNext(m, S, goal) { return goal ? zeros(m.dm.length) : m.dm.map((x, i
 /* LAYUP rule: the first shot of your turn has to touch the ball (with any of your cars). Miss it and it's a LAYUP: you shoot again,
    once. m.ly = 1 marks that bonus shot, so a second miss passes the turn as usual. Older phones ignore ly and just pass the turn. */
 const layupOf = (m, S) => !S.goal && !m.ly && !(S.hit && S.hit[m.turn]);
+function layupNext(m, n, S) {
+  if (n.status === 'play' && layupOf(m, S)) { n.turn = m.turn; n.ly = 1; } else delete n.ly;
+  // the bonus shot carries the missed first shot (as last.pre) so a phone that only sees the final board can replay both shots
+  if (m.ly && m.last && m.last.side === m.turn && m.last.seq === m.seq) { const pr = JSON.parse(JSON.stringify(m.last)); delete pr.pre; n.last.pre = pr; }
+}
 function resolveShot(m, S, input) {
   if (m.k === 4) return resolveShotQ(m, S, input);
   const n = JSON.parse(JSON.stringify(m));
@@ -1075,7 +1080,7 @@ function resolveShot(m, S, input) {
     n.bodies = S.b.map(o => [r3(o.x), r3(o.y), r3(wrapA(o.h))]);
     n.turn = other(m.turn);
   }
-  if (n.status === 'play' && layupOf(m, S)) { n.turn = m.turn; n.ly = 1; } else delete n.ly;
+  layupNext(m, n, S);
   return n;
 }
 /* 4-player rules. S.goal is the OWNER of the net the ball went into; S.touch is the last side whose car touched the ball.
@@ -1095,7 +1100,7 @@ function resolveShotQ(m, S, input) {
     n.bodies = S.b.map(o => [r3(o.x), r3(o.y), r3(wrapA(o.h))]);
     n.turn = nextSide(m.turn);
   }
-  if (n.status === 'play' && layupOf(m, S)) { n.turn = m.turn; n.ly = 1; } else delete n.ly;
+  layupNext(m, n, S);
   return n;
 }
 function validMatch(m) {
@@ -1109,13 +1114,14 @@ function validMatch(m) {
 // shared-store wire format: flat number arrays (no arrays inside arrays)
 const flat = a => a.reduce((o, p) => (o.push(p[0], p[1], p[2] || 0), o), []);
 const chunk = a => { const o = []; for (let i = 0; i + 2 < a.length; i += 3) o.push([a[i], a[i + 1], a[i + 2]]); return o; };
-function toWire(m) { const w = JSON.parse(JSON.stringify(m)); w.bodies = flat(m.bodies); if (w.last) w.last.from = flat(m.last.from); return w; }
+function toWire(m) { const w = JSON.parse(JSON.stringify(m)); w.bodies = flat(m.bodies); if (w.last) { w.last.from = flat(m.last.from); if (m.last.pre && m.last.pre.from) w.last.pre.from = flat(m.last.pre.from); } return w; }
 function fromWire(w) {
   const len = w && w.k === 4 ? 39 : 21;
   if (!w || typeof w !== 'object' || !Array.isArray(w.bodies) || w.bodies.length !== len) return null;
   const m = JSON.parse(JSON.stringify(w));
   m.bodies = chunk(w.bodies);
   if (m.last) { m.last.from = Array.isArray(m.last.from) && m.last.from.length === len ? chunk(m.last.from) : null; if (!m.last.from) m.last = null; }
+  if (m.last && m.last.pre) { const pr = m.last.pre; pr.from = Array.isArray(pr.from) && pr.from.length === len ? chunk(pr.from) : null; if (!pr.from) delete m.last.pre; }
   return validMatch(m) ? m : null;
 }
 function validLast(l, side) {                  // judged from the board's own size, so it doesn't depend on which pitch is active
@@ -1603,6 +1609,7 @@ function rainPrebuild() {                       // build the HD board in small s
 }
 function rainIntro() {                          // the TV opening: cut to each side in turn, then pull back to the whole lot
   if (!RAIN.introAt || RU.theme !== 'rain' || G.mode === 'demo' || G.aim || !camOn()) return null;
+  if (!G.match || G.match.seq > 0 || !['aim', 'wait', 'cpu'].includes(G.phase)) { RAIN.introAt = 0; return null; }    // only before a match's first shot: never on top of a shot, a replay or a rejoin
   const t = (performance.now() - RAIN.introAt) / 1000, n = SIDES.length, per = n > 2 ? 1.3 : 1.7, end = n * per + 1.4;
   if (t > end) { RAIN.introAt = 0; return null; }
   return { t, n, per, end, k: Math.min(n - 1, Math.floor(t / per)), f: (t % per) / per, settle: t > n * per };
@@ -1718,7 +1725,8 @@ function rainTrailCtx() {
 }
 function rainReset(id, first) {                       // a new turn of the same match keeps its smashed lights and fading trails; a new match starts clean
   RAIN.prev = []; if (id != null && id === RAIN.mid) return;
-  RAIN.mid = id; RAIN.introAt = id != null && first ? performance.now() + 250 : 0;   // the TV pan only opens a brand-new match if (RAIN.tx) RAIN.tx.clearRect(0, 0, W, H); RAIN.dead = []; RAIN.acc = []; RAIN.brk = []; RAIN.sp = []; RAIN.fx = [];
+  RAIN.mid = id; RAIN.introAt = id != null && first ? performance.now() + 250 : 0;   // the TV pan only opens a brand-new match
+  if (RAIN.tx) RAIN.tx.clearRect(0, 0, W, H); RAIN.dead = []; RAIN.acc = []; RAIN.brk = []; RAIN.sp = []; RAIN.fx = [];
 }
 function rainHit(e, S) {                       // a hard knock on a front corner puts that headlight out
   if (!rainOn()) return;
@@ -3799,10 +3807,16 @@ function onNetDoc(snap) {
 function prevOf(m) {
   const p = JSON.parse(JSON.stringify(m));
   p.seq = m.seq - 1; p.bodies = m.last.from; p.turn = m.last.side; p.status = 'play'; p.winner = null; p.last = null; delete p.ly;
+  if (m.last.pre && m.last.pre.seq === m.seq - 1) { p.last = JSON.parse(JSON.stringify(m.last.pre)); p.ly = 1; }      // before a layup bonus shot: the board right after the missed first shot
   if (m.dm && Array.isArray(m.last.dm)) p.dm = m.last.dm.slice();
   if (m.k === 4) { const d = Array.isArray(m.last.d) ? m.last.d : []; SIDES4.forEach((sd, i) => { p.score[sd] -= Number(d[i]) || 0; }); }
   else if (m.last.goal) p.score[m.last.goal] = Math.max(0, p.score[m.last.goal] - 1);
   return p;
+}
+function layupMid(m, side) {                  // m ends with a layup bonus shot: the match as it stood after the missed first shot, or null
+  const l = m.last, pr = l && l.pre;
+  if (!pr || pr.seq !== m.seq - 1 || pr.side !== l.side || !validLast(pr, pr.side) || (side && pr.side === side)) return null;
+  return prevOf(m);
 }
 function playRemote(m, delay) {
   const l = m.last;
@@ -3821,9 +3835,10 @@ function netApplyMatch(m) {
     G.epoch++; G.parts = [];
     hideScreens();
     if (m.last && m.last.seq === m.seq && m.last.side !== NET.side && NET.side && store.seen !== m.id + ':' + m.seq && validLast(m.last, m.last.side)) {
-      const p = prevOf(m);
+      const mid = store.seen !== m.id + ':' + (m.seq - 1) && layupMid(m, NET.side);
+      const p = prevOf(mid || m);
       G.match = p; G.disp = makeSim(p.bodies).b; clearDecal(); updateHUD();
-      playRemote(m, 900);
+      if (mid) { G.queued = m; playRemote(mid, 900); } else playRemote(m, 900);
     } else { G.match = null; loadMatch(m); if (m.seq === 0) sfx('whistle', 1); }
     return;
   }
@@ -3841,6 +3856,7 @@ function netApplyMatch(m) {
   }
   if (['roll', 'goal', 'replay', 'settle', 'sync'].includes(G.phase)) { G.queued = m; return; }
   if (m.seq === cur.seq + 1 && m.last && m.last.seq === m.seq && m.last.side === cur.turn && validLast(m.last, m.last.side)) { playRemote(m, 300); return; }
+  if (m.seq === cur.seq + 2 && m.last && m.last.seq === m.seq && m.last.side === cur.turn && validLast(m.last, m.last.side)) { const mid = layupMid(m); if (mid) { G.queued = m; playRemote(mid, 300); return; } }
   loadMatch(m);
 }
 function onNetShot(msg) {
