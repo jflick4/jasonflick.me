@@ -39,7 +39,7 @@ I didn't expect that to be the interesting part. You'd think simultaneous play w
 
 ## The rest of it
 
-Play pass-and-play on one device, against the computer, or online — sign in, send someone an invite, and take turns across days, which is the mode that actually gets used. There are three AI opponents with different temperaments, Quill, Stax and Bravo, at three difficulties. QU lives on a single tile. You can dump tiles back in the bag at the cost of your turn. The game ends when the bag is empty and somebody plays out.
+Play pass-and-play on one device, against the computer, or online — no sign-up, just send someone a link and play live or take turns across days, which is the mode that actually gets used. There are three AI opponents with different temperaments, Quill, Stax and Bravo, at three difficulties. QU lives on a single tile. You can dump tiles back in the bag at the cost of your turn. The game ends when the bag is empty and somebody plays out.
 
 It isn't bug free. If people play it, I'll fix it — so if something breaks, [tell me](/contact).
 
