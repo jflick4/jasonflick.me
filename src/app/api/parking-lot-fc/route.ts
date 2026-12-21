@@ -462,6 +462,11 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
       await pipe(R, [pubCmd(id, msg)]);
       return [200, { ok: true }];
     }
+    case "fr_sync":
+    case "fr_add":
+    case "fr_del":
+    case "fr_inv":
+      return friends(R, b, pid, now, jobs);
     case "acquire": {
       const ttl = Math.min(10000, Math.max(1000, Number(b.ttl) || 3000));
       const out = await pipe(R, [["SET", "plfc:l:" + id, pid, "NX", "PX", ttl]]);
@@ -469,6 +474,84 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
     }
   }
   return [400, { error: "bad op" }];
+}
+
+// ---- FRIENDS ----
+// No accounts: a browser's pid is its identity, so it is never shown to anyone else. Each pid gets a short public friend code.
+//   plfc:u:<pid>    profile JSON the phone sends (name, colour, what it's doing, stats, achievements, arcade progress) + at (last seen)
+//   plfc:uc:<pid>   its friend code        plfc:fc:<code>  the pid behind a code
+//   plfc:fr:<pid>   set of friends' pids (adding someone adds you to theirs too)
+//   plfc:inv:<pid>  recent game invites to this player (newest first, last 10)
+const FR_TTL = 180 * 24 * 3600, INV_TTL = 2 * 24 * 3600;
+const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const CODE_RE = /^[A-Z2-9]{6}$/;
+const newCode = () => Array.from({ length: 6 }, () => CODE_ABC[randomInt(CODE_ABC.length)]).join("");
+async function codeOf(R: Store, pid: string): Promise<string> {
+  const have = (await pipe(R, [["GET", "plfc:uc:" + pid]]))[0];
+  if (typeof have === "string" && CODE_RE.test(have)) { await pipe(R, [["EXPIRE", "plfc:uc:" + pid, FR_TTL], ["EXPIRE", "plfc:fc:" + have, FR_TTL]]); return have; }
+  for (let i = 0; i < 8; i++) {
+    const c = newCode(), ok = (await pipe(R, [["SET", "plfc:fc:" + c, pid, "NX", "EX", FR_TTL]]))[0];
+    if (ok === "OK") { await pipe(R, [["SET", "plfc:uc:" + pid, c, "EX", FR_TTL]]); return c; }
+  }
+  throw new Error("no code");
+}
+async function pidOf(R: Store, code: unknown): Promise<string | null> {
+  const c = String(code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!CODE_RE.test(c)) return null;
+  const v = (await pipe(R, [["GET", "plfc:fc:" + c]]))[0];
+  return typeof v === "string" && PID_RE.test(v) ? v : null;
+}
+async function profiles(R: Store, pids: string[]): Promise<Obj[]> {
+  if (!pids.length) return [];
+  const cmds: (string | number)[][] = [];
+  for (const p of pids) cmds.push(["GET", "plfc:u:" + p], ["GET", "plfc:uc:" + p]);
+  const out = await pipe(R, cmds), list: Obj[] = [];
+  for (let i = 0; i < pids.length; i++) {
+    const pr = parse(out[2 * i] as string), code = out[2 * i + 1];
+    if (typeof code !== "string") continue;
+    list.push({ ...(isObj(pr) ? pr : { n: "PLAYER" }), code });
+  }
+  return list;
+}
+async function friends(R: Store, b: Obj, pid: string, now: number, jobs?: PushJob[]): Promise<Result> {
+  const me = "plfc:u:" + pid;
+  if (b.op === "fr_sync") {                       // heartbeat: save my profile, get my code, my friends and my invites
+    const code = await codeOf(R, pid);
+    const cmds: (string | number)[][] = [];
+    if (isObj(b.prof)) {
+      const pj = JSON.stringify({ ...b.prof, at: now });
+      if (pj.length > 6000) return [400, { error: "profile too big" }];
+      cmds.push(["SET", me, pj, "EX", FR_TTL]);
+    }
+    cmds.push(["SMEMBERS", "plfc:fr:" + pid], ["LRANGE", "plfc:inv:" + pid, 0, 9]);
+    const out = await pipe(R, cmds), fr = out[out.length - 2], inv = out[out.length - 1];
+    const pids = (Array.isArray(fr) ? fr : []).map(String).filter((x) => PID_RE.test(x)).slice(0, 100);
+    const invites = (Array.isArray(inv) ? inv : []).map((x) => parse(String(x))).filter((x): x is Obj => isObj(x) && typeof x.at === "number" && now - x.at < INV_TTL * 1000);
+    return [200, { code, now, friends: await profiles(R, pids), invites }];
+  }
+  const other = await pidOf(R, b.code);
+  if (!other) return [404, { error: "no such code" }];
+  if (other === pid) return [400, { error: "that's you" }];
+  const nm = String(isObj(b.prof) && typeof b.prof.n === "string" ? b.prof.n : "A friend").toUpperCase().replace(/[^A-Z0-9 !?.'\-]/g, "").slice(0, 8) || "A FRIEND";
+  if (b.op === "fr_add") {
+    const myCode = await codeOf(R, pid);
+    const added = (await pipe(R, [["SADD", "plfc:fr:" + pid, other], ["SADD", "plfc:fr:" + other, pid], ["EXPIRE", "plfc:fr:" + pid, FR_TTL], ["EXPIRE", "plfc:fr:" + other, FR_TTL]]))[1];
+    if (Number(added) === 1 && jobs) jobs.push({ pid: other, gid: "friends", payload: { t: "Parking Lot FC", b: nm + " added you as a friend (" + myCode + ").", u: "/parking-lot-fc?fr=1", g: "friends" } });
+    return [200, { ok: true, friend: (await profiles(R, [other]))[0] || null }];
+  }
+  if (b.op === "fr_del") {
+    await pipe(R, [["SREM", "plfc:fr:" + pid, other], ["SREM", "plfc:fr:" + other, pid]]);
+    return [200, { ok: true }];
+  }
+  // fr_inv: tell a friend about a game I just made
+  if (!ID_RE.test(String(b.gid ?? ""))) return [400, { error: "bad game" }];
+  const isFriend = (await pipe(R, [["SISMEMBER", "plfc:fr:" + pid, other]]))[0];
+  if (Number(isFriend) !== 1) return [403, { error: "not a friend" }];
+  const myCode = await codeOf(R, pid), q = b.q ? 1 : 0, gid = String(b.gid);
+  const inv = JSON.stringify({ from: myCode, n: nm, gid, q, at: now });
+  await pipe(R, [["LPUSH", "plfc:inv:" + other, inv], ["LTRIM", "plfc:inv:" + other, 0, 9], ["EXPIRE", "plfc:inv:" + other, INV_TTL]]);
+  if (jobs) jobs.push({ pid: other, gid, payload: { t: "Parking Lot FC", b: nm + " wants to play you! Tap to join.", u: "/parking-lot-fc?g=" + gid + (q ? "&p=4" : ""), g: gid } });
+  return [200, { ok: true }];
 }
 
 async function selftest(R: Store): Promise<Obj> {

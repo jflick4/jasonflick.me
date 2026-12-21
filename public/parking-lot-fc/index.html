@@ -326,6 +326,73 @@ body.quad #hud4{display:grid}
 .vsx .vn{font-family:var(--f-display);font-size:12px;color:var(--c);line-height:1.4}
 .vsx .vq{font-size:13px;color:var(--ink);line-height:1.35;font-style:italic}
 .vsx .vt{font-size:12px;color:var(--dim);line-height:1.35}
+/* FRIENDS, PROFILES, TROPHIES */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.duo button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px;background:#110c22;border:2px solid var(--c);color:var(--c);font-family:var(--f-display);font-size:10px;line-height:1.3;box-shadow:0 4px 0 #06040d}
+.duo button:active{transform:translateY(3px);box-shadow:0 1px 0 #06040d}
+.duo button i{font-style:normal;font-size:18px;font-family:system-ui,sans-serif}
+.frb{position:absolute;top:-9px;right:-6px;padding:3px 5px;font-size:8px;background:#2a2248;color:var(--ink);border:2px solid #0d0a1c}
+.frb:empty{display:none}
+.frb.on{background:#8dff7a;color:#0d2a08}
+.frb.inv{background:#ff5fc8;color:#2a0018}
+@media (prefers-reduced-motion:no-preference){.frb.inv{animation:blink 1s steps(2) infinite}}
+.frcode{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:2px dashed #ffb340;background:#1d1405}
+.frcode b{font-family:var(--f-display);font-size:20px;letter-spacing:3px;color:#ffd23a;text-shadow:2px 2px 0 #000}
+.frcode small{display:block;font-family:var(--f-display);font-size:8px;color:var(--dim);margin-bottom:4px}
+.frcode button,.fradd button{padding:10px;background:var(--sodium);color:#1d1300;border:0;box-shadow:0 3px 0 #8a5a12;font-family:var(--f-display);font-size:9px;white-space:nowrap}
+.fradd{display:flex;gap:8px}
+.fradd input{flex:1;min-width:0;letter-spacing:3px}
+.frinv{display:flex;align-items:center;gap:8px;padding:8px;border:2px solid #ff5fc8;background:#2a0b22;font-family:var(--f-display);font-size:8px;line-height:1.4;color:var(--ink)}
+.frinv span{flex:1}
+.frinv button{padding:8px;background:#ff5fc8;color:#2a0018;border:0;font-family:var(--f-display);font-size:8px}
+.frinv button.x{background:#2a2248;color:var(--ink)}
+.frrow{display:flex;align-items:center;gap:10px;padding:8px;background:#0a0716;border:2px solid var(--edge);border-left:6px solid var(--c);cursor:pointer}
+.frrow.on{background:color-mix(in srgb,var(--c) 10%,#0a0716)}
+.frrow .av{font-style:normal;font-size:28px;font-family:system-ui,sans-serif;line-height:1}
+.frrow .fm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.frrow b{font-family:var(--f-display);font-size:11px;color:var(--c)}
+.frrow small{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frrow small.live{color:#8dff7a}
+.frrow small.chips{color:var(--ink)}
+.frrow .pl{flex:none;width:44px;height:44px;font-size:20px;background:#261d45;border:2px solid var(--c);font-family:system-ui,sans-serif}
+#frList{display:flex;flex-direction:column;gap:6px}
+#frInv{display:flex;flex-direction:column;gap:6px}
+#frInv:empty{display:none}
+.pfh{display:flex;align-items:center;gap:12px;padding:10px;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 14%,#0a0716)}
+.pfh i{font-style:normal;font-size:40px;font-family:system-ui,sans-serif;line-height:1}
+.pfh b{display:block;font-family:var(--f-display);font-size:15px;color:var(--c);text-shadow:2px 2px 0 #000}
+.pfh small{display:block;margin-top:4px;font-family:var(--f-display);font-size:8px;line-height:1.4;color:var(--dim)}
+.pfh small.live{color:#8dff7a}
+.pfsum{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;padding:10px;background:linear-gradient(90deg,#0f2a14,#2a0f14);border:2px solid var(--edge);font-family:var(--f-display);font-size:8px;line-height:1.4}
+.pfsum .me{color:#8dff7a}.pfsum .them{color:#ff7a88}
+.pfsum b{flex-basis:100%;text-align:center;font-size:12px;color:#ffd23a;font-weight:400}
+.pft{display:flex;flex-direction:column;gap:3px}
+.pft .pr{display:grid;grid-template-columns:1fr 70px;align-items:center;gap:4px;padding:5px 6px;background:#110c22;border-left:3px solid #2a2248}
+.pft.two .pr{grid-template-columns:1fr 64px 64px}
+.pft .pr:nth-child(odd){background:#0d0a1c}
+.pft .pr.hd{background:none;border:0;font-family:var(--f-display);font-size:7px;color:var(--dim)}
+.pft .k{display:grid;grid-template-columns:22px 1fr;column-gap:6px;align-items:center}
+.pft .k i{grid-row:span 2;font-style:normal;font-size:16px;font-family:system-ui,sans-serif;text-align:center}
+.pft .k b{font-family:var(--f-display);font-size:9px;color:#ffb340;font-weight:400}
+.pft .k small{font-size:10px;color:var(--dim);line-height:1.2}
+.pft .v{text-align:center;font-family:var(--f-display);font-size:10px;color:var(--ink);padding:5px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pft .v.sm{font-size:7px;white-space:normal;line-height:1.5}
+.pft .v.win{background:#174d1f;color:#8dff7a;box-shadow:inset 0 0 0 2px #2f8a3a}
+.pft .v.lose{background:#4d1720;color:#ff9aa5}
+.trg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.tro{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 5px;background:#0a0716;border:2px solid var(--edge);color:var(--ink);font-family:var(--f-display);font-size:6px;line-height:1.25;text-align:center;min-height:62px}
+.tro i{font-style:normal;font-size:22px;font-family:system-ui,sans-serif;line-height:1}
+.tro em{position:absolute;top:2px;right:2px;font-style:normal;font-size:7px;letter-spacing:-1px}
+.tro.none{opacity:.38}.tro.none i{filter:grayscale(1)}
+.tro.mine{border-color:#36a9ff;background:#0c1d33}
+.tro.theirs{border-color:#ff4054;background:#330c14}
+.tro.both{border-color:#ffd23a;background:#2a2005;box-shadow:0 0 10px rgba(255,210,58,.35)}
+#achPop{position:fixed;left:0;right:0;margin:0 auto;width:max-content;box-sizing:border-box;top:max(14px,env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:10px;max-width:92vw;padding:10px 14px;background:#1d1405;border:3px solid #ffd23a;box-shadow:0 5px 0 #8a5a12,0 0 26px rgba(255,210,58,.6);pointer-events:none}
+#achPop[hidden]{display:none}
+#achPop i{font-style:normal;font-size:30px;font-family:system-ui,sans-serif}
+#achPop b{display:block;font-family:var(--f-display);font-size:11px;color:#ffd23a}
+#achPop small{display:block;margin-top:3px;font-size:12px;color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){#achPop.in{animation:pop .45s steps(6) both}}
 .arcRew{display:flex;flex-direction:column;gap:6px;align-items:center;font-family:var(--f-display);font-size:10px;line-height:1.5;text-align:center}
 .arcRew .big{font-size:18px;color:#ffd23a;text-shadow:2px 2px 0 #000}
 .arcRew .un{color:#8dff7a}
@@ -523,6 +590,7 @@ html.wide #scrTitle .card{max-width:600px}
       <button class="mode big arc" id="goArc" type="button" style="--c:#ffb340"><span class="k"><span>🕹️ ARCADE</span><span class="go">▶</span></span><span class="d"><span>🤖 × 21</span><span>🔓 DRIVERS</span><span>🔧 UPGRADES</span><span id="arcProg"></span></span></button>
       <button class="mode big four" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k"><span>4 PLAYERS</span><span class="go">▶</span></span></button>
     </div>
+    <div class="duo"><button id="goFr" type="button" style="--c:#5fd4ff"><i>👥</i>FRIENDS<span class="frb" id="frBadge"></span></button><button id="goProf" type="button" style="--c:#ffd23a"><i>🏅</i>PROFILE</button></div>
     <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small class="vs">VS <i>🧑</i> OR <i>💻</i></small></button></div>
     <button class="widebtn" id="goWide" type="button"><span class="b">BETA</span><span>🖥️ WIDE SCREEN</span><span class="s" id="wideSt">OFF</span></button>
     <p class="tiny wideua" id="wideUA" hidden></p>
@@ -563,6 +631,29 @@ html.wide #scrTitle .card{max-width:600px}
     <h2 id="vsTitle">NEXT UP</h2>
     <div class="vsx" id="vsBox"></div>
     <div class="btns"><button class="btn" id="vsGo" type="button">⚽ KICK OFF</button><button class="btn alt" id="vsBack" type="button">BACK</button></div>
+  </div>
+</section>
+
+<!-- FRIENDS: your code, add a friend, invites, who's on -->
+<section class="screen" id="scrFr" hidden>
+  <div class="card">
+    <h2>👥 FRIENDS</h2>
+    <p id="frOff" hidden>Friends live on the server, so they work in the online version of the game at jasonflick.me.</p>
+    <div id="frMain" class="arcSec">
+      <div class="frcode"><div><small>YOUR FRIEND CODE</small><b id="frCode">······</b></div><button id="frShare" type="button">📤 SHARE</button></div>
+      <div class="fradd"><input type="text" id="frIn" maxlength="6" autocomplete="off" spellcheck="false" placeholder="THEIR CODE"><button id="frAddBtn" type="button">➕ ADD</button></div>
+      <div id="frInv"></div>
+      <span class="lab">🟢 ONLINE FIRST · TAP A FRIEND TO COMPARE</span>
+      <div id="frList"></div>
+    </div>
+    <div class="btns"><button class="btn alt" id="frMe" type="button">🏅 MY PROFILE</button><button class="btn alt" id="frBack" type="button">🏠 MAIN MENU</button></div>
+  </div>
+</section>
+<section class="screen" id="scrProf" hidden>
+  <div class="card">
+    <h2 id="pfTitle">🏅 MY PROFILE</h2>
+    <div id="pfBody" class="arcSec"></div>
+    <div class="btns"><button class="btn" id="pfInv" type="button" hidden>⚔️ INVITE TO A GAME</button><button class="btn alt" id="pfBack" type="button">BACK</button><button class="btn alt" id="pfDel" type="button" hidden>🗑️ REMOVE FRIEND</button></div>
   </div>
 </section>
 
@@ -726,6 +817,7 @@ html.wide #scrTitle .card{max-width:600px}
   </div>
 </section>
 
+<div id="achPop" hidden></div>
 <canvas id="goo" hidden></canvas>
 <button id="gooX" type="button" hidden>🧽&nbsp; Clean up the goo</button>
 <div id="gooTip" hidden>Tilt your phone · drag the goo · shake it</div>
@@ -1381,7 +1473,7 @@ function arcResult(m) {                            // the match just ended: coin
     if (!a.beat[i]) { first = true; coins += 50; }
     a.beat[i] = Math.max(a.beat[i] | 0, stars);
   } else coins = 5 + 5 * my;
-  a.coins += coins; save();
+  a.coins += coins; save(); achArcade();
   ARC.res = { win, coins, stars, first, champ: win && first && i === BOTS.length - 1 };
 }
 function arcOver(box) {
@@ -1447,7 +1539,7 @@ function arcRender() {
     nm.appendChild(pp);
     const by = document.createElement('button'); by.type = 'button';
     if (lv >= UPG_MAX) { by.textContent = 'MAX'; by.disabled = true; }
-    else { const c = UPG_COST[lv]; by.textContent = '🪙 ' + c; by.disabled = a.coins < c; by.onclick = () => { if (a.coins < c) return; a.coins -= c; a.up[u.k] = lv + 1; save(); sfx('win'); toast(u.e + ' ' + u.n + ' LEVEL ' + (lv + 1) + '!'); arcRender(); }; }
+    else { const c = UPG_COST[lv]; by.textContent = '🪙 ' + c; by.disabled = a.coins < c; by.onclick = () => { if (a.coins < c) return; a.coins -= c; a.up[u.k] = lv + 1; save(); sfx('win'); toast(u.e + ' ' + u.n + ' LEVEL ' + (lv + 1) + '!'); achArcade(); arcRender(); }; }
     row.append(ic, nm, by); ug.appendChild(row);
   }
   // the ladder
@@ -1479,6 +1571,307 @@ function arcVs(i) {                                // the matchup card before ki
   const t2 = document.createElement('div'); t2.className = 'vt'; t2.textContent = arcStore().beat[i] ? 'BEATEN ' + '★'.repeat(arcStore().beat[i]) + ' · play again for coins' : 'WIN TO UNLOCK: drive as ' + b.name + ' (' + pu.e + ' ' + pu.n + ' +' + arcPerkLv(b) + ')';
   tx.append(nm, q, t1, t2); box.append(ic, tx);
   showScreen('scrVs');
+}
+/* ================= ACHIEVEMENTS + STATS: earned on this phone, shared with friends ================= */
+const ACH = [
+  { k: 'goal1', e: '⚽', n: 'FIRST GOAL', d: 'Score a goal.' },
+  { k: 'hio', e: '🕳️', n: 'HOLE IN ONE', d: 'Score on the very first shot of a match.' },
+  { k: 'bank', e: '🎱', n: 'BANK SHOT', d: 'Score off a wall.' },
+  { k: 'trick', e: '🌀', n: 'TRICK SHOT', d: 'Score after the ball hits 3 walls.' },
+  { k: 'post', e: '🥅', n: 'OFF THE POST', d: 'Score off the post.' },
+  { k: 'nitro', e: '⚡', n: 'NITRO FINISH', d: 'Score with turbo on.' },
+  { k: 'rocket', e: '🚀', n: 'ROCKET', d: 'Score in under a second.' },
+  { k: 'slow', e: '🐌', n: 'SLOW ROLLER', d: 'Score with a shot that rolls for ages.' },
+  { k: 'layup', e: '🏀', n: 'LAYUP KING', d: 'Score on a layup bonus shot.' },
+  { k: 'strike', e: '🎳', n: 'STRIKE', d: 'Hit 2 of their cars with one shot.' },
+  { k: 'boom', e: '💥', n: 'KABOOM', d: 'Blow up one of their cars in Junkyard Derby.' },
+  { k: 'pin', e: '🕹️', n: 'PINBALL WIZARD', d: 'Ball hits 3 bumpers in one shot.' },
+  { k: 'oops', e: '🤦', n: 'OOPS', d: 'Score on yourself.' },
+  { k: 'win1', e: '🏆', n: 'FIRST WIN', d: 'Win a match.' },
+  { k: 'clean', e: '🧤', n: 'CLEAN SHEET', d: 'Win without letting one in.' },
+  { k: 'comeback', e: '🔄', n: 'COMEBACK KID', d: 'Win after being 2 goals down.' },
+  { k: 'win10', e: '🔟', n: 'TEN WINS', d: 'Win 10 matches.' },
+  { k: 'win50', e: '👑', n: 'FIFTY WINS', d: 'Win 50 matches.' },
+  { k: 'streak', e: '🔥', n: 'ON FIRE', d: 'Win 5 in a row.' },
+  { k: 'tour', e: '🌍', n: 'WORLD TOUR', d: 'Win on every theme.' },
+  { k: 'friendwin', e: '🤝', n: 'BRAGGING RIGHTS', d: 'Beat a real person by link.' },
+  { k: 'four', e: '4️⃣', n: 'KING OF FOUR', d: 'Win a 4-player game.' },
+  { k: 'boss1', e: '👵', n: 'FIRST BOSS', d: 'Beat Granny Gus in Arcade.' },
+  { k: 'half', e: '🛣️', n: 'HALFWAY', d: 'Beat 11 Arcade bots.' },
+  { k: 'champ', e: '🎩', n: 'CHAMPION', d: 'Beat The Valet.' },
+  { k: 'stars', e: '🌟', n: 'PERFECTIONIST', d: '3 stars on every Arcade bot.' },
+  { k: 'loaded', e: '🔧', n: 'FULLY LOADED', d: 'Max out every garage upgrade.' },
+  { k: 'squad', e: '👥', n: 'SQUAD UP', d: 'Add a friend.' },
+  { k: 'gameon', e: '📨', n: 'GAME ON', d: 'Invite a friend to a game.' },
+];
+const ACH_COINS = 25;
+function stStore() {
+  const s = store.st && typeof store.st === 'object' ? store.st : {};
+  for (const k of ['g', 'w', 'l', 'gf', 'ga', 'sh', 'shG', 'tb', 'og', 'cs', 'bs', 'spt', 'spn']) s[k] = Math.max(0, Number(s[k]) || 0);
+  s.th = s.th && typeof s.th === 'object' ? s.th : {}; s.tw = s.tw && typeof s.tw === 'object' ? s.tw : {};
+  s.car = Array.isArray(s.car) && s.car.length === 3 ? s.car : [0, 0, 0];
+  s.seen = Array.isArray(s.seen) ? s.seen.slice(-40) : [];
+  if (!store.ach || typeof store.ach !== 'object') store.ach = {};
+  return (store.st = s);
+}
+function mySide() {
+  if (G.mode === 'cpu' || G.mode === 'arcade') return 'blue';
+  if (G.mode === 'online') return NET.side || null;
+  if (G.mode === 'text') return TXT.g ? TXT.g.me : null;
+  return null;                                     // couch and the title demo don't count
+}
+const ACHQ = [];
+function ach(k) {
+  stStore(); if (store.ach[k] || !ACH.some(a => a.k === k)) return;
+  store.ach[k] = Date.now(); arcStore().coins += ACH_COINS; save();
+  ACHQ.push(ACH.find(a => a.k === k)); if (ACHQ.length === 1) achShow();
+  FRN.dirty = true;
+}
+function achShow() {
+  const a = ACHQ[0]; if (!a) return;
+  const el = $('achPop'); el.textContent = '';
+  const i = document.createElement('i'); i.textContent = a.e;
+  const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = '🏅 ' + a.n; const s = document.createElement('small'); s.textContent = a.d + ' +' + ACH_COINS + ' 🪙';
+  t.append(b, s); el.append(i, t); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+  try { if (AU.c && store.sound) SFX.chime(); } catch (e) {}
+  setTimeout(() => { el.hidden = true; ACHQ.shift(); if (ACHQ.length) setTimeout(achShow, 250); }, 3000);
+}
+function achShot(c, S, m) {                        // one of my shots just finished: count it, and look for trophies
+  const me = mySide(); if (!me || !c.human || c.remote) return;
+  const st = stStore();
+  st.sh++; if (S.nitroUsed) st.tb++; st.car[c.input.car % 3]++;
+  if (st.cur && st.cur.id === m.id) st.cur.sh++;
+  const R = makeSim(c.from, c.input, c.dm), ev = [];      // run it again with events on: walls, bumpers, crashes, booms
+  while (!R.done) { step(R); for (const e of R.ev) ev.push(e); R.ev.length = 0; }
+  const quad = m.k === 4, mine = i => i >= 0 && i < BI && sideOf(i) === me;
+  const myGoal = quad ? !!S.goal && S.goal !== me && S.touch === me : S.goal === me;
+  const own = quad ? S.goal === me : !!S.goal && S.goal !== me && S.touch === me;
+  const shooter = c.input.car;
+  if (myGoal) {
+    ach('goal1');
+    if (m.seq === 0) ach('hio');
+    const walls = ev.filter(e => e.k === 'wall' && e.i === BI).length;
+    if (walls >= 1) ach('bank'); if (walls >= 3) ach('trick');
+    if (ev.some(e => e.k === 'wall' && e.i === BI && e.post)) ach('post');
+    if (S.nitroUsed) ach('nitro');
+    if (S.tick <= 60) ach('rocket'); if (S.tick >= 420) ach('slow');
+    if (isBonus(m)) ach('layup');
+  }
+  if (own) ach('oops');
+  const hitThem = new Set(ev.filter(e => e.k === 'crash' && (e.i === shooter || e.j === shooter)).map(e => (e.i === shooter ? e.j : e.i)).filter(i => i < BI && !mine(i)));
+  if (hitThem.size >= 2) ach('strike');
+  if (ev.some(e => e.k === 'boom' && !mine(e.i))) ach('boom');
+  if (ev.filter(e => e.k === 'bump' && e.i === BI && e.look === 'bump').length >= 3) ach('pin');
+  save();
+}
+function achTurn(m) {                              // every turn: follow the match I'm in, and settle it when it ends
+  const me = mySide(); if (!me || !m || !m.score) return;
+  const st = stStore();
+  const theirs = () => Math.max(...Object.keys(m.score).filter(k => k !== me).map(k => m.score[k]));
+  if (!st.cur || st.cur.id !== m.id) st.cur = { id: m.id, worst: 0, sh: 0, t0: Date.now(), full: m.seq === 0 };
+  st.cur.worst = Math.min(st.cur.worst, m.score[me] - theirs());
+  if (m.status !== 'over' || st.seen.includes(m.id)) { save(); return; }
+  st.seen.push(m.id);
+  const win = m.winner === me, gm = m.v === 2 ? modeOf(m.o) : 0;
+  st.g++; st.gf += Math.max(0, m.score[me]); st.ga += Object.keys(m.score).filter(k => k !== me).reduce((a, k) => a + Math.max(0, m.score[k]), 0);
+  st.shG += st.cur.sh; st.th[gm] = (st.th[gm] | 0) + 1;
+  if ((G.mode === 'cpu' || G.mode === 'arcade') && st.cur.full) { st.spt += Math.min(3600e3, Date.now() - st.cur.t0); st.spn++; }
+  if (win) {
+    st.w++; st.cs++; st.bs = Math.max(st.bs, st.cs); st.tw[gm] = (st.tw[gm] | 0) + 1;
+    ach('win1'); if (theirs() === 0) ach('clean'); if (st.cur.worst <= -2) ach('comeback');
+    if (st.w >= 10) ach('win10'); if (st.w >= 50) ach('win50'); if (st.cs >= 5) ach('streak');
+    if (MODES.every((x, k) => st.tw[k])) ach('tour');
+    if (G.mode === 'online' || G.mode === 'text') ach('friendwin');
+    if (m.k === 4) ach('four');
+  } else { st.l++; st.cs = 0; }
+  save(); FRN.dirty = true; later(frSync, 1500);
+}
+function achArcade() {                             // after an arcade result or a garage buy
+  const a = arcStore(), n = Object.keys(a.beat).length;
+  if (a.beat[2]) ach('boss1'); if (n >= 11) ach('half'); if (a.beat[BOTS.length - 1]) ach('champ');
+  if (BOTS.every((b, i) => a.beat[i] === 3)) ach('stars');
+  if (UPGS.every(u => a.up[u.k] >= UPG_MAX)) ach('loaded');
+}
+
+/* ================= FRIENDS: codes, who's on, invites, side-by-side profiles ================= */
+const FRN = { code: '', list: [], inv: [], now: 0, on: false, timer: 0, dirty: true, view: null, busy: false, err: '' };
+const frApi = body => fetch(window.PLFC_API || '/api/game', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', body: JSON.stringify(Object.assign({ id: 'friends', pid: hostedPid() }, body)) }).then(r => r.json().then(j => (r.ok ? j : Promise.reject(j))));
+const frReady = () => HOSTED && SERVER_STORE === true;
+function frActivity() {
+  if (G.mode === 'arcade') return '🕹️ ARCADE VS ' + ARC.bot.e + ' ' + ARC.bot.name;
+  if (G.mode === 'cpu') return '💻 VS THE COMPUTER';
+  if (G.mode === 'couch') return '🧑 LOCAL GAME';
+  if (G.mode === 'online') return A_ && A_.kind === 'quad' ? '4️⃣ 4-PLAYER GAME' : '🔗 PLAYING A FRIEND';
+  if (G.mode === 'text') return '🔗 PLAYING A FRIEND';
+  return '🏠 ON THE MENUS';
+}
+function myProfile() {
+  const st = stStore(), a = arcStore(), d = arcDriver();
+  return {
+    n: cleanName(store.names.blue) || 'PLAYER', e: d ? d.e : '🧑', c: d ? d.c : PAINTS[store.paint.blue][1], pl: frActivity(),
+    s: { g: st.g, w: st.w, l: st.l, gf: st.gf, ga: st.ga, sh: st.sh, shG: st.shG, tb: st.tb, og: 0, bs: st.bs, spt: st.spt, spn: st.spn, th: st.th, car: st.car },
+    a: Object.keys(store.ach || {}).filter(k => ACH.some(x => x.k === k)),
+    arc: { b: Object.keys(a.beat).length, s: Object.values(a.beat).reduce((x, y) => x + (y | 0), 0), d: a.drv, up: UPGS.map(u => a.up[u.k]) },
+  };
+}
+async function frSync() {
+  if (!frReady() || FRN.busy) return;
+  FRN.busy = true;
+  try {
+    const j = await frApi({ op: 'fr_sync', prof: myProfile() });
+    FRN.code = j.code || FRN.code; FRN.list = Array.isArray(j.friends) ? j.friends : []; FRN.now = j.now || Date.now(); FRN.at = Date.now();
+    const gone = store.invGone || [];
+    FRN.inv = (Array.isArray(j.invites) ? j.invites : []).filter(v => v && okId(v.gid) && !gone.includes(v.gid));
+    FRN.dirty = false; FRN.err = '';
+  } catch (e) { FRN.err = 'Could not reach the server.'; }
+  FRN.busy = false;
+  frBadge();
+  if (!$('scrFr').hidden) frRender();
+  if (!$('scrProf').hidden && FRN.view) { const f = FRN.list.find(x => x.code === FRN.view.code); if (f) profRender(f); }
+}
+function frLoop() {                                // a heartbeat while the page is in front of you: that's what "online" means
+  clearTimeout(FRN.timer);
+  if (frReady() && !document.hidden) frSync();
+  FRN.timer = setTimeout(frLoop, 30000);
+}
+const frOnline = f => f && typeof f.at === 'number' && (FRN.now || Date.now()) - f.at < 75000;
+function agoTxt(ms) { const m = Math.round(ms / 60000); return m < 1 ? 'JUST NOW' : m < 60 ? m + 'M AGO' : m < 1440 ? Math.round(m / 60) + 'H AGO' : Math.round(m / 1440) + 'D AGO'; }
+function frBadge() {
+  const el = $('frBadge'); if (!el) return;
+  const on = FRN.list.filter(frOnline).length, inv = FRN.inv.length;
+  el.textContent = inv ? '📨 ' + inv : on ? '● ' + on : '';
+  el.className = 'frb' + (inv ? ' inv' : on ? ' on' : '');
+}
+function frOpen() { showScreen('scrFr'); frRender(); frSync(); }
+async function frAdd(code) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!frReady()) { toast('FRIENDS NEED THE ONLINE VERSION.'); return; }
+  if (code.length !== 6) { toast('A FRIEND CODE IS 6 LETTERS AND NUMBERS.'); return; }
+  if (code === FRN.code) { toast("THAT'S YOUR OWN CODE!"); return; }
+  try { const j = await frApi({ op: 'fr_add', code, prof: { n: myProfile().n } }); sfx('chime'); toast('👥 ' + ((j.friend && j.friend.n) || 'FRIEND') + ' ADDED!'); ach('squad'); $('frIn').value = ''; frSync(); }
+  catch (e) { toast(e && e.error === 'no such code' ? 'NO PLAYER HAS THAT CODE.' : 'COULD NOT ADD THEM. TRY AGAIN.'); }
+}
+async function frInvite(f) {
+  if (!frReady()) return;
+  const gid = makeGid();
+  try { await frApi({ op: 'fr_inv', code: f.code, gid, q: 0, prof: { n: myProfile().n } }); }
+  catch (e) { toast('COULD NOT SEND THE INVITE.'); return; }
+  ach('gameon');
+  store.autoClaim = gid; store.lastGame = gid; rememberGame(gid, { q: 0, st: 'INVITED ' + cleanName(f.n), go: false }); save();
+  toast('📨 INVITE SENT. THEY GET AN ALERT.');
+  setTimeout(() => openGame(gid, false), 900);
+}
+function frJoin(v) { store.invGone = (store.invGone || []).concat(v.gid).slice(-30); rememberGame(v.gid, { q: v.q ? 1 : 0, touch: false }); save(); openGame(v.gid, !!v.q); }
+function frShareCode() {
+  const url = location.origin + location.pathname + '?f=' + FRN.code, text = 'Add me on Parking Lot FC! My code is ' + FRN.code + '.';
+  try { if (navigator.share) { navigator.share({ title: 'Parking Lot FC', text, url }).catch(() => {}); return; } } catch (e) {}
+  try { navigator.clipboard.writeText(text + ' ' + url).then(() => toast('LINK COPIED. TEXT IT TO A FRIEND.'), () => toast('YOUR CODE: ' + FRN.code)); } catch (e) { toast('YOUR CODE: ' + FRN.code); }
+}
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+function frRender() {
+  $('frCode').textContent = frReady() ? (FRN.code || '······') : '—';
+  $('frOff').hidden = frReady(); $('frMain').hidden = !frReady();
+  const iv = $('frInv'); iv.textContent = '';
+  for (const v of FRN.inv) {
+    const r = el('div', 'frinv'); r.append(el('span', '', '📨 ' + cleanName(v.n) + ' WANTS TO PLAY'));
+    const j = el('button', '', '▶ JOIN'); j.type = 'button'; j.onclick = () => { sfx('blip'); frJoin(v); };
+    const x = el('button', 'x', '×'); x.type = 'button'; x.onclick = () => { store.invGone = (store.invGone || []).concat(v.gid).slice(-30); save(); FRN.inv = FRN.inv.filter(y => y !== v); frRender(); frBadge(); };
+    r.append(j, x); iv.appendChild(r);
+  }
+  const ls = $('frList'); ls.textContent = '';
+  const list = FRN.list.slice().sort((a, b) => (frOnline(b) - frOnline(a)) || (b.at || 0) - (a.at || 0));
+  if (!list.length) ls.appendChild(el('p', 'tiny', FRN.err || 'No friends yet. Share your code, or type theirs above.'));
+  for (const f of list) {
+    const on = frOnline(f), r = el('div', 'frrow' + (on ? ' on' : '')); r.style.setProperty('--c', /^#[0-9a-f]{6}$/i.test(f.c || '') ? f.c : '#8b84b0');
+    r.append(el('i', 'av', String(f.e || '🧑').slice(0, 4)));
+    const mid = el('div', 'fm'); mid.append(el('b', '', cleanName(f.n) || 'PLAYER'));
+    mid.append(el('small', on ? 'live' : '', on ? '● ' + String(f.pl || 'ONLINE').slice(0, 40) : 'LAST SEEN ' + agoTxt((FRN.now || Date.now()) - (f.at || 0))));
+    const arc = f.arc || {}, s = f.s || {};
+    mid.append(el('small', 'chips', '🕹️ ' + (arc.b | 0) + '/' + BOTS.length + '  ⭐ ' + (arc.s | 0) + '  🏅 ' + ((f.a || []).length) + '  🏆 ' + (s.w | 0) + 'W'));
+    const go = el('button', 'pl', '⚔️'); go.type = 'button'; go.setAttribute('aria-label', 'Invite to a game'); go.onclick = e => { e.stopPropagation(); sfx('blip'); frInvite(f); };
+    r.append(mid, go); r.onclick = () => { sfx('blip'); profOpen(f); };
+    ls.appendChild(r);
+  }
+}
+function frBoot() {                               // the server answered: start the heartbeat, and act on a friend link (?f=CODE) or an alert (?fr=1)
+  if (!frReady()) return;
+  frLoop();
+  const q = new URLSearchParams(location.search), f = q.get('f'), open = q.get('fr');
+  if (!f && !open) return;
+  try { q.delete('f'); q.delete('fr'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } catch (e) {}
+  if (!$('scrTitle').hidden) frOpen();
+  if (f) frAdd(f);
+}
+/* PROFILES: yours alone, or yours next to a friend's with the better number lit up */
+const fmtT = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const favOf = (o, names) => { let best = -1, bk = null; for (const k of Object.keys(o || {})) if ((o[k] | 0) > best) { best = o[k] | 0; bk = k; } return bk == null || best <= 0 ? '—' : names(bk); };
+// [icon, short name, what it means, value from a profile, better: 1 higher / -1 lower / 0 neither, format]
+const PSTATS = [
+  ['🎮', 'GAMES', 'Matches finished', p => p.s.g, 1],
+  ['🏆', 'WINS', 'Matches won', p => p.s.w, 1],
+  ['📈', 'WIN %', 'Share of matches won', p => p.s.g ? 100 * p.s.w / p.s.g : null, 1, v => Math.round(v) + '%'],
+  ['⚽', 'GPG', 'Goals per game', p => p.s.g ? p.s.gf / p.s.g : null, 1, v => v.toFixed(1)],
+  ['🧤', 'GAPG', 'Goals against per game', p => p.s.g ? p.s.ga / p.s.g : null, -1, v => v.toFixed(1)],
+  ['🎯', 'ASPG', 'Average shots per game', p => p.s.g ? p.s.shG / p.s.g : null, -1, v => v.toFixed(1)],
+  ['🔫', 'SPG', 'Shots per goal (lower = sharper)', p => p.s.gf ? p.s.sh / p.s.gf : null, -1, v => v.toFixed(1)],
+  ['⏱️', 'TTC', 'Average time to finish a 1-player match', p => p.s.spn ? p.s.spt / p.s.spn : null, -1, fmtT],
+  ['⚡', 'TURBO %', 'Shots with turbo', p => p.s.sh ? 100 * p.s.tb / p.s.sh : null, 0, v => Math.round(v) + '%'],
+  ['🔥', 'STREAK', 'Best win streak', p => p.s.bs, 1],
+  ['🕹️', 'ARCADE', 'Arcade bots beaten', p => p.arc.b, 1, v => v + '/' + BOTS.length],
+  ['⭐', 'STARS', 'Arcade stars', p => p.arc.s, 1],
+  ['🔧', 'GARAGE', 'Upgrade levels bought', p => (p.arc.up || []).reduce((a, b) => a + (b | 0), 0), 1],
+  ['🏅', 'TROPHIES', 'Achievements earned', p => (p.a || []).length, 1, v => v + '/' + ACH.length],
+];
+const normP = p => ({ n: cleanName(p && p.n) || 'PLAYER', e: String((p && p.e) || '🧑').slice(0, 4), c: p && /^#[0-9a-f]{6}$/i.test(p.c || '') ? p.c : '#8b84b0', s: Object.assign({ g: 0, w: 0, l: 0, gf: 0, ga: 0, sh: 0, shG: 0, tb: 0, bs: 0, spt: 0, spn: 0, th: {}, car: [0, 0, 0] }, (p && p.s) || {}), a: Array.isArray(p && p.a) ? p.a : [], arc: Object.assign({ b: 0, s: 0, d: -1, up: [] }, (p && p.arc) || {}), pl: p && p.pl, at: p && p.at, code: p && p.code });
+function profOpen(f) { FRN.view = f || null; profRender(f || null); showScreen('scrProf'); }
+function profRender(f) {
+  const me = normP(myProfile()), th = f ? normP(f) : null, box = $('pfBody');
+  box.textContent = '';
+  // header: who
+  const hd = el('div', 'pfh'); hd.style.setProperty('--c', (th || me).c);
+  hd.append(el('i', '', (th || me).e));
+  const hn = el('div'); hn.append(el('b', '', (th || me).n));
+  if (th) hn.append(el('small', frOnline(f) ? 'live' : '', frOnline(f) ? '● ' + String(th.pl || 'ONLINE').slice(0, 40) : 'LAST SEEN ' + agoTxt((FRN.now || Date.now()) - (th.at || 0))));
+  else hn.append(el('small', '', frReady() && FRN.code ? 'YOUR FRIEND CODE: ' + FRN.code : 'YOUR PROFILE'));
+  hd.append(hn); box.appendChild(hd);
+  // the scoreboard
+  let mine = 0, theirs = 0;
+  const tb = el('div', 'pft' + (th ? ' two' : ''));
+  const head = el('div', 'pr hd'); head.append(el('span', ''), el('span', 'v', th ? 'YOU' : ''), ...(th ? [el('span', 'v', th.n)] : [])); tb.appendChild(head);
+  for (const [ic, nm, d, fn, dir, fmt] of PSTATS) {
+    const a = fn(me), b = th ? fn(th) : null, F = v => v == null ? '—' : fmt ? fmt(v) : String(Math.round(v));
+    const r = el('div', 'pr'); const lab = el('span', 'k'); lab.append(el('i', '', ic), el('b', '', nm), el('small', '', d));
+    const va = el('span', 'v', F(a)); r.append(lab, va);
+    if (th) {
+      const vb = el('span', 'v', F(b)); r.append(vb);
+      if (dir && a != null && b != null && Math.abs(a - b) > 1e-9) { const meBetter = dir > 0 ? a > b : a < b; (meBetter ? va : vb).classList.add('win'); (meBetter ? vb : va).classList.add('lose'); if (meBetter) mine++; else theirs++; }
+    }
+    tb.appendChild(r);
+  }
+  const favs = el('div', 'pr'); const fl = el('span', 'k'); fl.append(el('i', '', '❤️'), el('b', '', 'FAVES'), el('small', '', 'Most played theme · most used car'));
+  const fav = p => favOf(p.s.th, k => (MODES[k] || MODES[0]).icon) + ' ' + favOf(Object.assign({}, p.s.car), k => TYPES_V2[k].name);
+  favs.append(fl, el('span', 'v sm', fav(me)), ...(th ? [el('span', 'v sm', fav(th))] : [])); tb.appendChild(favs);
+  if (th) {
+    const sum = el('div', 'pfsum');
+    sum.append(el('span', 'me', '🟢 YOU LEAD ' + mine), el('span', 'them', '🔴 ' + th.n + ' LEADS ' + theirs));
+    sum.appendChild(el('b', '', mine > theirs ? '👑 YOU ARE AHEAD' : mine < theirs ? '😤 THEY ARE AHEAD' : '🤝 DEAD EVEN'));
+    box.appendChild(sum);
+  }
+  box.appendChild(tb);
+  // trophies, side by side
+  box.appendChild(el('span', 'lab', '🏅 TROPHIES' + (th ? ' · 🟦 YOU · 🟥 ' + th.n : '')));
+  const gr = el('div', 'trg');
+  for (const a of ACH) {
+    const m1 = me.a.includes(a.k), m2 = th ? th.a.includes(a.k) : false;
+    const t = el('button', 'tro' + (m1 && m2 ? ' both' : m1 ? ' mine' : m2 ? ' theirs' : ' none')); t.type = 'button';
+    t.append(el('i', '', a.e), el('span', '', a.n));
+    if (th) t.append(el('em', '', (m1 ? '🟦' : '') + (m2 ? '🟥' : '')));
+    t.onclick = () => toast(a.e + ' ' + a.n + ': ' + a.d.toUpperCase());
+    gr.appendChild(t);
+  }
+  box.appendChild(gr);
+  $('pfInv').hidden = !th; $('pfDel').hidden = !th; $('pfDel').textContent = '🗑️ REMOVE FRIEND'; $('pfDel').dataset.arm = '';
+  $('pfTitle').textContent = th ? '🆚 HEAD TO HEAD' : '🏅 MY PROFILE';
 }
 
 /* ================= game state ================= */
@@ -3064,6 +3457,7 @@ function loadMatch(m) {
 }
 function onTurnStart() {
   const m = G.match; updateHUD();
+  try { achTurn(m); } catch (e) {}
   if (m.status === 'over') {
     G.phase = 'over';
     if (G.mode === 'demo') { later(() => loadMatch(newMatch(3, other(m.winner))), 2600); setStatus('FULL TIME', ''); return; }
@@ -3170,6 +3564,7 @@ function finishShot() {
   const next = resolveShot(G.match, S, c.input);
   if (next.status === 'over' && (G.mode === 'couch' || G.mode === 'cpu')) { store.rec[G.mode][next.winner]++; save(); }
   if (next.status === 'over' && G.mode === 'arcade') arcResult(next);
+  try { achShot(c, S, G.match); } catch (e) {}
   if (G.mode === 'text' && TXT.g) {
     TXT.g.shots.push({ dm: G.match.dm ? G.match.dm.slice() : undefined, from: G.match.bodies, input: { car: c.input.car, vx: c.input.vx, vy: c.input.vy, nitro: c.input.nitro == null ? -1 : c.input.nitro }, goal: S.goal || null, touch: S.touch || null });
     TXT.g.sent = false; TXT.g.link = ''; TXT.justShot = true;
@@ -3271,7 +3666,7 @@ function showOver() {
 }
 
 /* ================= screens ================= */
-const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText', 'scrApp', 'scrAll', 'scrArc', 'scrVs'];
+const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText', 'scrApp', 'scrAll', 'scrArc', 'scrVs', 'scrFr', 'scrProf'];
 function showScreen(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
 function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
 
@@ -4935,6 +5330,23 @@ $('go2').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === '
 $('go2').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); if (HOSTED) showGames(false); else { showScreen('scrOnline'); netStart(); } });
 $('go4').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); showGames(true); });
 $('goArc').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); arcOpen(); });
+$('goFr').addEventListener('click', () => { auInit(); sfx('blip'); frOpen(); });
+$('goProf').addEventListener('click', () => { auInit(); sfx('blip'); FRN.from = 'title'; profOpen(null); });
+$('frMe').addEventListener('click', () => { sfx('blip'); FRN.from = 'fr'; profOpen(null); });
+$('frBack').addEventListener('click', () => { sfx('blip'); showScreen('scrTitle'); });
+$('frShare').addEventListener('click', () => { sfx('blip'); if (FRN.code) frShareCode(); });
+$('frAddBtn').addEventListener('click', () => { auInit(); frAdd($('frIn').value); });
+$('frIn').addEventListener('keydown', e => { if (e.key === 'Enter') frAdd($('frIn').value); });
+$('frIn').addEventListener('input', () => { const i = $('frIn'); i.value = i.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
+$('pfBack').addEventListener('click', () => { sfx('blip'); if (FRN.view || FRN.from === 'fr') frOpen(); else showScreen('scrTitle'); FRN.from = ''; });
+$('pfInv').addEventListener('click', () => { auInit(); if (FRN.view) frInvite(FRN.view); });
+$('pfDel').addEventListener('click', async () => {
+  const b = $('pfDel'), f = FRN.view; if (!f) return;
+  if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'TAP AGAIN TO REMOVE ' + (cleanName(f.n) || 'THEM'); return; }
+  try { await frApi({ op: 'fr_del', code: f.code }); } catch (e) {}
+  FRN.list = FRN.list.filter(x => x.code !== f.code); FRN.view = null; frOpen();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) frLoop(); });
 $('arcBack').addEventListener('click', () => { sfx('blip'); startDemo(); });
 $('vsBack').addEventListener('click', () => { sfx('blip'); arcOpen(); });
 $('vsGo').addEventListener('click', () => { auInit(); arcStart(ARC.pick); });
@@ -5038,7 +5450,7 @@ function bootGo(data) {
     else if (HOST.gid) { if (HOST.q4) store.lastGameQ = HOST.gid; else store.lastGame = HOST.gid; rememberGame(HOST.gid, { q: HOST.q4 ? 1 : 0, touch: false }); showScreen('scrOnline'); netStart(); }
     for (const [id, q] of [[store.lastGame, 0], [store.lastGameQ, 1]]) if (okId(id) && !(store.games && store.games[id])) rememberGame(id, { q, at: 1, touch: false });     // older single pointers join the list
     // live rivalries need a database; hide that mode until the server says it has one
-    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { SERVER_STORE = !!(j && j.store); $('go4').hidden = !(j && j.store) && !HOST.gid; LIVE.on = !!(j && j.store); if (j && j.store) loadCounts(); if (LIVE.on && G.mode === 'text') liveKick(); if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('go4').hidden = !HOST.gid; });
+    fetch(window.PLFC_API || '/api/game', { cache: 'no-store' }).then(r => r.json()).then(j => { SERVER_STORE = !!(j && j.store); frBoot(); $('go4').hidden = !(j && j.store) && !HOST.gid; LIVE.on = !!(j && j.store); if (j && j.store) loadCounts(); if (LIVE.on && G.mode === 'text') liveKick(); if (j && j.mail) { MAIL.on = true; MAIL.kind = j.mail; MAIL.since = Date.now(); mailPoll(); } }).catch(() => { $('go4').hidden = !HOST.gid; });
   }
   const h = data || {};
   if ((h.mode === 'couch' || h.mode === 'cpu') && validMatch(h.match) && h.match.status === 'play') {
