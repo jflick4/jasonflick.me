@@ -281,6 +281,54 @@ body.quad #hud4{display:grid}
 .mode.big.four{border-color:#8dff7a;box-shadow:0 5px 0 #2f7a24,0 0 22px rgba(141,255,122,.2)}
 .mode.big.four:active{box-shadow:0 2px 0 #2f7a24}
 .mode.big.four .k .go{background:#8dff7a;color:#0d2a08}
+.mode.big.arc{border-color:#ffb340;box-shadow:0 5px 0 #8a5a12,0 0 22px rgba(255,179,64,.25)}
+.mode.big.arc:active{box-shadow:0 2px 0 #8a5a12}
+.mode.big.arc .k .go{background:#ffb340;color:#2a1600}
+.mode.big.arc .d{display:flex;gap:10px;flex-wrap:wrap}
+/* ARCADE: the ladder of bots, your driver, the garage */
+.arcH{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.arcH h2{color:#ffb340}
+.coins{font-family:var(--f-display);font-size:13px;color:#ffd23a;white-space:nowrap;text-shadow:2px 2px 0 #000}
+.arcSec{display:flex;flex-direction:column;gap:8px}
+.arcSec .lab{color:var(--sodium)}
+.drv{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+.drv button{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;padding:6px 2px;background:#0a0716;border:2px solid var(--edge);color:var(--ink);font-family:var(--f-display);font-size:6px;line-height:1.3;box-shadow:0 2px 0 #06040d}
+.drv button i{font-style:normal;font-size:24px;font-family:system-ui,sans-serif;line-height:1}
+.drv button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,#0a0716);box-shadow:0 0 12px var(--c)}
+.perk{margin:0;padding:8px 10px;border:2px solid var(--edge);background:#110c22;color:var(--ink);font-size:12px;line-height:1.35}
+.perk b{color:#ffb340}
+.upg{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:6px 10px;padding:6px 8px;background:#110c22;border:2px solid var(--edge)}
+.upg i{font-style:normal;font-size:22px;font-family:system-ui,sans-serif;text-align:center}
+.upg .un{font-family:var(--f-display);font-size:9px;line-height:1.4;color:var(--ink)}
+.upg .un small{display:block;font-family:system-ui,sans-serif;font-size:11px;color:var(--dim);letter-spacing:0}
+.pips{display:flex;gap:3px;margin-top:3px}
+.pips span{width:12px;height:7px;background:#2a2248}
+.pips span.on{background:#ffb340;box-shadow:0 0 6px #ffb340}
+.pips span.pk{background:#8dff7a;box-shadow:0 0 6px #8dff7a}
+.upg button{padding:8px 8px;min-width:68px;background:var(--sodium);color:#1d1300;border:0;box-shadow:0 3px 0 #8a5a12;font-family:var(--f-display);font-size:9px}
+.upg button:disabled{opacity:.35;box-shadow:none}
+.upg button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #8a5a12}
+.lad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.bot{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 6px;background:#0a0716;border:2px solid var(--edge);color:var(--ink);font-family:var(--f-display);font-size:7px;line-height:1.3;box-shadow:0 3px 0 #06040d;min-height:78px}
+.bot i{font-style:normal;font-size:28px;font-family:system-ui,sans-serif;line-height:1.05}
+.bot .th{position:absolute;top:3px;left:4px;font-size:11px;font-family:system-ui,sans-serif}
+.bot .st{color:#ffd23a;font-size:8px;letter-spacing:1px;min-height:9px}
+.bot.boss{border-color:#ff5a6a}
+.bot.boss::after{content:'BOSS';position:absolute;top:3px;right:3px;font-size:6px;color:#ff5a6a}
+.bot.done{border-color:color-mix(in srgb,var(--c) 70%,#000)}
+.bot.next{border-color:#ffb340;background:#1d1405;box-shadow:0 3px 0 #8a5a12,0 0 16px rgba(255,179,64,.55)}
+@media (prefers-reduced-motion:no-preference){.bot.next{animation:tryGlow 1.6s ease-in-out infinite}}
+.bot.lock{opacity:.45}
+.bot.lock i{filter:brightness(0)}
+.bot:active:not(.lock){transform:translateY(2px);box-shadow:none}
+.vsx{display:flex;align-items:center;gap:10px;padding:10px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 12%,#0a0716)}
+.vsx i{font-style:normal;font-size:44px;font-family:system-ui,sans-serif;line-height:1}
+.vsx .vn{font-family:var(--f-display);font-size:12px;color:var(--c);line-height:1.4}
+.vsx .vq{font-size:13px;color:var(--ink);line-height:1.35;font-style:italic}
+.vsx .vt{font-size:12px;color:var(--dim);line-height:1.35}
+.arcRew{display:flex;flex-direction:column;gap:6px;align-items:center;font-family:var(--f-display);font-size:10px;line-height:1.5;text-align:center}
+.arcRew .big{font-size:18px;color:#ffd23a;text-shadow:2px 2px 0 #000}
+.arcRew .un{color:#8dff7a}
 .go2g{display:flex;flex-wrap:wrap;gap:6px}
 .go2g[hidden]{display:none}
 .gch{display:flex;align-items:center;gap:6px;max-width:100%;padding:7px 9px;background:#0a0716;border:2px solid var(--c);box-shadow:0 2px 0 #06040d;color:var(--ink);font-family:var(--f-display);font-size:8px;line-height:1.3;white-space:nowrap}
@@ -472,6 +520,7 @@ html.wide #scrTitle .card{max-width:600px}
     <div class="gm" id="gmTitle"></div>
     <div class="modes">
       <div class="mode big" id="go2" role="button" tabindex="0" style="--c:#5fd4ff"><span class="k"><span>2 PLAYERS</span><span class="go">▶</span></span><span class="d">🔗 Send a friend a link. Play live or turn by turn.</span><div class="go2g" id="go2g" hidden></div><span class="badge" id="txBadge" hidden></span></div>
+      <button class="mode big arc" id="goArc" type="button" style="--c:#ffb340"><span class="k"><span>🕹️ ARCADE</span><span class="go">▶</span></span><span class="d"><span>🤖 × 21</span><span>🔓 DRIVERS</span><span>🔧 UPGRADES</span><span id="arcProg"></span></span></button>
       <button class="mode big four" id="go4" type="button" style="--c:#8dff7a" hidden><span class="k"><span>4 PLAYERS</span><span class="go">▶</span></span></button>
     </div>
     <div class="try"><button id="goLocal" type="button"><span>JUST TRY IT ▸</span><small class="vs">VS <i>🧑</i> OR <i>💻</i></small></button></div>
@@ -496,6 +545,24 @@ html.wide #scrTitle .card{max-width:600px}
     <p class="tiny"><button class="linkbtn" id="goApp" type="button" hidden>GET THE APP · TURN ALERTS</button></p>
     <p class="tiny"><button class="linkbtn" id="goPaste" type="button" hidden>GOT A GAME LINK? PASTE IT</button></p>
     <p class="tiny" id="soundLine">SOUND ON · TAP ANYWHERE TO SKIP REPLAYS</p>
+  </div>
+</section>
+
+<!-- ARCADE: a ladder of bots to beat. Beat one and you can drive as them; coins buy upgrades -->
+<section class="screen" id="scrArc" hidden>
+  <div class="card">
+    <div class="arcH"><h2>🕹️ ARCADE</h2><span class="coins" id="arcCoins">🪙 0</span></div>
+    <div class="arcSec"><span class="lab">🧑‍✈️ YOUR DRIVER</span><div class="drv" id="arcDrv"></div><p class="perk" id="arcPerk"></p></div>
+    <div class="arcSec"><span class="lab">🔧 GARAGE</span><div id="arcUpg" class="arcSec"></div></div>
+    <div class="arcSec"><span class="lab">🤖 THE LADDER · BEAT THEM ALL</span><div class="lad" id="arcLad"></div></div>
+    <div class="btns"><button class="btn alt" id="arcBack" type="button">🏠 MAIN MENU</button></div>
+  </div>
+</section>
+<section class="screen" id="scrVs" hidden>
+  <div class="card">
+    <h2 id="vsTitle">NEXT UP</h2>
+    <div class="vsx" id="vsBox"></div>
+    <div class="btns"><button class="btn" id="vsGo" type="button">⚽ KICK OFF</button><button class="btn alt" id="vsBack" type="button">BACK</button></div>
   </div>
 </section>
 
@@ -912,9 +979,10 @@ function duelKick(ru) {
 function kickoffBodies(ru) { return A_.kick(ru || RU); }
 function useMatch(m) { useArena(m.k === 4 ? 'quad' : 'duel'); useRules(m); }
 function makeSim(bodies, input, dm) {           // dm: damage levels before this shot (damage games only: it decides which cars are wrecks)
+  const AM = arcMods();                         // arcade only: each side's upgrades (heavier cars, harder shots, bigger turbo)
   const b = bodies.map((p, i) => {
     const car = i < BI;
-    return { x: p[0], y: p[1], h: p[2] || 0, vx: 0, vy: 0, r: car ? RU.carR[i % 3] : RU.ballR, m: car ? TYPES[i % 3].m * RU.mk : RU.ballM, spin: 0 };
+    return { x: p[0], y: p[1], h: p[2] || 0, vx: 0, vy: 0, r: car ? RU.carR[i % 3] : RU.ballR, m: car ? TYPES[i % 3].m * RU.mk * (AM ? 1 + ARC_WT * AM[sideOf(i)].wt : 1) : RU.ballM, spin: 0 };
   });
   const S = { b, ru: RU, tick: 0, shot: -1, nitroTick: -1, nitroUsed: false, done: false, goal: null, touch: null, hit: {}, ev: [], quiet: false, dmg: RU.dmg ? new Array(BI).fill(0) : null, dm0: null, dead: null };
   if (RU.dmg && dm) {
@@ -923,7 +991,9 @@ function makeSim(bodies, input, dm) {           // dm: damage levels before this
   }
   if (input) {
     S.shot = input.car;
-    b[input.car].vx = input.vx; b[input.car].vy = input.vy;
+    const pk = AM ? 1 + ARC_PW * AM[sideOf(input.car)].pw : 1;
+    b[input.car].vx = input.vx * pk; b[input.car].vy = input.vy * pk; capV(b[input.car]);
+    S.nb = NITRO + (AM ? ARC_TB * AM[sideOf(input.car)].tb : 0);
     b[input.car].h = Math.atan2(input.vy, input.vx);
     S.nitroTick = input.nitro == null ? -1 : input.nitro;
   }
@@ -1004,7 +1074,7 @@ function step(S) {
   const B = S.b, n = B.length;
   if (S.tick === S.nitroTick && S.shot >= 0 && !S.nitroUsed) {
     const c = B[S.shot], sp = Math.sqrt(c.vx * c.vx + c.vy * c.vy);
-    if (sp > 0.05) { const k = Math.min(VCAP, sp + NITRO) / sp; c.vx *= k; c.vy *= k; S.nitroUsed = true; if (!S.quiet) S.ev.push({ k: 'nitro', i: S.shot }); }
+    if (sp > 0.05) { const k = Math.min(VCAP, sp + (S.nb || NITRO)) / sp; c.vx *= k; c.vy *= k; S.nitroUsed = true; if (!S.quiet) S.ev.push({ k: 'nitro', i: S.shot }); }
   }
   for (let s = 0; s < SUB && !S.done; s++) {
     for (let i = 0; i < n; i++) { const o = B[i]; o.x += o.vx / SUB; o.y += o.vy / SUB; }
@@ -1232,6 +1302,185 @@ store.rules = modeRules(store.gm);
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }
 const cleanName = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9 !?.'\-]/g, '').trim().slice(0, 8);
 
+/* ================= ARCADE: a ladder of bots. Beat one to drive as them; coins buy upgrades ================= */
+// gm: home pitch (index in MODES). perk: what you get when you drive as them. mod: the bot's own upgrades. t: goals to win.
+const BOTS = [
+  { name: 'CONEHEAD', e: '🚧', c: '#ff8a2a', gm: 0, t: 3, q: "I'm literally a traffic cone.", perk: 'sight', mod: {} },
+  { name: 'MALL COP', e: '👮', c: '#36a9ff', gm: 0, t: 3, q: 'No skateboarding. Or soccer.', perk: 'wt', mod: {} },
+  { name: 'GRANNY GUS', e: '👵', c: '#c9a6ff', gm: 0, t: 3, q: 'I parked here in 1962, sonny.', perk: 'wt', boss: 1, mod: { wt: 2 } },
+  { name: 'ELF ELMO', e: '🧝', c: '#8fe33a', gm: 1, t: 3, q: 'Naughty list. Bottom of it.', perk: 'tb', mod: {} },
+  { name: 'FROSTY', e: '⛄', c: '#bfe9ff', gm: 1, t: 3, q: 'Chill. This will be quick.', perk: 'sight', mod: { wt: 1 } },
+  { name: 'SANTA CLAWS', e: '🎅', c: '#ff4054', gm: 1, t: 3, q: 'Ho ho HOLD THAT L.', perk: 'tb', boss: 1, mod: { tb: 2, wt: 1 } },
+  { name: 'TILTY', e: '🕹️', c: '#ff5fc8', gm: 2, t: 3, q: 'Insert coin to lose.', perk: 'pw', mod: { pw: 1 } },
+  { name: 'DJ BUMPER', e: '🎧', c: '#1fd6b4', gm: 2, t: 3, q: 'Drop the beat. Drop the ball.', perk: 'tb', mod: { tb: 1 } },
+  { name: 'PINBALL WIZ', e: '🧙', c: '#a46bff', gm: 2, t: 3, q: 'I see every bank shot.', perk: 'sight', boss: 1, mod: { pw: 1, tb: 1 } },
+  { name: 'ROVER-9', e: '🤖', c: '#9aa7b8', gm: 3, t: 3, q: 'BEEP. CALCULATING YOUR DEFEAT.', perk: 'sight', mod: { pw: 1 } },
+  { name: 'ZORP', e: '👽', c: '#8dff7a', gm: 3, t: 3, q: 'Take me to your goalie.', perk: 'pw', mod: { pw: 1, tb: 1 } },
+  { name: 'MOON KING', e: '🚀', c: '#ffd23a', gm: 3, t: 3, q: 'Gravity is for peasants.', perk: 'pw', boss: 1, mod: { pw: 2, tb: 1 } },
+  { name: 'RUSTY', e: '🔧', c: '#c9773a', gm: 4, t: 3, q: "You're gonna need a mechanic.", perk: 'wt', mod: { wt: 2 } },
+  { name: 'CRASH', e: '💥', c: '#ff6a3d', gm: 4, t: 3, q: 'Brakes are optional.', perk: 'pw', mod: { pw: 2, wt: 1 } },
+  { name: 'SCRAP LORD', e: '🦾', c: '#7f8c99', gm: 4, t: 3, q: 'Every car ends up here.', perk: 'wt', boss: 1, mod: { pw: 2, wt: 3 } },
+  { name: 'SURF DOG', e: '🏄', c: '#2fc4ff', gm: 5, t: 3, q: 'Gnarly. Now watch this.', perk: 'tb', mod: { pw: 2, tb: 1 } },
+  { name: 'COCONUT', e: '🥥', c: '#b98a5a', gm: 5, t: 3, q: "I'll crack you open.", perk: 'wt', mod: { pw: 2, wt: 2 } },
+  { name: 'KING CRAB', e: '🦀', c: '#ff4a3d', gm: 5, t: 3, q: 'Sideways is still forwards.', perk: 'tb', boss: 1, mod: { pw: 3, tb: 2, wt: 1 } },
+  { name: 'NIGHT OWL', e: '🦉', c: '#8b84b0', gm: 6, t: 3, q: 'Who? Who just got scored on?', perk: 'sight', mod: { pw: 3, tb: 2 } },
+  { name: 'GHOST RIDER', e: '👻', c: '#e8f6ff', gm: 6, t: 3, q: 'You never see me coming.', perk: 'pw', mod: { pw: 3, tb: 2, wt: 2 } },
+  { name: 'THE VALET', e: '🎩', c: '#ffd23a', gm: 6, t: 5, q: 'Keys, please. This lot is mine.', perk: 'pw', boss: 2, mod: { pw: 4, tb: 3, wt: 3 } },
+];
+const UPGS = [
+  { k: 'pw', e: '💪', n: 'ENGINE', d: 'Harder shots' },
+  { k: 'tb', e: '⚡', n: 'TURBO', d: 'Bigger turbo kick' },
+  { k: 'wt', e: '🛡️', n: 'ARMOR', d: 'Heavier cars, hard to shove' },
+  { k: 'sight', e: '🎯', n: 'SIGHT', d: 'See where the ball goes' },
+];
+const UPG_MAX = 5, UPG_COST = [60, 120, 200, 300, 450];
+const ARC_PW = 0.05, ARC_TB = 0.6, ARC_WT = 0.1;                         // per level: shot speed, turbo kick, car weight
+const SIGHT_LEN = [0, 18, 30, 45, 60, 80, 100, 120];                     // ticks of ball path the aim line shows
+const ARC = { on: false, idx: 0, bot: BOTS[0], ai: null, mods: null, paint: {}, pick: 0, res: null, sc: null };
+function arcStore() {
+  const a = store.arc && typeof store.arc === 'object' ? store.arc : {};
+  a.coins = Math.max(0, a.coins | 0); a.up = a.up && typeof a.up === 'object' ? a.up : {}; a.beat = a.beat && typeof a.beat === 'object' ? a.beat : {};
+  for (const u of UPGS) a.up[u.k] = clamp(a.up[u.k] | 0, 0, UPG_MAX);
+  if (typeof a.drv !== 'number' || !(a.drv === -1 || a.beat[a.drv])) a.drv = -1;   // -1: you, as yourself
+  return (store.arc = a);
+}
+const arcNext = () => { const a = arcStore(); let i = 0; while (i < BOTS.length && a.beat[i]) i++; return i; };   // first bot not beaten yet
+function arcDriver() { const a = arcStore(); return a.drv >= 0 ? BOTS[a.drv] : null; }
+function arcDriverName() { const d = arcDriver(); return d ? d.name : (cleanName(store.names.blue) || 'YOU'); }
+function arcPerkLv(b) { return b ? (b.boss ? 2 : 1) : 0; }
+function arcBlue() { const a = arcStore(), d = arcDriver(), o = {}; for (const u of UPGS) o[u.k] = a.up[u.k] + (d && d.perk === u.k ? arcPerkLv(d) : 0); return o; }
+function arcMods() { return G.mode === 'arcade' && ARC.on ? ARC.mods : null; }
+function arcSight() { const M = arcMods(); return M ? SIGHT_LEN[Math.min(SIGHT_LEN.length - 1, M.blue.sight | 0)] : 0; }
+function botAI(i) {                                // the ladder gets sharper: more angles, less wobble, turbo from bot 4
+  const t = i / (BOTS.length - 1);
+  return { A: Math.round(8 + 18 * t), P: t < 0.3 ? [0.6, 1] : [0.45, 0.75, 1], top: Math.max(1, Math.round(6 - 5 * t)), noise: 0.22 * Math.pow(1 - t, 1.5) + 0.012, nitro: i >= 3 };
+}
+const hexD = (a, b) => { const x = hex2rgb(a), y = hex2rgb(b); return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2]); };
+function arcStart(i) {
+  const a = arcStore(); i = clamp(i | 0, 0, BOTS.length - 1);
+  if (i > arcNext()) return;
+  const b = BOTS[i], d = arcDriver();
+  ARC.on = true; ARC.idx = i; ARC.bot = b; ARC.ai = botAI(i); ARC.res = null; ARC.sc = { blue: 0, red: 0 };
+  const bm = { pw: 0, tb: 0, wt: 0, sight: 0, ...b.mod };
+  ARC.mods = { blue: arcBlue(), red: bm };
+  const mine = d ? d.c : PAINTS[store.paint.blue][1];
+  ARC.paint = { blue: mine, red: hexD(mine, b.c) < 120 ? (hexD(mine, '#ff4054') < 120 ? '#36a9ff' : '#ff4054') : b.c };
+  G.epoch++; G.mode = 'arcade'; G.view = 'blue'; G.match = null; G.parts = [];
+  hideScreens();
+  loadMatch(newMatch(b.t, 'blue', modeRules(b.gm)));
+  sfx('whistle', 1);
+  showFlash(b.e + ' ' + b.name, '"' + b.q + '"', ARC.paint.red); later(hideFlash, 2200);
+  a.played = (a.played | 0) + 1; save();
+}
+function arcResult(m) {                            // the match just ended: coins, stars, unlocks
+  const a = arcStore(), i = ARC.idx, b = BOTS[i], win = m.winner === 'blue', my = m.score.blue, th = m.score.red;
+  let coins = 0, stars = 0, first = false;
+  if (win) {
+    stars = th === 0 ? 3 : my - th >= 2 ? 2 : 1;
+    coins = 30 + 6 * i + 10 * (my - th) + (b.boss ? 40 * b.boss : 0);
+    if (!a.beat[i]) { first = true; coins += 50; }
+    a.beat[i] = Math.max(a.beat[i] | 0, stars);
+  } else coins = 5 + 5 * my;
+  a.coins += coins; save();
+  ARC.res = { win, coins, stars, first, champ: win && first && i === BOTS.length - 1 };
+}
+function arcOver(box) {
+  const r = ARC.res || { win: false, coins: 0 }, b = ARC.bot, i = ARC.idx;
+  box.textContent = '';
+  const w = document.createElement('div'); w.className = 'arcRew';
+  const line = (t, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = t; w.appendChild(d); };
+  if (r.win) line('★'.repeat(r.stars) + '☆'.repeat(3 - r.stars), 'big');
+  line('+' + r.coins + ' 🪙', 'big');
+  if (r.first) line('INCLUDES +50 FIRST WIN BONUS');
+  if (r.first) line('🔓 ' + b.e + ' ' + b.name + ' UNLOCKED AS A DRIVER', 'un');
+  if (r.champ) line('🏆 ARCADE CHAMPION! YOU OWN THE LOT.', 'un');
+  if (!r.win) line(b.e + ' ' + b.name + ': "' + ['Better luck next time.', 'Try the garage, rookie.', 'Is that all you got?'][Math.floor(Math.random() * 3)] + '"');
+  line('🪙 ' + arcStore().coins + ' · SPEND THEM IN THE GARAGE');
+  box.appendChild(w);
+  const nx = r.win && i + 1 < BOTS.length ? BOTS[i + 1] : null;
+  $('ovAgain').textContent = nx ? '▶ NEXT: ' + nx.e + ' ' + nx.name : r.win ? '🔁 PLAY ' + b.name + ' AGAIN' : '🔁 TRY AGAIN';
+  $('ovMenu').textContent = '🕹️ ARCADE';
+  if (r.first) later(() => sfx('win'), 1600);
+}
+function arcTaunt(m) {                             // bots talk when someone scores
+  if (!ARC.sc || !m.score) return;
+  const rs = m.score.red > ARC.sc.red, bs = m.score.blue > ARC.sc.blue;
+  ARC.sc = { blue: m.score.blue, red: m.score.red };
+  if (!rs && !bs) return;
+  const trash = [3, 7, 8, 10, 12, 16], good = [1, 9, 13, 6, 2];
+  if (Math.random() < (rs ? 0.75 : 0.45)) later(() => { if (G.mode === 'arcade') showReact('red', (rs ? trash : Math.random() < 0.5 ? good : trash)[Math.floor(Math.random() * 5)]); }, 900);
+}
+function arcTitle() { const n = Object.keys(arcStore().beat).length; const el = $('arcProg'); if (el) el.textContent = n ? '🏆 ' + n + '/' + BOTS.length : ''; }
+function arcOpen() {
+  if (G.mode !== 'demo') startDemo();
+  ARC.on = false; arcRender(); showScreen('scrArc');
+}
+function arcRender() {
+  const a = arcStore(), nx = arcNext(), d = arcDriver();
+  $('arcCoins').textContent = '🪙 ' + a.coins;
+  // drivers: you, plus every bot you've beaten
+  const dv = $('arcDrv'); dv.textContent = '';
+  const chip = (idx, e, nm, c) => {
+    const bt = document.createElement('button'); bt.type = 'button'; bt.style.setProperty('--c', c);
+    bt.setAttribute('aria-pressed', String(a.drv === idx));
+    const ic = document.createElement('i'); ic.textContent = e; bt.append(ic, nm);
+    bt.onclick = () => { sfx('blip'); a.drv = idx; save(); arcRender(); };
+    dv.appendChild(bt);
+  };
+  chip(-1, '🧑', cleanName(store.names.blue) || 'YOU', PAINTS[store.paint.blue][1]);
+  BOTS.forEach((b, i) => { if (a.beat[i]) chip(i, b.e, b.name, b.c); });
+  requestAnimationFrame(() => { const on = dv.querySelector('[aria-pressed=true]'); if (on) dv.scrollLeft = on.offsetLeft - dv.offsetLeft - 70; });
+  for (let k = Object.keys(a.beat).length; k < Math.min(BOTS.length, Object.keys(a.beat).length + 3); k++) { const s = document.createElement('button'); s.type = 'button'; s.disabled = true; s.style.opacity = '.35'; const ic = document.createElement('i'); ic.textContent = '🔒'; s.append(ic, '???'); dv.appendChild(s); }
+  const pk = $('arcPerk'); pk.textContent = '';
+  const bb = document.createElement('b');
+  if (d) { const u = UPGS.find(x => x.k === d.perk); bb.textContent = d.e + ' ' + d.name; pk.append(bb, ' · PERK: ' + u.e + ' ' + u.n + ' +' + arcPerkLv(d) + ' · "' + d.q + '"'); }
+  else { bb.textContent = 'YOU'; pk.append(bb, ' · No perk. Beat a bot to drive as them and get their perk.'); }
+  // garage
+  const ug = $('arcUpg'); ug.textContent = '';
+  for (const u of UPGS) {
+    const lv = a.up[u.k], bonus = d && d.perk === u.k ? arcPerkLv(d) : 0, row = document.createElement('div'); row.className = 'upg';
+    const ic = document.createElement('i'); ic.textContent = u.e;
+    const nm = document.createElement('div'); nm.className = 'un'; nm.textContent = u.n;
+    const sm = document.createElement('small'); sm.textContent = u.d; nm.appendChild(sm);
+    const pp = document.createElement('div'); pp.className = 'pips';
+    for (let k = 0; k < UPG_MAX + bonus; k++) { const s = document.createElement('span'); s.className = k < lv ? 'on' : k < lv + bonus ? 'pk' : ''; pp.appendChild(s); }
+    nm.appendChild(pp);
+    const by = document.createElement('button'); by.type = 'button';
+    if (lv >= UPG_MAX) { by.textContent = 'MAX'; by.disabled = true; }
+    else { const c = UPG_COST[lv]; by.textContent = '🪙 ' + c; by.disabled = a.coins < c; by.onclick = () => { if (a.coins < c) return; a.coins -= c; a.up[u.k] = lv + 1; save(); sfx('win'); toast(u.e + ' ' + u.n + ' LEVEL ' + (lv + 1) + '!'); arcRender(); }; }
+    row.append(ic, nm, by); ug.appendChild(row);
+  }
+  // the ladder
+  const ld = $('arcLad'); ld.textContent = '';
+  BOTS.forEach((b, i) => {
+    const bt = document.createElement('button'); bt.type = 'button'; bt.style.setProperty('--c', b.c);
+    const done = !!a.beat[i], lock = i > nx;
+    bt.className = 'bot' + (b.boss ? ' boss' : '') + (done ? ' done' : '') + (i === nx ? ' next' : '') + (lock ? ' lock' : '');
+    const th = document.createElement('span'); th.className = 'th'; th.textContent = MODES[b.gm].icon;
+    const ic = document.createElement('i'); ic.textContent = b.e;
+    const st = document.createElement('span'); st.className = 'st'; st.textContent = done ? '★'.repeat(a.beat[i]) : i === nx ? '▶ FIGHT' : '';
+    bt.append(th, ic, lock ? '???' : b.name, st);
+    bt.onclick = () => { if (lock) { sfx('blip'); toast('BEAT ' + BOTS[nx].name + ' FIRST.'); return; } sfx('blip'); arcVs(i); };
+    ld.appendChild(bt);
+  });
+}
+function arcVs(i) {                                // the matchup card before kickoff
+  if (G.mode !== 'demo') startDemo();
+  const b = BOTS[i], M = MODES[b.gm], box = $('vsBox'); ARC.pick = i; ARC.on = false;
+  $('vsTitle').textContent = (b.boss === 2 ? '👑 FINAL BOSS' : b.boss ? '💀 BOSS' : '🤖 BOT ' + (i + 1)) + ' OF ' + BOTS.length;
+  box.style.setProperty('--c', b.c); box.textContent = '';
+  const ic = document.createElement('i'); ic.textContent = b.e;
+  const tx = document.createElement('div');
+  const nm = document.createElement('div'); nm.className = 'vn'; nm.textContent = b.name;
+  const q = document.createElement('div'); q.className = 'vq'; q.textContent = '"' + b.q + '"';
+  const mods = UPGS.filter(u => b.mod[u.k]).map(u => u.e + '+' + b.mod[u.k]).join(' ');
+  const t1 = document.createElement('div'); t1.className = 'vt'; t1.textContent = M.icon + ' ' + M.name + ' · FIRST TO ' + b.t + (mods ? ' · ' + mods : '');
+  const pu = UPGS.find(u => u.k === b.perk);
+  const t2 = document.createElement('div'); t2.className = 'vt'; t2.textContent = arcStore().beat[i] ? 'BEATEN ' + '★'.repeat(arcStore().beat[i]) + ' · play again for coins' : 'WIN TO UNLOCK: drive as ' + b.name + ' (' + pu.e + ' ' + pu.n + ' +' + arcPerkLv(b) + ')';
+  tx.append(nm, q, t1, t2); box.append(ic, tx);
+  showScreen('scrVs');
+}
+
 /* ================= game state ================= */
 const G = {
   mode: 'demo', epoch: 0, match: null, disp: null,
@@ -1248,6 +1497,7 @@ function nameOf(side) {
   if (G.mode === 'text' && TXT.g) return cleanName(TXT.g.names[side]) || dflt;
   if (G.mode === 'online') { const n = NET.doc && NET.doc.names && cleanName(NET.doc.names[side]); return n || dflt; }
   if (G.mode === 'cpu') return side === 'red' ? 'CPU' : (cleanName(store.names.blue) || 'YOU');
+  if (G.mode === 'arcade') return side === 'red' ? ARC.bot.name : arcDriverName();
   if (G.mode === 'demo') return dflt;
   return cleanName(store.names[side]) || dflt;
 }
@@ -1264,7 +1514,7 @@ function paintIdx(side) {
   for (let j = 0; j < earlier.length; j++) if (i === paintIdx(earlier[j])) { i = (i + 1) % PAINTS.length; j = -1; }
   return i;
 }
-const paintOf = side => PAINTS[paintIdx(side)][1];
+const paintOf = side => G.mode === 'arcade' && ARC.paint[side] ? ARC.paint[side] : PAINTS[paintIdx(side)][1];
 
 /* ================= art: sprites and the lot ================= */
 const MAPS = {
@@ -2280,17 +2530,22 @@ function flyIcons(ox, oy, side) {             // three buttons fan out toward op
 const TR = { key: '', pts: [], hit: null };
 function tracer(a) {                          // dry-run the real physics: the car's path up to its first contact, plus a short glance
   const sp = TYPES[a.car % 3].vmax * a.p, vx = r3(a.dx * sp), vy = r3(a.dy * sp);
-  const arm = armed(), key = G.match.id + ':' + G.match.seq + ':' + a.car + ',' + vx + ',' + vy + (arm ? 'T' : '');
+  const L = arcSight(), arm = armed(), key = G.match.id + ':' + G.match.seq + ':' + a.car + ',' + vx + ',' + vy + (arm ? 'T' : '') + L;
   if (TR.key === key) return TR;
-  const S = makeSim(G.match.bodies, { car: a.car, vx, vy, nitro: arm ? 1 : -1 }, G.match.dm), c = S.b[a.car], pts = [];
-  let hit = null, tail = -1;
-  for (let t = 0; t < 240 && !S.done && tail !== 0; t++) {
-    step(S); pts.push(c.x, c.y);
-    if (tail > 0) tail--;
-    else if (!hit) { const e = S.ev.find(v => v.i === a.car || v.j === a.car); if (e) { hit = [e.x, e.y]; tail = 8; } }
+  const S = makeSim(G.match.bodies, { car: a.car, vx, vy, nitro: arm ? 1 : -1 }, G.match.dm), c = S.b[a.car], bl = S.b[BI], pts = [], bp = [];
+  let hit = null, tail = -1, carDone = false, bn = 0;
+  for (let t = 0; t < 240 + L && !S.done; t++) {
+    step(S);
+    if (!carDone && t < 240) {
+      pts.push(c.x, c.y);
+      if (tail > 0) { if (--tail === 0) carDone = true; }
+      else if (!hit) { const e = S.ev.find(v => v.i === a.car || v.j === a.car); if (e) { hit = [e.x, e.y]; tail = 8; } }
+    } else carDone = true;
+    if (L && bn < L && (bl.vx || bl.vy)) { bp.push(bl.x, bl.y); bn++; }       // arcade SIGHT upgrade: where the ball goes next
     S.ev.length = 0;
+    if (carDone && (!L || bn >= L)) break;
   }
-  TR.key = key; TR.pts = pts; TR.hit = hit; return TR;
+  TR.key = key; TR.pts = pts; TR.hit = hit; TR.bp = bp; return TR;
 }
 function drawTracer(a, skip) {
   const T = tracer(a), P = T.pts, n = P.length >> 1; if (n < 2) return;
@@ -2304,6 +2559,10 @@ function drawTracer(a, skip) {
     ctx.fillRect(x, y, 1, 1);
   }
   if (T.hit) { const hx = Math.round(T.hit[0]), hy = Math.round(T.hit[1]); ctx.globalAlpha = 0.16; ctx.fillRect(hx - 1, hy, 3, 1); ctx.fillRect(hx, hy - 1, 1, 3); }
+  if (T.bp && T.bp.length > 2) {                  // SIGHT: the ball's path, in gold
+    const Q = T.bp, m = Q.length >> 1; ctx.fillStyle = '#ffd23a'; lx = -99; ly = -99;
+    for (let t = 0; t < m; t++) { const x = Math.round(Q[2 * t]), y = Math.round(Q[2 * t + 1]); if (Math.abs(x - lx) + Math.abs(y - ly) < 4) continue; lx = x; ly = y; ctx.globalAlpha = 0.5 * (1 - t / m) + 0.08; ctx.fillRect(x - 0.5, y - 0.5, 1.5, 1.5); }
+  }
   ctx.globalAlpha = 1;
 }
 function dots(x1, y1, x2, y2, col, gap, skip) {
@@ -2725,6 +2984,7 @@ function updateHUD() {
     const tg = $('tg' + el); let tag = '', live = false;
     if (G.mode === 'online') { if (side === NET.side) tag = 'YOU'; else if (NET.side) { live = NET.oppHere; tag = live ? '● ONLINE' : 'AWAY'; } else tag = side.toUpperCase(); }
     else if (G.mode === 'cpu') tag = side === 'red' ? (store.level === 'pro' ? 'PRO' : 'ROOKIE') : 'YOU';
+    else if (G.mode === 'arcade') tag = side === 'red' ? ARC.bot.e + ' ' + (ARC.bot.boss ? 'BOSS' : 'BOT ' + (ARC.idx + 1)) : 'YOU';
     else if (G.mode === 'couch') tag = side === 'blue' ? 'BOTTOM' : 'TOP';
     else if (G.mode === 'text') {
       if (TXT.g && side === TXT.g.me) tag = 'YOU';
@@ -2780,7 +3040,7 @@ function hideFlash() { $('flash').hidden = true; }
 function controller(side) {
   if (G.mode === 'demo') return 'ai';
   if (G.mode === 'couch') return 'human';
-  if (G.mode === 'cpu') return side === 'blue' ? 'human' : 'ai';
+  if (G.mode === 'cpu' || G.mode === 'arcade') return side === 'blue' ? 'human' : 'ai';
   if (G.mode === 'text') return TXT.g && side === TXT.g.me ? 'human' : 'remote';
   return side === NET.side ? 'human' : (isBot(side) && iDrive()) ? 'ai' : 'remote';
 }
@@ -2795,6 +3055,7 @@ function loadMatch(m) {
   hideFlash(); $('rtag').hidden = true;
   if (prev !== m.id && m.seq === 0 && m.v === 2 && modeOf(m.o) && G.mode !== 'demo') later(() => toast(rulesLabel(rulesOfMatch(m)) + '!'), 700);
   if (G.mode === 'couch' || G.mode === 'cpu') { store.saves[G.mode] = G.match; save(); }
+  if (G.mode === 'arcade' && m.seq > 0 && G.match.status === 'play') arcTaunt(G.match);
   if (G.mode === 'online') { store.seen = m.id + ':' + m.seq; save(); }
   if (G.mode === 'text' && TXT.g) { TXT.g.match = G.match; textSave(TXT.g); }
   onTurnStart(); G.hush = false;
@@ -2817,10 +3078,11 @@ function onTurnStart() {
   } else if (ctl === 'ai') {
     G.phase = 'cpu';
     if (G.mode === 'online') setStatus(nm + ' IS LINING UP…', 'A computer player. This phone is running it.');
+    else if (G.mode === 'arcade') setStatus(ARC.bot.name + ' IS LINING UP…', ARC.bot.e + ' ' + ARC.bot.q);
     else if (G.mode !== 'demo') setStatus('CPU IS LINING UP…', 'Running the numbers on every bank shot.');
     else setStatus('ATTRACT MODE', 'Pick a mode to play.');
     const lvl = G.mode === 'online' ? (NET.doc && NET.doc.bots && NET.doc.bots.lvl) : store.level;
-    const cfg = G.mode === 'demo' ? AI.demo : AI[lvl] || AI.pro, mid = m.id, seq = m.seq, ep = G.epoch;
+    const cfg = G.mode === 'demo' ? AI.demo : G.mode === 'arcade' ? ARC.ai : AI[lvl] || AI.pro, mid = m.id, seq = m.seq, ep = G.epoch;
     later(() => aiChoose(m.bodies, m.turn, cfg, m.dm).then(inp => {
       if (ep !== G.epoch || G.match.id !== mid || G.match.seq !== seq || G.phase !== 'cpu') return;
       if (G.mode === 'online' && controller(G.match.turn) !== 'ai') { G.phase = 'wait'; waitStatus(); return; }      // someone else took over the computers meanwhile
@@ -2866,6 +3128,7 @@ function startShot(input, opt) {
   if (opt.human && opt.arm) setStatus('TURBO LAUNCH!', '', true);
   else if (opt.human) setStatus('TAP TURBO NOW!', 'Once per shot. Tap anywhere: the pitch, a ⚡ pad, or the bar.', true);
   else if (G.mode === 'cpu') setStatus('CPU SHOOTS', '');
+  else if (G.mode === 'arcade') setStatus(ARC.bot.name + ' SHOOTS', '');
   else if (G.mode === 'online') setStatus(nameOf(m.turn) + ' SHOOTS', '');
   G.phase = 'roll';
   if (G.mode === 'text' && TXT.g && opt.human) livePub('shot', { mn: TXT.g.mn, seq: m.seq + 1, car: input.car, vx: input.vx, vy: input.vy });
@@ -2906,6 +3169,7 @@ function finishShot() {
   }
   const next = resolveShot(G.match, S, c.input);
   if (next.status === 'over' && (G.mode === 'couch' || G.mode === 'cpu')) { store.rec[G.mode][next.winner]++; save(); }
+  if (next.status === 'over' && G.mode === 'arcade') arcResult(next);
   if (G.mode === 'text' && TXT.g) {
     TXT.g.shots.push({ dm: G.match.dm ? G.match.dm.slice() : undefined, from: G.match.bodies, input: { car: c.input.car, vx: c.input.vx, vy: c.input.vy, nitro: c.input.nitro == null ? -1 : c.input.nitro }, goal: S.goal || null, touch: S.touch || null });
     TXT.g.sent = false; TXT.g.link = ''; TXT.justShot = true;
@@ -3001,18 +3265,20 @@ function showOver() {
   const lab = document.createElement('span'); lab.textContent = 'ALL-TIME'; box.appendChild(lab);
   for (const s of sides) { const sp = document.createElement('span'); sp.style.setProperty('--c', paintOf(s)); const b = document.createElement('b'); b.textContent = nameOf(s); sp.append(b, ' ' + (Number(rec[s]) || 0)); box.appendChild(sp); }
   setStatus('FULL TIME', nameOf(w) + ' takes it.');
+  if (G.mode === 'arcade') arcOver(box);
+  else { $('ovAgain').textContent = '🔁 REMATCH'; $('ovMenu').textContent = '🏠 MAIN MENU'; }
   later(() => showScreen('scrOver'), 900);
 }
 
 /* ================= screens ================= */
-const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText', 'scrApp', 'scrAll'];
+const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText', 'scrApp', 'scrAll', 'scrArc', 'scrVs'];
 function showScreen(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
 function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
 
 function startDemo() {
   G.epoch++; G.mode = 'demo'; G.view = 'blue'; G.match = null; NET.leaveGame(); liveStop();
   loadMatch(newMatch(3, 'blue'));
-  showScreen('scrTitle'); renderTitleModes(); renderGoChips(); if (HOSTED && !TXT.g) refreshGames(false);
+  showScreen('scrTitle'); renderTitleModes(); renderGoChips(); arcTitle(); if (HOSTED && !TXT.g) refreshGames(false);
   loadCounts();
 }
 let setupMode = 'couch', setupLocal = false;      // setupMode is what's being set up: 'couch' (two people, one phone), 'cpu', or 'text'
@@ -3125,7 +3391,7 @@ function restartMatch() {
   if (G.mode === 'online') { netNewMatch('blue'); return; }
   if (G.mode === 'text') { textNewMatch(TXT.g.me); return; }
   const keep = rulesOfMatch(G.match);
-  G.epoch++; G.match = null; loadMatch(newMatch(store.target, 'blue', keep));
+  G.epoch++; G.match = null; loadMatch(newMatch(G.mode === 'arcade' ? ARC.bot.t : store.target, 'blue', keep));
 }
 function rematch() {
   const loser = A_.kind === 'quad' ? nextSide((G.match && G.match.winner) || 'blue') : G.match ? other(G.match.winner || 'red') : 'blue';
@@ -3133,7 +3399,7 @@ function rematch() {
   if (G.mode === 'online') { netNewMatch(loser); return; }
   if (G.mode === 'text') { textNewMatch(loser); return; }
   const keep = rulesOfMatch(G.match);
-  G.epoch++; G.match = null; loadMatch(newMatch(store.target, loser, keep));
+  G.epoch++; G.match = null; loadMatch(newMatch(G.mode === 'arcade' ? ARC.bot.t : store.target, loser, keep));
 }
 
 /* ================= play by text: the game state travels in the link (#m=...), no server ================= */
@@ -4546,13 +4812,13 @@ $('turbo').addEventListener('pointerdown', e => { e.preventDefault(); auInit(); 
 $('stage').addEventListener('pointerdown', e => { if (e.target !== cv && turboReady()) { triggerNitro(); return; } if (e.target !== cv && VID.on && VID.skip) { VID.skip(); return; } if (e.target !== cv && G.phase === 'replay') skipReplay(); });
 
 /* ================= wiring ================= */
-function reactSide() { return G.mode === 'online' ? NET.side : G.mode === 'cpu' ? 'blue' : G.mode === 'text' && TXT.g ? TXT.g.me : G.match.turn; }
+function reactSide() { return G.mode === 'online' ? NET.side : G.mode === 'cpu' || G.mode === 'arcade' ? 'blue' : G.mode === 'text' && TXT.g ? TXT.g.me : G.match.turn; }
 function sendReact(t) {
   if (G.mode === 'demo' || !G.match || !REACTS[t]) return;
   const side = reactSide(); if (!side) return;
   showReact(side, t);
   if (G.mode === 'text' && TXT.g) { TXT.g.taunt = t; TXT.g.link = ''; textSave(TXT.g); }
-  if (G.mode === 'cpu' && Math.random() < 0.5) later(() => showReact('red', REACTS[t][2] === 'r' ? [3, 7, 12, 16][Math.floor(Math.random() * 4)] : [1, 13, 4, 15][Math.floor(Math.random() * 4)]), 1300);
+  if ((G.mode === 'cpu' || G.mode === 'arcade') && Math.random() < 0.5) later(() => showReact('red', REACTS[t][2] === 'r' ? [3, 7, 12, 16][Math.floor(Math.random() * 4)] : [1, 13, 4, 15][Math.floor(Math.random() * 4)]), 1300);
   if (G.mode === 'online' && NET.ref) {
     const n = rid();
     if (NET.room) NET.room.emit('honk', { side, t, n }).catch(() => {});
@@ -4648,7 +4914,7 @@ $('mNo').addEventListener('click', () => { $('mNew').hidden = false; $('mConfirm
 $('mYes').addEventListener('click', () => { hideScreens(); restartMatch(); });
 $('mSound').addEventListener('click', () => { setSound(!store.sound); $('mSound').textContent = (store.sound ? '🔊 SOUND: ON' : '🔇 SOUND: OFF'); $('soundLine').textContent = store.sound ? 'SOUND ON · TAP ANYWHERE TO SKIP REPLAYS' : 'SOUND OFF'; });
 $('mCam').addEventListener('click', () => { store.cam = store.cam === false; save(); $('mCam').textContent = 'CAMERA: ' + (store.cam === false ? 'OFF' : 'ON'); camReset(); });
-$('mQuit').addEventListener('click', () => { startDemo(); });
+$('mQuit').addEventListener('click', () => { if (G.mode === 'arcade') { arcOpen(); return; } startDemo(); });
 $('mSeats').addEventListener('click', () => { renderOnline(); showScreen('scrOnline'); });
 /* JUST TRY IT blinks a few times for someone who hasn't played yet (their first three visits, until they pick anything) */
 { // HOW TO PLAY tips: cycle every few seconds while the title is up; a tap jumps to the next one
@@ -4668,6 +4934,10 @@ $('goLocal').addEventListener('click', () => { triedIt(); auInit(); sfx('blip');
 $('go2').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('go2').click(); } });
 $('go2').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); if (HOSTED) showGames(false); else { showScreen('scrOnline'); netStart(); } });
 $('go4').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); showGames(true); });
+$('goArc').addEventListener('click', () => { triedIt(); auInit(); sfx('blip'); arcOpen(); });
+$('arcBack').addEventListener('click', () => { sfx('blip'); startDemo(); });
+$('vsBack').addEventListener('click', () => { sfx('blip'); arcOpen(); });
+$('vsGo').addEventListener('click', () => { auInit(); arcStart(ARC.pick); });
 $('txBack').onclick = () => startDemo();
 $('txCopy').addEventListener('click', () => {
   const g = TXT.g, url = g && g.link, b = $('txCopy');
@@ -4710,8 +4980,8 @@ for (const S of ['Blue', 'Red', 'Green', 'Gold']) {
 $('onPlay').addEventListener('click', () => { auInit(); if (G.mode === 'online') { hideScreens(); updateHUD(); return; } enterOnline(false); });
 $('onWatch').addEventListener('click', () => enterOnline(true));
 $('onBack').addEventListener('click', () => { if (G.mode === 'online' && NET.side) { hideScreens(); return; } NET.autoEnter = false; if (G.mode === 'online') startDemo(); else showScreen('scrTitle'); });
-$('ovAgain').addEventListener('click', () => { auInit(); rematch(); });
-$('ovMenu').addEventListener('click', () => startDemo());
+$('ovAgain').addEventListener('click', () => { auInit(); if (G.mode === 'arcade') { arcVs(ARC.res && ARC.res.win && ARC.idx + 1 < BOTS.length ? ARC.idx + 1 : ARC.idx); return; } rematch(); });
+$('ovMenu').addEventListener('click', () => { if (G.mode === 'arcade') { arcOpen(); return; } startDemo(); });
 
 /* ================= sizing + loop ================= */
 function fit() {
