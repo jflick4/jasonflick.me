@@ -1059,11 +1059,14 @@ function newMatchQ(target, first, rules) {            // 4-player: k = 4
 function dmgNext(m, S, goal) { return goal ? zeros(m.dm.length) : m.dm.map((x, i) => Math.min(DMG_MAX, x + ((S.dmg && S.dmg[i]) || 0))); }
 /* LAYUP rule: the first shot of your turn has to touch the ball (with any of your cars). Miss it and it's a LAYUP: you shoot again,
    once. m.ly = 1 marks that bonus shot, so a second miss passes the turn as usual. Older phones ignore ly and just pass the turn. */
-const layupOf = (m, S) => !S.goal && !m.ly && !(S.hit && S.hit[m.turn]);
+/* The online store deep-merges each write into the saved match, so a key that is deleted never goes away: ly is always written as 1 or 0 and
+   last.pre as a shot or null (see toWire), and a stale ly only counts when the last shot really was this side's own miss. */
+const isBonus = m => !!m && m.ly === 1 && (!m.last || (m.last.side === m.turn && m.last.seq === m.seq));
+const layupOf = (m, S) => !S.goal && !isBonus(m) && !(S.hit && S.hit[m.turn]);
 function layupNext(m, n, S) {
   if (n.status === 'play' && layupOf(m, S)) { n.turn = m.turn; n.ly = 1; } else delete n.ly;
   // the bonus shot carries the missed first shot (as last.pre) so a phone that only sees the final board can replay both shots
-  if (m.ly && m.last && m.last.side === m.turn && m.last.seq === m.seq) { const pr = JSON.parse(JSON.stringify(m.last)); delete pr.pre; n.last.pre = pr; }
+  if (isBonus(m) && m.last) { const pr = JSON.parse(JSON.stringify(m.last)); delete pr.pre; n.last.pre = pr; }
 }
 function resolveShot(m, S, input) {
   if (m.k === 4) return resolveShotQ(m, S, input);
@@ -1114,7 +1117,9 @@ function validMatch(m) {
 // shared-store wire format: flat number arrays (no arrays inside arrays)
 const flat = a => a.reduce((o, p) => (o.push(p[0], p[1], p[2] || 0), o), []);
 const chunk = a => { const o = []; for (let i = 0; i + 2 < a.length; i += 3) o.push([a[i], a[i + 1], a[i + 2]]); return o; };
-function toWire(m) { const w = JSON.parse(JSON.stringify(m)); w.bodies = flat(m.bodies); if (w.last) { w.last.from = flat(m.last.from); if (m.last.pre && m.last.pre.from) w.last.pre.from = flat(m.last.pre.from); } return w; }
+function toWire(m) { const w = JSON.parse(JSON.stringify(m)); w.bodies = flat(m.bodies); w.ly = isBonus(m) ? 1 : 0;                       // always written: the store merges, so a missing key would keep an old value
+  if (w.last) { w.last.from = flat(m.last.from); if (m.last.pre && m.last.pre.from) w.last.pre.from = flat(m.last.pre.from); else w.last.pre = null; }
+  return w; }
 function fromWire(w) {
   const len = w && w.k === 4 ? 39 : 21;
   if (!w || typeof w !== 'object' || !Array.isArray(w.bodies) || w.bodies.length !== len) return null;
@@ -2806,7 +2811,7 @@ function onTurnStart() {
   const ctl = controller(m.turn), nm = nameOf(m.turn);
   if (ctl === 'human') {
     G.phase = 'aim';
-    const me = (m.ly ? '🏀 LAYUP · ' : '') + (G.mode === 'couch' ? nm + "'S SHOT" : 'YOUR SHOT');
+    const me = (isBonus(m) ? '🏀 LAYUP · ' : '') + (G.mode === 'couch' ? nm + "'S SHOT" : 'YOUR SHOT');
     if (G.mode !== 'couch' && m.seq > 0 && !G.hush) sfx('turn');
     setStatus(me, 'Drag back from a car. Slide to ⚡ for a turbo launch, or tap anywhere once it\'s rolling.');
   } else if (ctl === 'ai') {
@@ -2929,7 +2934,7 @@ function conclude(next, goal, c, touch, after) {
   dmgNote(next);
   const fin = () => { loadMatch(next); if (next.status === 'play') sfx('whistle', 1); if (after) after(); };
   if (goal) celebrate(goal, c, touch, fin);
-  else if (next.ly && next.status === 'play') layupPop(next, fin);
+  else if (isBonus(next) && next.status === 'play') layupPop(next, fin);
   else { G.phase = 'settle'; later(fin, 380); }
 }
 function layupPop(next, done) {                    // missed the ball on the first shot: LAYUP, same player goes again
@@ -3159,7 +3164,7 @@ function movePayload(g) {
   const m = g.match;
   return {
     v: m.v === 2 ? 2 : 1, g: g.gid, k: g.mn, by: g.me[0], n: [g.names.blue, g.names.red], p: [g.paint.blue, g.paint.red], r: [g.rec.blue || 0, g.rec.red || 0], e: Number.isInteger(g.taunt) ? g.taunt : -1,
-    m: { i: m.id, t: m.target, s: [m.score.blue, m.score.red], u: m.turn[0], q: m.seq, o: m.status === 'over' ? 1 : 0, w: m.winner ? m.winner[0] : '', b: flat3(m.bodies), R: m.v === 2 ? [2, m.o | 0] : undefined, D: m.dm || undefined, Y: m.ly ? 1 : undefined },
+    m: { i: m.id, t: m.target, s: [m.score.blue, m.score.red], u: m.turn[0], q: m.seq, o: m.status === 'over' ? 1 : 0, w: m.winner ? m.winner[0] : '', b: flat3(m.bodies), R: m.v === 2 ? [2, m.o | 0] : undefined, D: m.dm || undefined, Y: isBonus(m) ? 1 : undefined },
     L: g.shots.map(x => ({ D: x.dm || undefined, f: flat3(x.from), c: x.input.car, x: q3(x.input.vx), y: q3(x.input.vy), n: x.input.nitro, g: x.goal ? x.goal[0] : '', h: x.touch ? x.touch[0] : '' })),
   };
 }
