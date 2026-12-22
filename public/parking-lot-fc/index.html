@@ -1143,12 +1143,11 @@ const HOP_H = 2.2, HOP_CAR = 1, HOP_BALL = 0.75, HOP_BEACH = 1.3;
 function hopPlan(car, sp) {
   const [k, c] = RU.fc; let n = 0, v = sp;
   while (v > sp * 0.5 && n < 200) { v = v * k - c; n++; }
-  return { n: Math.max(1, n), top: HOP_H * Math.min(1.2, sp / TYPES[car % 3].vmax), z: 0, over: {}, nOver: 0, hit: false, t: 0, x0: 0, y0: 0 };
+  return { n: Math.max(1, n), top: HOP_H * Math.min(1.2, sp / TYPES[car % 3].vmax), z: 0, over: {}, nOver: 0, hit: false, up: false, t: 0, x0: 0, y0: 0 };
 }
 const hopping = S => !!S && !!S.air && S.tick < S.air.n;
 function hopStep(S) {                             // height for this tick
   const A = S.air, o = S.b[S.shot], u = (S.tick + 1) / A.n;
-  if (S.tick === 0 && !S.quiet) S.ev.push({ k: 'hop', c: S.shot, x: o.x, y: o.y });
   A.z = u < 1 ? 4 * A.top * u * (1 - u) : 0;
   if (S.tick + 1 === A.n && !S.quiet) S.ev.push({ k: 'land', c: S.shot, x: o.x, y: o.y, p: A.top });
   o.z = Math.max(A.z, A.nOver ? 0.5 : 0);         // drawing only: resting on a roof while it slides off
@@ -1159,6 +1158,7 @@ const HOP_LEN = 18, HOP_UP = 1, HOP_DOWN = 0.45;
 function hopRate(S, dt) {                         // how fast to run the sim right now (1 = normal)
   if (!hopping(S)) return G.speed;
   const A = S.air, o = S.b[S.shot], f = G.acc * 60, v = Math.sqrt(o.vx * o.vx + o.vy * o.vy) || 1e-6;
+  if (!A.up) { A.up = true; S.ev.push({ k: 'hop', c: S.shot, x: o.x, y: o.y }); handleEvents(S, G.simKind === 'replay'); }      // off the ground on the very first frame
   A.t += dt;
   if (!A.hit && A.t <= HOP_UP + 0.05 && Math.hypot(o.x + o.vx * f - A.x0, o.y + o.vy * f - A.y0) < HOP_LEN) return Math.min(G.speed, HOP_LEN / (60 * HOP_UP) / v);
   if (!A.hit && (A.n - S.tick - f) * v < HOP_LEN) return Math.min(G.speed, HOP_LEN / (60 * HOP_DOWN) / v);
@@ -3134,6 +3134,10 @@ function render() {
     const lo = teamLo(G.match.turn), col = armed() ? '#ffb340' : paintOf(G.match.turn);
     const sc = selCar(); for (let i = lo; i < lo + 3; i++) if (i !== sc && !isDead(G.match.dm, i)) ring(B[i].x, B[i].y, 12, col, f >> 2, true);
   }
+  for (const p of G.parts) if (p.under) { const u = clamp(p.life / p.max, 0, 1); const R = p.r + (1 - u) * 5;
+    if (!wet) { ctx.globalAlpha = 0.6 * u; disc(p.x, p.y, Math.round(R), p.c); continue; }
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R * 1.7); g.addColorStop(0, p.c); g.addColorStop(1, 'rgba(160,155,180,0)'); ctx.globalAlpha = 0.5 * u; ctx.fillStyle = g; ctx.fillRect(p.x - R * 1.7, p.y - R * 1.7, R * 3.4, R * 3.4); }      // jump smoke
+  ctx.globalAlpha = 1;
   const up = G.sim && G.sim.air && B[G.sim.shot].z > 0 ? G.sim.shot : -1;       // a car in the air is drawn over everything it passes
   for (let i = 0; i < NC; i++) if (i !== up) drawCar(i, B[i]);
   if (up >= 0) drawCar(up, B[up]);
@@ -3146,7 +3150,7 @@ function render() {
   drawAimUI(B, f);
   if (G.cpuAim) drawAim(G.cpuAim.car, G.cpuAim.dx, G.cpuAim.dy, G.cpuAim.p, paintOf(sideOf(G.cpuAim.car)), 0.9);
   if ((G.mode === 'online' || G.mode === 'text') && G.phase === 'wait' && NET.ghost) { const g = NET.ghostD || NET.ghost; ring(B[g.car].x, B[g.car].y, 12, paintOf(sideOf(g.car)), f >> 2, true); if (g.p > 0) drawAim(g.car, g.dx, g.dy, g.p, paintOf(sideOf(g.car)), 0.75); }
-  for (const p of G.parts) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
+  for (const p of G.parts) if (!p.under) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
   drawWeather(f);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -3160,6 +3164,11 @@ function burst(x, y, n, cols, speed, life, size = 1, spread = Math.PI * 2, dir =
     G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: life * (0.6 + Math.random() * 0.6), max: life, c: cols[k % cols.length], s: size, drag: 0.9 });
   }
   if (G.parts.length > 500) G.parts.splice(0, G.parts.length - 500);
+}
+function puff(x, y, n, speed, life) {             // a ring of smoke rolling out along the ground, drawn under the cars
+  if (REDUCED) n >>= 1;
+  for (let k = 0; k < n; k++) { const a = (k + Math.random() * 0.8) / n * Math.PI * 2, v = speed * (0.6 + Math.random() * 0.7), l = life * (0.7 + Math.random() * 0.5);
+    G.parts.push({ x: x + Math.cos(a) * 5, y: y + Math.sin(a) * 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: l, max: l, c: ['#b9b3cf', '#8f88a8', '#d9d5e6'][k % 3], s: 2, r: 2.5 + Math.random() * 2, drag: 0.93, under: true }); }
 }
 function damageOf(i) {                          // levels now: what the match says, plus what this shot has done so far
   const dm = G.match && G.match.dm; if (!RU.dmg || !dm) return 0;
@@ -3210,8 +3219,8 @@ function handleEvents(S, replay) {
       G.shake += 9; dctx.fillStyle = 'rgba(6,4,6,0.75)'; dctx.beginPath(); dctx.arc(e.x, e.y, 15, 0, Math.PI * 2); dctx.fill();
       if (!replay) setStatus('KABOOM!', '', true);
     }
-    else if (e.k === 'hop') { sfx('hop', e.x); buzz(15); burst(e.x, e.y, 14, ['#5fd4ff', '#ffffff', '#8b84b0'], 1.6, 16); }
-    else if (e.k === 'land') { sfx('wall', 1.5 + e.p, e.x, false); burst(e.x, e.y, 16, ['#8b84b0', '#cfc8ea', '#5c5866'], 1.5, 18, 2); G.skid[e.c] = 12; G.shake += e.p; if (e.p > 1) buzz(20); }
+    else if (e.k === 'hop') { sfx('hop', e.x); buzz(15); puff(e.x, e.y, 18, 1.3, 55); burst(e.x, e.y, 14, ['#5fd4ff', '#ffffff', '#8b84b0'], 1.6, 16); }
+    else if (e.k === 'land') { sfx('wall', 1.5 + e.p, e.x, false); puff(e.x, e.y, 10 + Math.round(6 * e.p), 1.1 + 0.4 * e.p, 45); burst(e.x, e.y, 16, ['#8b84b0', '#cfc8ea', '#5c5866'], 1.5, 18, 2); G.skid[e.c] = 12; G.shake += e.p; if (e.p > 1) buzz(20); }
     else if (e.k === 'dent') { burst(e.x, e.y, 12, ['#ff7a2a', '#ffd23a', '#ffffff'], 2.6, 22, 2); G.shake += e.p * 0.2; }
     else if (e.k === 'nitro') { sfx('nitro', S.b[e.i].x); G.flame[e.i] = 26; G.skid[e.i] = 18; G.shake += 1.5; if (!replay) setStatus('NITRO!', '', true); }
   }
