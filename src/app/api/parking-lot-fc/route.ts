@@ -20,7 +20,8 @@ import { tcpUrl } from "./redis-url";
 import { get as blobGet, put as blobPut, del as blobDel } from "@vercel/blob";
 import { promises as fs } from "fs";
 import { after } from "next/server";
-import { randomInt } from "crypto";
+import { createHash, randomInt } from "crypto";
+import { LOG_KEY, LOG_KEEP, LOG_TTL, cleanBatch, readBatches, summarize, visits } from "./log";
 import { planNotes, sendJobs, getVapid, cleanSub, SUB_KEY, SUB_TTL, type PushJob } from "./push";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -36,6 +37,25 @@ const PID_RE = /^[a-z0-9]{8,32}$/;
 const CH = (id: string) => "plfc:ch:" + id;
 const IDX = "plfc:idx";                          // sorted set of every game, scored by its last write (ms): the lobby list reads this instead of scanning
 const STAT = "plfc:stat";                        // lifetime counters: started (a match's first shot) and finished (a match won)
+// A pid is the only proof of who somebody is (there is no login), so it never leaves the server except to its own phone.
+// Everyone else sees an alias: always the same for one player, useless for playing as them (PID_RE rejects it).
+const alias = (pid: string) => "x_" + createHash("sha256").update("plfc-alias:" + pid).digest("hex").slice(0, 24);
+const seenBy = (holder: Json, me: string): Json => (typeof holder === "string" && holder && holder !== "cpu" && holder !== me ? alias(holder) : holder);
+function docFor(doc: Obj | null, me: string): Obj | null {
+  if (!doc) return doc;
+  const d: Obj = { ...doc };
+  if (isObj(d.seats)) d.seats = Object.fromEntries(Object.entries(d.seats).map(([k, v]) => [k, seenBy(v, me)]));
+  if (isObj(d.bots) && "drv" in d.bots) d.bots = { ...d.bots, drv: seenBy(d.bots.drv, me) };
+  return d;
+}
+/* What a player may write about seats: sit down themselves, stand up, or add and remove a computer. Never move somebody else. */
+function ownSeats(src: Obj, cur: Obj, me: string): void {
+  if (isObj(src.seats)) src.seats = Object.fromEntries(Object.entries(src.seats).filter(([k, v]) => {
+    const c = cur[k] ?? null, free = c === null || c === "cpu" || c === me;
+    return v === me || ((v === null || v === "cpu") && free);
+  }));
+  if (isObj(src.bots) && "drv" in src.bots && src.bots.drv !== me) { const b = { ...src.bots }; delete b.drv; src.bots = b; }
+}
 const pubCmd = (id: string, msg: Obj): string[] => ["PUBLISH", CH(id), JSON.stringify(msg)];
 
 function store(): Store | null {
@@ -230,6 +250,7 @@ async function ensureSeed(R: Store): Promise<void> {
   seeded = true;
 }
 const clean16 = (s: unknown) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 16);
+const RUDE = /H[I1]TLER|NAZI|\bKKK\b|N[I1]GG|FAGG?OT|\bRAPE|CUNT|FUCK|SH[I1]T/i;      // not on the public list; the seat's colour is shown instead
 const SIDES_OF = (quad: boolean) => (quad ? ["blue", "red", "green", "gold"] : ["blue", "red"]);
 /* One lobby row from a stored game. No ids of people, only what the board shows: who sits where, whose move it is, how it stands. */
 function lobbyRow(gid: string, at: number, h: unknown[]): Obj | null {
@@ -239,7 +260,7 @@ function lobbyRow(gid: string, at: number, h: unknown[]): Obj | null {
   const who = sides.map((sd) => {
     const v = S[sd];
     if (v === "cpu") return { n: "CPU", c: "c" };
-    if (typeof v === "string" && v) return { n: clean16(N[sd]) || sd.toUpperCase(), c: "h" };
+    if (typeof v === "string" && v) { const n = clean16(N[sd]); return { n: n && !RUDE.test(n) ? n : sd.toUpperCase(), c: "h" }; }
     return { n: "", c: "-" };
   });
   let done = isObj(rec) ? Object.values(rec).reduce<number>((a, v) => a + (typeof v === "number" && v > 0 ? v : 0), 0) : 0;
@@ -283,20 +304,20 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
         const pj = JSON.stringify({ p: isObj(b.pres) ? b.pres : {}, at: now });
         if (pj.length > 2048) return [400, { error: "presence too big" }];
         cmds.push(["HSET", K, "p:" + pid, pj]);
-        cmds.push(pubCmd(id, { t: "pres2", pid, pres: isObj(b.pres) ? b.pres : {}, at: now }));
+        cmds.push(pubCmd(id, { t: "pres2", pid: alias(pid), pres: isObj(b.pres) ? b.pres : {}, at: now }));
       }
       cmds.push(["HGETALL", K]);
       const out = await pipe(R, cmds);
       const h = toObj(out[out.length - 1]);
       const v = Number(h.v || 0);
       const ev: Obj[] = [], peers: Obj[] = [];
-      const resp: Obj = { v, now, ev, peers };
-      if (v !== b.v) resp.doc = docOf(h);
+      const resp: Obj = { v, now, you: alias(pid), ev, peers };
+      if (v !== b.v) resp.doc = docFor(docOf(h), pid);
       for (const k of Object.keys(h)) {
-        if (k.startsWith("e:")) { const e = parse(h[k]); if (isObj(e)) ev.push(e); }
+        if (k.startsWith("e:")) { const e = parse(h[k]); if (isObj(e)) ev.push({ ...e, from: seenBy(e.from, pid) }); }
         else if (k.startsWith("p:")) {
           const p = parse(h[k]);
-          if (isObj(p) && typeof p.at === "number" && now - p.at < 60000) peers.push({ pid: k.slice(2), pres: p.p, at: p.at });
+          if (isObj(p) && typeof p.at === "number" && now - p.at < 60000) peers.push({ pid: seenBy(k.slice(2), pid), pres: p.p, at: p.at });
         }
       }
       ev.sort((x, y) => Number(x.n) - Number(y.n));
@@ -304,12 +325,17 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
     }
     case "get": {
       const h = toObj((await pipe(R, [["HGETALL", K]]))[0]);
-      return [200, { v: Number(h.v || 0), doc: docOf(h) }];
+      return [200, { v: Number(h.v || 0), doc: docFor(docOf(h), pid) }];
     }
     case "set":
     case "update": {
       const src = b.op === "set" ? b.doc : b.patch;
       if (!isObj(src) || JSON.stringify(src).length > 24000) return [400, { error: "bad document" }];
+      // Only someone sitting in the game, or sitting down with this very write, may change it.
+      const now0 = parse(((await pipe(R, [["HGET", K, "d:seats"]]))[0] as string | null) ?? null), held: Obj = isObj(now0) ? now0 : {};
+      ownSeats(src, held, pid);
+      const sits = Object.values(held).includes(pid) || (isObj(src.seats) && Object.values(src.seats).includes(pid));
+      if (!sits || (b.op === "set" && isObj(now0) && !Object.values(held).includes(pid))) return [403, { error: "not in this game" }];
       const keys = Object.keys(src).filter((k) => DOC_KEYS.includes(k));
       const next: Obj = {};
       let before: { match: Json; seats: Json } | null = null;
@@ -329,7 +355,7 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
       for (const k of Object.keys(next)) fields.push("d:" + k, JSON.stringify(next[k]));
       const real = !id.startsWith("selftest");
       if (real) await ensureSeed(R);
-      const out = await pipe(R, [["HSET", K, ...fields], ["HINCRBY", K, "v", 1], ["EXPIRE", K, TTL], ["HGETALL", K], pubCmd(id, { t: "doc", pid }), ...(real ? [["ZADD", IDX, now, id]] : [])]);
+      const out = await pipe(R, [["HSET", K, ...fields], ["HINCRBY", K, "v", 1], ["EXPIRE", K, TTL], ["HGETALL", K], pubCmd(id, { t: "doc", pid: alias(pid) }), ...(real ? [["ZADD", IDX, now, id]] : [])]);
       const h = toObj(out[3]);
       const doc = docOf(h);
       if (real && before && doc && isObj(before.match) && isObj(doc.match)) {          // lifetime counters: a match's first shot, and a match ending
@@ -339,7 +365,13 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
         if (bump.length) await pipe(R, bump).catch(() => {});
       }
       if (before && doc && jobs) jobs.push(...planNotes({ gid: id, writer: pid, oldMatch: isObj(before.match) ? before.match : null, oldSeats: isObj(before.seats) ? before.seats : null, doc, hash: h, now }));
-      return [200, { v: Number(h.v || 0), doc }];
+      return [200, { v: Number(h.v || 0), doc: docFor(doc, pid) }];
+    }
+    case "log": {                                  // anonymous usage events (see log.ts); pid here is a throwaway visit id, not the player's
+      const line = cleanBatch(b.ev, pid, now);
+      if (!line) return [400, { error: "bad log" }];
+      await pipe(R, [["RPUSH", LOG_KEY, line], ["LTRIM", LOG_KEY, -LOG_KEEP, -1], ["EXPIRE", LOG_KEY, LOG_TTL]]);
+      return [200, { ok: true }];
     }
     case "push_key": {
       return [200, { key: (await getVapid((c) => pipe(R, c))).pub }];
@@ -391,7 +423,7 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
         ["HSET", K, "e:" + n, JSON.stringify({ n, t: now, topic: b.topic, data, from: pid })],
         ["HDEL", K, "e:" + (n - 24), "e:" + (n - 25), "e:" + (n - 26)],
         ["EXPIRE", K, TTL],
-        pubCmd(id, { t: "ev", n, at: now, topic: b.topic, data, from: pid }),
+        pubCmd(id, { t: "ev", n, at: now, topic: b.topic, data, from: alias(pid) }),
       ]);
       return [200, { n }];
     }
@@ -559,12 +591,13 @@ async function selftest(R: Store): Promise<Obj> {
   const pid = "selftestpid01", steps: string[] = [];
   const step = async (name: string, b: Obj) => { const [code, r] = await run(R, { id, pid, ...b }); steps.push(name + ":" + code); return r; };
   await step("set", { op: "set", doc: { v: 1, seats: { blue: pid, red: null }, match: { seq: 0 } } });
-  const u = await step("update", { op: "update", patch: { seats: { red: "otherpid1" } } });
+  const u = await step("update", { op: "update", pid: "otherpid1", patch: { seats: { red: "otherpid1" } } });
+  await step("stranger", { op: "update", pid: "strangerpid1", patch: { match: { seq: 9 } } });                       // must be refused (403)
   await step("emit", { op: "emit", topic: "honk", data: { t: 1 } });
   const p = await step("poll", { op: "poll", v: -1, pres: { side: "blue" } });
   await pipe(R, [["DEL", "plfc:g:" + id]]);
   const seats = isObj(u.doc) && isObj(u.doc.seats) ? u.doc.seats : {};
-  const ok = seats.blue === pid && seats.red === "otherpid1" && Array.isArray(p.ev) && p.ev.length === 1 && Array.isArray(p.peers) && p.peers.length === 1;
+  const ok = seats.blue === alias(pid) && seats.red === "otherpid1" && steps.includes("stranger:403") && Array.isArray(p.ev) && p.ev.length === 1 && Array.isArray(p.peers) && p.peers.length === 1;
   return { ok, steps };
 }
 
@@ -650,6 +683,15 @@ export async function GET(request: Request) {
       const body = await lobby(R);
       return replyCached(q.get("games") ? body : { ok: true, started: body.started, finished: body.finished });
     } catch (e) { return reply(502, { ok: false, error: String((e as Error).message || e).slice(0, 200) }); }
+  }
+  if ((q.get("usage") || q.get("log")) && R) {
+    const full = !!q.get("log"), key = process.env.PLFC_LOG_KEY || "";
+    if (full && (key.length < 16 || request.headers.get("x-log-key") !== key)) return reply(403, { ok: false, error: "needs the log key" });
+    const days = Math.min(30, Math.max(1, Math.floor(Number(q.get("days"))) || 7));
+    try {
+      const list = readBatches((await pipe(R, [["LRANGE", LOG_KEY, 0, -1]]))[0], Date.now() - days * 24 * 3600 * 1000);
+      return full ? reply(200, { ok: true, days, visits: visits(list) }) : replyCached(summarize(list, days));
+    } catch { return reply(502, { ok: false, error: "store unavailable" }); }
   }
   if (q.get("diag")) {
     // Names only, never values: which settings look like a Redis/Upstash connection?

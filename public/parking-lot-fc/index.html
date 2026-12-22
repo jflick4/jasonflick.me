@@ -973,6 +973,41 @@ const nextSide = s => SIDES[(SIDES.indexOf(s) + 1) % SIDES.length];
 const r3 = v => Math.round(v * 1000) / 1000;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rid = () => Math.random().toString(36).slice(2, 10);
+/* the name to join a game with: what they last joined as, else the name they typed when they set up a game of their own */
+const joinNameOf = () => cleanName(store.joinName) || (store.nameSet ? cleanName(store.names.blue) : '');
+/* ---- anonymous usage log (web build only): screens, games, shots, leaving, errors. No names, player ids or game ids are sent:
+   `sid` is a random id for this browser tab only. Sent in small batches; it never gets in the way of play. ---- */
+const LOG = { q: [], t0: Date.now(), timer: 0, bad: 0, errs: 0, scr: '', game: '', live: false, aimAt: 0, sid: '' };
+function logSid() {
+  if (LOG.sid) return LOG.sid;
+  let s = ''; try { s = sessionStorage.getItem('plfc.sid') || ''; } catch (e) {}
+  if (!/^[a-z0-9]{16}$/.test(s)) { s = (rid() + rid() + rid()).slice(0, 16).padEnd(16, '0'); try { sessionStorage.setItem('plfc.sid', s); } catch (e) {} }
+  return (LOG.sid = s);
+}
+function logEv(k, o) {
+  try {
+    if (!HOSTED || LOG.bad > 2 || navigator.globalPrivacyControl) return;
+    LOG.q.push(Object.assign({ k, t: Math.round((Date.now() - LOG.t0) / 1000) }, o));
+    if (LOG.q.length >= 25) logSend(); else if (!LOG.timer) LOG.timer = setTimeout(logSend, 15000);
+  } catch (e) {}
+}
+function logSend(leaving) {
+  clearTimeout(LOG.timer); LOG.timer = 0;
+  if (!LOG.q.length) return;
+  const body = JSON.stringify({ id: 'usagelog', pid: logSid(), op: 'log', ev: LOG.q.splice(0, 40) }), url = window.PLFC_API || '/api/game';
+  try {
+    if (leaving === true && navigator.sendBeacon) { navigator.sendBeacon(url, new Blob([body], { type: 'application/json' })); return; }
+    fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', keepalive: true, body }).then(r => { if (r.ok) LOG.bad = 0; else LOG.bad++; }, () => { LOG.bad++; });
+  } catch (e) {}
+}
+const logGame = m => ({ m: G.mode, th: MODES[m.v === 2 ? modeOf(m.o) : 0].key || 'lot', q: m.k === 4 ? 1 : 0, n: m.seq });
+function logErr(msg, line) { if (LOG.errs++ < 5) logEv('err', { msg: String(msg || 'error').replace(/https?:\S+/g, 'url').slice(0, 140), ln: Number(line) || 0 }); }
+window.addEventListener('error', e => { if (e.message) logErr(e.message, e.lineno); });
+window.addEventListener('unhandledrejection', e => { const r = e.reason; logErr('promise: ' + ((r && r.message) || r)); });
+function logAway() { if (LOG.away) return; LOG.away = true; logEv('away', Object.assign({ sc: LOG.scr }, G.match && G.mode !== 'demo' ? Object.assign(logGame(G.match), { ph: G.phase }) : {})); logSend(true); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) logAway(); else if (LOG.away) { LOG.away = false; logEv('back'); } });
+window.addEventListener('pagehide', logAway);
+window.addEventListener('pageshow', e => { if (e.persisted) LOG.away = false; });
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const segList = fn => { const s = []; fn((x1, y1, x2, y2) => s.push({ x1, y1, x2, y2, dx: x2 - x1, dy: y2 - y1, l2: (x2 - x1) ** 2 + (y2 - y1) ** 2 })); return s; };
@@ -3451,6 +3486,7 @@ function loadMatch(m) {
   if (G.mode === 'arcade' && m.seq > 0 && G.match.status === 'play') arcTaunt(G.match);
   if (G.mode === 'online') { store.seen = m.id + ':' + m.seq; save(); }
   if (G.mode === 'text' && TXT.g) { TXT.g.match = G.match; textSave(TXT.g); }
+  if (G.mode !== 'demo' && LOG.game !== m.id) { LOG.game = m.id; LOG.live = m.status === 'play'; if (LOG.live) logEv('game', Object.assign(logGame(m), { r: m.seq > 0 ? 1 : 0 })); }
   onTurnStart(); G.hush = false;
   if (!$('scrMenu').hidden && MENU_FROM === 'game') renderMenuRules();
   if (G.queued) { const q = G.queued; G.queued = null; netApplyMatch(q); }
@@ -3461,11 +3497,12 @@ function onTurnStart() {
   if (m.status === 'over') {
     G.phase = 'over';
     if (G.mode === 'demo') { later(() => loadMatch(newMatch(3, other(m.winner))), 2600); setStatus('FULL TIME', ''); return; }
+    if (LOG.live) { LOG.live = false; const mySide = G.mode === 'online' ? NET.side : G.mode === 'text' ? TXT.g && TXT.g.me : 'blue'; logEv('over', Object.assign(logGame(m), G.mode === 'couch' || !mySide ? {} : { won: m.winner === mySide ? 1 : 0 })); }
     showOver(); return;
   }
   const ctl = controller(m.turn), nm = nameOf(m.turn);
   if (ctl === 'human') {
-    G.phase = 'aim';
+    G.phase = 'aim'; LOG.aimAt = performance.now();
     const me = (isBonus(m) ? '🏀 LAYUP · ' : '') + (G.mode === 'couch' ? nm + "'S SHOT" : 'YOUR SHOT');
     if (G.mode !== 'couch' && m.seq > 0 && !G.hush) sfx('turn');
     setStatus(me, 'Drag back from a car. Slide to ⚡ for a turbo launch, or tap anywhere once it\'s rolling.');
@@ -3516,7 +3553,7 @@ function cpuAimThenShoot(inp) {
 }
 function startShot(input, opt) {
   const m = G.match, from = m.bodies, S = makeSim(from, input, m.dm);
-  G.shotCtx = { input: { ...input }, from, dm: m.dm, remote: false, human: !!opt.human, seq: m.seq + 1 };
+  G.shotCtx = { input: { ...input }, from, dm: m.dm, remote: false, human: !!opt.human, seq: m.seq + 1, aimed: Math.min(600, (performance.now() - LOG.aimAt) / 1000) };
   G.skid.fill(0); G.flame.fill(0);
   sfx('rev', Math.hypot(input.vx, input.vy) / TYPES[input.car % 3].vmax, from[input.car][0]);
   if (opt.human && opt.arm) setStatus('TURBO LAUNCH!', '', true);
@@ -3554,6 +3591,13 @@ function triggerNitro() {
   if (G.mode === 'text' && TXT.g) livePub('nitro', { mn: TXT.g.mn, seq: G.shotCtx.seq, tick: t });
   if (G.mode === 'online' && NET.room) NET.room.emit('nitro', { mid: G.match.id, seq: G.shotCtx.seq, tick: t }).catch(() => {});
 }
+function logShot(m, S, c) {                     // one line per shot a person takes: which car, how hard, did it reach the ball, how long they aimed
+  try {
+    const own = m.k === 4 ? S.goal === m.turn : !!S.goal && S.goal !== m.turn;
+    logEv('shot', Object.assign(logGame(m), { car: TYPES[c.input.car % 3].name, p: Math.hypot(c.input.vx, c.input.vy) / TYPES[c.input.car % 3].vmax, hit: S.hit && S.hit[m.turn] ? 1 : 0,
+      g: !S.goal ? 0 : own ? -1 : 1, nit: c.input.nitro != null && c.input.nitro >= 0 ? 1 : 0, ly: isBonus(m) ? 1 : 0, aim: c.aimed }));
+  } catch (e) {}
+}
 function finishShot() {
   const S = G.sim, c = G.shotCtx;
   if (c.remote) {
@@ -3561,6 +3605,7 @@ function finishShot() {
     if (!m || m.seq !== c.seq) { G.phase = 'sync'; setStatus('SYNCING…', 'Waiting for the saved result.'); return; }
     G.pendingAuth = null; concludeRemote(m, S.touch); return;
   }
+  if (c.human) logShot(G.match, S, c);
   const next = resolveShot(G.match, S, c.input);
   if (next.status === 'over' && (G.mode === 'couch' || G.mode === 'cpu')) { store.rec[G.mode][next.winner]++; save(); }
   if (next.status === 'over' && G.mode === 'arcade') arcResult(next);
@@ -3667,10 +3712,13 @@ function showOver() {
 
 /* ================= screens ================= */
 const SCREENS = ['scrTitle', 'scrSetup', 'scrOnline', 'scrMenu', 'scrOver', 'scrText', 'scrApp', 'scrAll', 'scrArc', 'scrVs', 'scrFr', 'scrProf'];
-function showScreen(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
-function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
+function showScreen(id) { for (const s of SCREENS) $(s).hidden = s !== id; logScr(id.slice(3).toLowerCase()); }
+function hideScreens() { for (const s of SCREENS) $(s).hidden = true; logScr('pitch'); }
+function logScr(sc) { if (LOG.scr !== sc) { LOG.scr = sc; logEv('scr', { sc }); } }
 
 function startDemo() {
+  if (LOG.live && G.match && G.mode !== 'demo') logEv('quit', logGame(G.match));
+  LOG.live = false; LOG.game = '';
   G.epoch++; G.mode = 'demo'; G.view = 'blue'; G.match = null; NET.leaveGame(); liveStop();
   loadMatch(newMatch(3, 'blue'));
   showScreen('scrTitle'); renderTitleModes(); renderGoChips(); arcTitle(); if (HOSTED && !TXT.g) refreshGames(false);
@@ -4653,18 +4701,21 @@ async function claimSeat(side, force) {
     NET.autoEnter = true;
     if (!snap.exists) {
       const each = f => Object.fromEntries(sides.map(sd => [sd, f(sd)]));
-      const mine = cleanName(side === 'blue' ? (store.nameSet ? store.names.blue : '') : (store.joinName || '')) || side.toUpperCase();
+      const typed = cleanName($('onJoinName').value); if (typed) { store.joinName = typed; save(); }
+      const mine = typed || (side === 'blue' && store.nameSet && cleanName(store.names.blue)) || joinNameOf() || side.toUpperCase();
       await NET.ref.set({ v: 1, seats: each(sd => (sd === side ? NET.me : null)), names: quad ? each(sd => (sd === side ? mine : sd.toUpperCase())) : { blue: side === 'blue' ? mine : 'FRIEND', red: side === 'red' ? mine : 'FRIEND' }, paint: quad ? each(sd => PAINT_DFLT[sd]) : { blue: store.paint.blue, red: PAINT_DFLT.red }, record: each(() => 0), match: toWire(newMatchFor(quad, 'blue')), taunt: null });
     } else {
       const d = snap.data() || {}, s = d.seats || {};
       if (s[side] && s[side] !== NET.me && s[side] !== 'cpu' && !force) { NET.autoEnter = false; toast('THAT SEAT IS TAKEN.'); return; }
       const seats = { [side]: NET.me }; for (const sd of sides) if (sd !== side && s[sd] === NET.me) seats[sd] = null;
-      const patch = { seats }, jn = cleanName($('onJoinName').value || store.joinName);
-      if (jn) { store.joinName = jn; save(); }
+      const patch = { seats }, jn = cleanName($('onJoinName').value) || joinNameOf();
+      if (jn) { store.joinName = jn; if (!store.nameSet) { store.names.blue = jn; store.nameSet = true; } save(); }
       if (jn && !s[side] || s[side] === 'cpu') patch.names = { [side]: jn || side.toUpperCase() };                  // a person takes an open seat, or a computer's: their name goes on it
       if (!fromWire(d.match)) patch.match = toWire(newMatchFor(quad, 'blue')); if (!fromWire(d.match)) patch.match = toWire(newMatchFor(quad, 'blue'));
       await NET.ref.update(patch);
     }
+    logEv('join', { host: snap.exists ? 0 : 1, q: quad ? 1 : 0, nm: joinNameOf() ? 1 : 0 });
+    if (snap.exists) setTimeout(() => alertNudge('join'), 1800);      // a guest is about to wait for their turn: the moment to offer a buzz
   } catch (e) { NET.autoEnter = false; toast("COULDN'T TAKE THE SEAT. ONLINE NEEDS EDITOR ACCESS TO THIS PAGE."); }
 }
 function enterOnline(watch) {
@@ -4700,7 +4751,7 @@ function renderOnline() {
   $('onCard').classList.toggle('lobby4', quad && !full);
   $('onShareLab').textContent = quad ? 'SEND THIS LINK TO THE OTHER THREE' : 'SEND THIS LINK TO YOUR FRIEND';
   $('onJoin').hidden = !(HOSTED && st === 'ready' && !NET.side && open > 0 && !(quad && !d));
-  if (!$('onJoin').hidden && document.activeElement !== $('onJoinName')) $('onJoinName').value = $('onJoinName').value || cleanName(store.joinName);
+  if (!$('onJoin').hidden && document.activeElement !== $('onJoinName')) $('onJoinName').value = $('onJoinName').value || joinNameOf();
   const dm0 = d && fromWire(d.match), canEdit = !dm0 ? st === 'ready' : !!NET.side && dm0.seq === 0 && dm0.status === 'play';
   $('onRules').hidden = !(HOSTED && seatUI && (dm0 || st === 'ready'));
   if (!$('onRules').hidden) renderModes($('onRules'), dm0 ? rulesOfMatch(dm0) : pickRules(store.rules), k => { pickMode(k); if (dm0) netSetRules(modeRules(k)); else renderOnline(); }, { locked: !canEdit, note: '' });
@@ -4746,6 +4797,7 @@ function newQuadGame() {
   store.lastGameQ = gid; store.autoClaim = gid; rememberGame(gid, { q: 1, st: 'WAITING · 1 OF 4', go: false }); openGame(gid, true);
 }
 async function shareLink(btn) {
+  logEv('share', { q: netQuad() ? 1 : 0 });
   const url = rivalryLink(), text = netQuad() ? 'Join my 4-player Parking Lot FC game. Tap a seat to get in:' : 'Play me at Parking Lot FC. Tap the link to join:';
   try { if (navigator.share) { await navigator.share({ title: 'Parking Lot FC', text, url }); setTimeout(() => alertNudge('invite'), 600); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); toast('LINK COPIED. PASTE IT IN A TEXT.'); setTimeout(() => alertNudge('invite'), 2500); }
@@ -4773,7 +4825,7 @@ function hostedCaps(gid) {
     if (!r.ok) throw { code: r.status === 503 ? 'no_store' : r.status === 400 ? 'invalid_argument' : 'unavailable', message: (j && j.error) || String(r.status) };
     return j;
   };
-  const S = { v: -1, doc: null, docL: [], errL: [], evL: {}, peerL: [], pres: {}, presDirty: true, presAt: 0, seen: new Set(), t0: null, timer: 0, nextAt: 0, busy: false, opp: false, fails: 0, dead: false, pm: {}, es: null, sse: false, noSse: 0, lastMsg: 0 };
+  const S = { v: -1, doc: null, docL: [], errL: [], evL: {}, peerL: [], pres: {}, presDirty: true, presAt: 0, seen: new Set(), t0: null, timer: 0, nextAt: 0, busy: false, opp: false, fails: 0, dead: false, pm: {}, you: '', es: null, sse: false, noSse: 0, lastMsg: 0 };
   const snap = () => ({ id: 'main', exists: !!S.doc, data: () => (S.doc ? JSON.parse(JSON.stringify(S.doc)) : undefined), metadata: { fromCache: false, hasPendingWrites: false } });
   const take = j => { if (j && typeof j.v === 'number' && 'doc' in j && (S.v < 0 || j.v > S.v)) { S.v = j.v; S.doc = j.doc || null; const sn = snap(); S.docL.forEach(f => { try { f(sn); } catch (e) {} }); } };
   const schedule = ms => { if (S.dead) return; const at = performance.now() + ms; if (S.timer && S.nextAt <= at) return; clearTimeout(S.timer); S.nextAt = at; S.timer = setTimeout(() => { S.timer = 0; poll(); }, ms); };
@@ -4799,6 +4851,7 @@ function hostedCaps(gid) {
       S.lastMsg = Date.now();
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (!m || typeof m !== 'object') return;
+      if (m.t === 'ev' || m.t === 'pres2' || m.t === 'doc') { if (!S.you) return; if (m.from === S.you) m.from = pid; if (m.pid === S.you) m.pid = pid; }      // the stream names people by alias; until the first poll says which one is me, that poll brings the news instead
       if (m.t === 'ev') deliverEv({ n: m.n, t: m.at, topic: m.topic, data: m.data, from: m.from });
       else if (m.t === 'pres2') { if (m.pid !== pid) { S.pm[m.pid] = { pres: m.pres, seen: Date.now() }; emitPeers(); } }
       else if (m.t === 'doc') { if (m.pid !== pid) schedule(0); }
@@ -4815,6 +4868,7 @@ function hostedCaps(gid) {
       const j = await call({ op: 'poll', v: S.v, pres: sendPres ? S.pres : undefined });
       if (sendPres) { S.presDirty = false; S.presAt = performance.now(); }
       S.fails = 0;
+      if (j.you) S.you = j.you;
       if (S.t0 == null) S.t0 = j.now - 1000;
       take(j);
       for (const e of j.ev || []) deliverEv(e);
@@ -4985,16 +5039,16 @@ function alertNudge(why) {                               // after you send the l
   if (!can) return;
   const n = store.nudges || 0, last = store.nudgeAt || 0;
   if (n >= 4 || Date.now() - last < 2 * 24 * 3600 * 1000) return;
-  store.nudges = n + 1; store.nudgeAt = Date.now(); save();
-  $('nudge').firstElementChild.textContent = why === 'invite' ? "Buzz me when they join and when it's my turn?" : "Want a buzz when it's your turn?";
+  store.nudges = n + 1; store.nudgeAt = Date.now(); save(); logEv('alert', { a: 'offered after ' + why });
+  $('nudge').firstElementChild.textContent = why === 'join' ? "You're in! Want a buzz when it's your turn?" : why === 'invite' ? "Buzz me when they join and when it's my turn?" : "Want a buzz when it's your turn?";
   $('nudge').hidden = false; $('nudgeGo').textContent = pushOK() ? 'TURN ON ALERTS' : 'HOW';
   clearTimeout(alertNudge.t); alertNudge.t = setTimeout(() => { $('nudge').hidden = true; }, 20000);
 }
-$('nudgeNo').addEventListener('click', () => { $('nudge').hidden = true; store.nudges = 9; save(); });
+$('nudgeNo').addEventListener('click', () => { $('nudge').hidden = true; store.nudges = 9; save(); logEv('alert', { a: 'dismissed' }); });
 $('nudgeGo').addEventListener('click', async () => {
   auInit(); sfx('blip'); $('nudge').hidden = true;
-  if (!pushOK()) { openApp('nudge'); return; }
-  try { await alertsOn(); toast('ALERTS ON. WE\'LL BUZZ YOU.'); } catch (e) { toast(appErr(e)); }
+  if (!pushOK()) { logEv('alert', { a: 'install guide' }); openApp('nudge'); return; }
+  try { await alertsOn(); logEv('alert', { a: 'turned on' }); toast('ALERTS ON. WE\'LL BUZZ YOU.'); } catch (e) { logEv('alert', { a: e && e.message === 'denied' ? 'blocked' : 'failed' }); toast(appErr(e)); }
 });
 /* iPhone opens every link in Safari, never in the Home Screen app, so the app gets its own way in: paste the link you were texted */
 function gameFromText(t) { const m = /[?&]g=([a-z0-9]{6,24})\b/.exec(String(t || '')); return m ? { gid: m[1], q4: /[?&]p=4\b/.test(t) } : null; }
@@ -5441,6 +5495,7 @@ function boot(data) {
 function bootGo(data) {
   arenaReady = true; arenaChanged(A_);              // sizes the canvas (2x), background and camera for the starting pitch
   if (!store.sound) $('soundLine').textContent = 'SOUND OFF';
+  if (HOSTED) logEv('open', { d: window.PLFC_CAR ? 'car' : navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 600 ? 'phone' : navigator.maxTouchPoints > 0 ? 'tablet' : 'computer', app: isStandalone() ? 1 : 0, via: /^#m=/.test(location.hash) ? 'text link' : HOST.gid ? 'game link' : 'home' });
   startDemo();
   if (HOSTED) {
     $('onNeed1').textContent = 'The game server has no database connected yet, so shots can\'t be saved.';
