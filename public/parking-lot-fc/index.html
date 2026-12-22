@@ -5218,6 +5218,14 @@ function toLogical(e) {
   const r = cv.getBoundingClientRect();
   return screenToLogical((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
 }
+/* Accidental-shot guards. Power is measured from the car, but you can grab it up to 30 away, so a tap must never count as a pull:
+   nothing fires until the finger itself has slid PULL_MIN. And letting go just past an icon you slid over moments ago still picks that icon. */
+const PULL_MIN = 10, ICON_R = 13, ICON_LATE_R = 26, ICON_LATE_MS = 160;
+function toSteady(e) {                        // the pointer on the resting pitch, ignoring the camera, so a zoom still easing out can't look like a pull
+  const r = cv.getBoundingClientRect(), [a, b, c, d, tx, ty] = viewMatrix(), det = a * d - b * c;
+  const X = (e.clientX - r.left) * W / r.width - tx, Y = (e.clientY - r.top) * H / r.height - ty;
+  return { x: (d * X - c * Y) / det, y: (-b * X + a * Y) / det };
+}
 function pickCar(p, rad = 30) {
   const lo = teamLo(G.match.turn), B = bodiesNow();
   let best = -1, bd = rad;
@@ -5244,21 +5252,27 @@ cv.addEventListener('pointerdown', e => {
   } else car = pickCar(p);
   if (car < 0) { toast('GRAB ONE OF YOUR OWN CARS.'); return; }
   const o = bodiesNow()[car], ox = spot ? p.x : o.x, oy = spot ? p.y : o.y;
-  G.aim = { car, id: e.pointerId, dx: 0, dy: -1, p: 0, fx: p.x, fy: p.y, ox, oy, spot, hover: null, t0: performance.now(), icons: flyIcons(ox, oy, G.match.turn) };
+  G.aim = { car, id: e.pointerId, dx: 0, dy: -1, p: 0, fx: p.x, fy: p.y, ox, oy, spot, down: p, from: toSteady(e), hover: null, late: null, t0: performance.now(), icons: flyIcons(ox, oy, G.match.turn) };
   if (spot) setStatus('AIM SPOT SET', 'Pull back from here to aim ' + TYPES[car % 3].name + '.');
   try { cv.setPointerCapture(e.pointerId); } catch (er) {}
   sfx('blip');
 });
 cv.addEventListener('pointermove', e => {
   const a = G.aim; if (!a || e.pointerId !== a.id) return;
-  const p = toLogical(e);
+  const q = toSteady(e), mx = q.x - a.from.x, my = q.y - a.from.y, slid = Math.hypot(mx, my) >= PULL_MIN;
+  const at = toLogical(e), p = { x: a.down.x + mx, y: a.down.y + my };      // at: what the finger is over (icons). p: how far it has pulled
   const vx = a.ox - p.x, vy = a.oy - p.y, l = Math.hypot(vx, vy);
   a.fx = p.x; a.fy = p.y;
   if (l > 0.5) { a.dx = vx / l; a.dy = vy / l; }
   const cap = capOf(G.match.dm, a.car);
-  a.p = Math.min(cap, clamp((l - 6) / 56, 0, 1));
-  const hv = a.icons.find(ic => Math.hypot(p.x - ic.x, p.y - ic.y) < 13), hk = hv ? hv.k : null;
-  if (hk !== a.hover) { a.hover = hk; if (hk) { sfx('blip'); buzz(8); } }
+  a.p = slid ? Math.min(cap, clamp((l - 6) / 56, 0, 1)) : 0;
+  const hv = slid ? a.icons.find(ic => Math.hypot(at.x - ic.x, at.y - ic.y) < ICON_R) : null, hk = hv ? hv.k : null;
+  if (a.late && Math.hypot(at.x - a.late.x, at.y - a.late.y) > ICON_LATE_R) a.late = null;
+  if (hk !== a.hover) {
+    const was = a.hover && a.icons.find(ic => ic.k === a.hover);
+    a.late = !hk && was && Math.hypot(at.x - was.x, at.y - was.y) <= ICON_LATE_R ? { k: was.k, x: was.x, y: was.y, t: performance.now() } : null;
+    a.hover = hk; if (hk) { sfx('blip'); buzz(8); }
+  }
   if (hk) {
     if (hk === 'turbo') setStatus(armed() ? 'LET GO: TURBO OFF' : 'LET GO: TURBO THIS SHOT', armed() ? 'Back to tapping it while it rolls.' : 'Boost fires at launch. You see the boosted path before you shoot.', false);
     else setStatus(hk === 'x' ? 'LET GO TO DROP IT' : 'LET GO TO MOVE AIM', hk === 'x' ? 'Puts this car back. Pick any car.' : 'Then touch any open spot and pull back.', false);
@@ -5270,6 +5284,7 @@ cv.addEventListener('pointermove', e => {
 });
 function endAim(e, cancel) {
   const a = G.aim; if (!a || e.pointerId !== a.id) return;
+  if (!a.hover && a.late && performance.now() - a.late.t < ICON_LATE_MS) a.hover = a.late.k;      // slid a touch past the icon
   G.aim = null; presenceAim(null);
   if (G.mode === 'text' && LIVE.them) { clearTimeout(LIVE.aimT); liveTick(); }
   if (cancel || G.phase !== 'aim' || a.hover === 'x') { G.anchor = null; G.placing = -1; onTurnStart(); return; }
