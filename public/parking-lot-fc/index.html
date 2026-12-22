@@ -3628,8 +3628,8 @@ function startShot(input, opt) {
   G.shotCtx = { input: { ...input }, from, dm: m.dm, remote: false, human: !!opt.human, seq: m.seq + 1, aimed: Math.min(600, (performance.now() - LOG.aimAt) / 1000) };
   G.skid.fill(0); G.flame.fill(0);
   sfx('rev', Math.hypot(input.vx, input.vy) / TYPES[input.car % 3].vmax, from[input.car][0]);
-  if (opt.human && opt.arm) setStatus(input.jump ? 'TURBO JUMP!' : 'TURBO LAUNCH!', '', true);
-  else if (opt.human) setStatus(input.jump ? 'JUMP! TAP FOR TURBO' : 'TAP TURBO NOW!', 'Once per shot. Tap anywhere: the pitch, a ⚡ pad, or the bar.', true);
+  if (opt.human && opt.arm) setStatus('TURBO LAUNCH!', '', true);
+  else if (opt.human) setStatus('TAP TURBO NOW!', 'Once per shot. Tap anywhere: the pitch, a ⚡ pad, or the bar.', true);
   else if (G.mode === 'cpu') setStatus('CPU SHOOTS', '');
   else if (G.mode === 'arcade') setStatus(ARC.bot.name + ' SHOOTS', '');
   else if (G.mode === 'online') setStatus(nameOf(m.turn) + ' SHOOTS', '');
@@ -3640,6 +3640,7 @@ function startShot(input, opt) {
     if (!opt.human && input.nitro >= 0) NET.room.emit('nitro', { mid: m.id, seq: m.seq + 1, tick: input.nitro }).catch(() => {});    // a computer's boost is decided up front: tell the watchers
   }
   runSim(S, 'shot', 1, finishShot);
+  if (opt.human && input.jump) $('stT').textContent = opt.arm ? 'TURBO JUMP!' : 'JUMP! TAP FOR TURBO';
   if (opt.human) G.hop = null;
   if (opt.arm) { G.arm = null; triggerNitro(); }                       // planned turbo: fires on the very first frame, as the tracer showed
 }
