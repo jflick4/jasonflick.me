@@ -1131,7 +1131,7 @@ function makeSim(bodies, input, dm) {           // dm: damage levels before this
     S.nb = NITRO + (AM ? ARC_TB * AM[sideOf(input.car)].tb : 0);
     b[input.car].h = Math.atan2(input.vy, input.vx);
     S.nitroTick = input.nitro == null ? -1 : input.nitro;
-    if (input.jump) { const c = b[input.car]; S.air = hopPlan(input.car, Math.sqrt(c.vx * c.vx + c.vy * c.vy)); }
+    if (input.jump) { const c = b[input.car]; S.air = hopPlan(input.car, Math.sqrt(c.vx * c.vx + c.vy * c.vy)); S.air.x0 = c.x; S.air.y0 = c.y; }
   }
   return S;
 }
@@ -1143,7 +1143,7 @@ const HOP_H = 2.2, HOP_CAR = 1, HOP_BALL = 0.75, HOP_BEACH = 1.3;
 function hopPlan(car, sp) {
   const [k, c] = RU.fc; let n = 0, v = sp;
   while (v > sp * 0.5 && n < 200) { v = v * k - c; n++; }
-  return { n: Math.max(1, n), top: HOP_H * Math.min(1.2, sp / TYPES[car % 3].vmax), z: 0, over: {}, nOver: 0 };
+  return { n: Math.max(1, n), top: HOP_H * Math.min(1.2, sp / TYPES[car % 3].vmax), z: 0, over: {}, nOver: 0, hit: false, t: 0, x0: 0, y0: 0 };
 }
 const hopping = S => !!S && !!S.air && S.tick < S.air.n;
 function hopStep(S) {                             // height for this tick
@@ -1152,6 +1152,21 @@ function hopStep(S) {                             // height for this tick
   A.z = u < 1 ? 4 * A.top * u * (1 - u) : 0;
   if (S.tick + 1 === A.n && !S.quiet) S.ev.push({ k: 'land', c: S.shot, x: o.x, y: o.y, p: A.top });
   o.z = Math.max(A.z, A.nOver ? 0.5 : 0);         // drawing only: resting on a roof while it slides off
+}
+/* The show: lift-off takes a full second, spread over the first car length of the shot; then flight at normal speed; then the last car length
+   comes down slowly enough to see. Only the clock changes, never the physics, so a jump ends in the same place on every phone. */
+const HOP_LEN = 18, HOP_UP = 1, HOP_DOWN = 0.45;
+function hopRate(S, dt) {                         // how fast to run the sim right now (1 = normal)
+  if (!hopping(S)) return G.speed;
+  const A = S.air, o = S.b[S.shot], f = G.acc * 60, v = Math.sqrt(o.vx * o.vx + o.vy * o.vy) || 1e-6;
+  A.t += dt;
+  if (!A.hit && A.t <= HOP_UP + 0.05 && Math.hypot(o.x + o.vx * f - A.x0, o.y + o.vy * f - A.y0) < HOP_LEN) return Math.min(G.speed, HOP_LEN / (60 * HOP_UP) / v);
+  if (!A.hit && (A.n - S.tick - f) * v < HOP_LEN) return Math.min(G.speed, HOP_LEN / (60 * HOP_DOWN) / v);
+  return G.speed;
+}
+function hopView(S) {                             // bodies between two ticks, so slow motion is smooth
+  const f = clamp(G.acc * 60, 0, 1), A = S.air, u = Math.min(1, (S.tick + f) / A.n);
+  return S.b.map((o, i) => { const q = { ...o, x: o.x + o.vx * f, y: o.y + o.vy * f }; keepInside(q); if (i === S.shot) q.z = Math.max(4 * A.top * u * (1 - u), A.nOver && o.z ? Math.min(0.5, o.z) : 0); return q; });
 }
 function hopOver(S, k, on) { const A = S.air; if (!!A.over[k] !== on) { A.over[k] = on; A.nOver += on ? 1 : -1; } }
 function wreck(S, i) { S.dead[i] = 1; const o = S.b[i]; o.m = TYPES[i % 3].m * RU.mk * 3; o.vx = 0; o.vy = 0; }
@@ -1182,6 +1197,7 @@ function pair(S, i, j) {
   if (d2 >= rr * rr) { if (hk >= 0) hopOver(S, hk, false); return; }
   if (d2 < 1e-12) return;
   if (hk >= 0 && S.air.z >= (hk !== BI ? HOP_CAR : S.ru.beach ? HOP_BEACH : HOP_BALL)) { hopOver(S, hk, true); return; }      // sailing over it
+  if (hk >= 0) S.air.hit = true;                  // clipped something: the slow-motion lift-off or landing ends here
   const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, soft = hk >= 0 && S.air.over[hk], ov = soft ? Math.min(0.5, rr - d) : rr - d, ia = 1 / a.m, ib = 1 / c.m, it = ia + ib;
   a.x -= nx * ov * ia / it; a.y -= ny * ov * ia / it;
   c.x += nx * ov * ib / it; c.y += ny * ov * ib / it;
@@ -2426,7 +2442,7 @@ function rainHeadlights(o, i) {
 function rainShadow(i, o) { const sp = rainCarSprite(TYPES[i % 3].key, paintOf(sideOf(i))); ctx.save(); ctx.translate(o.x + 1 + 5 * (o.z || 0), o.y + 1.6 + 6 * (o.z || 0)); ctx.rotate(o.h); ctx.drawImage(sp.sh, -sp.sh.width / CAR_PX / 2, -sp.sh.height / CAR_PX / 2, sp.sh.width / CAR_PX, sp.sh.height / CAR_PX); ctx.restore(); }
 function rainCar(i, o) {
   const sp = rainCarSprite(TYPES[i % 3].key, paintOf(sideOf(i))), L = sp.L, w = sp.w;
-  ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.h); if (o.z) ctx.scale(1 + 0.2 * o.z, 1 + 0.2 * o.z); ctx.drawImage(sp.s, -sp.s.width / CAR_PX / 2, -sp.s.height / CAR_PX / 2, sp.s.width / CAR_PX, sp.s.height / CAR_PX);
+  ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.h); if (o.z) ctx.scale(1 + 0.28 * o.z, 1 + 0.28 * o.z); ctx.drawImage(sp.s, -sp.s.width / CAR_PX / 2, -sp.s.height / CAR_PX / 2, sp.s.width / CAR_PX, sp.s.height / CAR_PX);
   ctx.globalCompositeOperation = 'lighter';
   const br = Math.min(1, RAIN.brk[i] || 0), d = RAIN.dead[i] || 0;
   for (const s of [-1, 1]) { if (!(d & (s < 0 ? 1 : 2))) glow(L - 1, s * (w - 1.4), 3.2, '255,240,215', 0.55); glow(-L + 0.6, s * (w - 1.1), 2.6 + 2.2 * br, '255,40,25', 0.45 + 0.45 * br); }
@@ -2896,7 +2912,7 @@ function wreckSprite(i) {                        // burnt out: charred paint, no
 function drawCar(i, o) {
   if (rainOn()) return rainCar(i, o);
   const sp = RU.dmg && damageOf(i) >= DMG_DEAD ? wreckSprite(i) : sprite(i);
-  ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y)); ctx.rotate(o.h); if (o.z) ctx.scale(1 + 0.2 * o.z, 1 + 0.2 * o.z); ctx.drawImage(sp.s, -(sp.s.width >> 1), -(sp.s.height >> 1)); ctx.restore();
+  ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y)); ctx.rotate(o.h); if (o.z) ctx.scale(1 + 0.28 * o.z, 1 + 0.28 * o.z); ctx.drawImage(sp.s, -(sp.s.width >> 1), -(sp.s.height >> 1)); ctx.restore();
 }
 function drawShadow(i, o) {
   if (rainOn()) return rainShadow(i, o);
@@ -3097,7 +3113,7 @@ function drawAimUI(B, f) {
   for (const ic of a.icons) drawIcon(ic, a.ox, a.oy, k, a.hover === ic.k);
 }
 function render() {
-  const B = bodiesNow(); if (!B || !BG) return;
+  const B = G.simRunning && hopping(G.sim) ? hopView(G.sim) : bodiesNow(); if (!B || !BG) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#0d0a1c'; ctx.fillRect(0, 0, cv.width, cv.height);
   let sx = 0, sy = 0;
@@ -3330,8 +3346,9 @@ const SFX = {
   },
   hop(x) {                                       // spring up, then air
     const out = panNode(x);
-    tone('triangle', 180, 760, 0.22, 0.16, { out });
-    noise(0.35, 0.1, 900, { type: 'highpass', f1: 3800, out });
+    tone('triangle', 180, 520, 0.16, 0.16, { out });
+    tone('sine', 140, 620, 1.05, 0.08, { out });                                                       // the climb
+    noise(1.05, 0.09, 700, { type: 'highpass', f1: 3800, out });
   },
   nitro(x) {                                     // whoosh + turbo whine + roar
     const out = panNode(x);
@@ -5597,7 +5614,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; G.frame++;
   if (G.sim && G.simRunning) {
-    G.acc += dt * G.speed; let n = 0;
+    G.acc += dt * hopRate(G.sim, dt); let n = 0;
     while (G.acc >= 1 / 60 && n < 8 && G.simRunning) { G.acc -= 1 / 60; tickSim(); n++; }
   }
   if (NET.ghost) {                                   // ease the opponent's aim line between updates
@@ -5612,6 +5629,7 @@ function frame(now) {
   }
   emitSmoke();
   turboUI(); inviteUI();
+  if (G.simRunning && hopping(G.sim) && !REDUCED && G.frame % 2 === 0) { const o = G.sim.b[G.sim.shot], a = Math.random() * Math.PI * 2; if (G.sim.air.t < HOP_UP && !G.sim.air.hit) burst(o.x + Math.cos(a) * 7, o.y + Math.sin(a) * 7, 1, ['#5fd4ff', '#cfc8ea', '#ffffff'], 0.9, 16, 1, 0.6, a); }      // air blasting out from under it
   updateCam(dt);
   updateFx(dt);
   audioFrame();
