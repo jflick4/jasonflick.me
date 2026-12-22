@@ -400,7 +400,7 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
     case "xfer_new": {
       // iPhone Home Screen apps keep their own storage: a short code carries "who I am and which games I have" across (30 minutes, single use).
       const bundle = b.bundle;
-      if (!isObj(bundle) || JSON.stringify(bundle).length > 12000) return [400, { error: "bad bundle" }];
+      if (!isObj(bundle) || JSON.stringify(bundle).length > BUNDLE_MAX) return [400, { error: "bad bundle" }];
       const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       let code = ""; for (let i = 0; i < 8; i++) code += A[randomInt(A.length)];
       await pipe(R, [["SET", "plfc:x:" + code, JSON.stringify({ pid, bundle }), "EX", 1800]]);
@@ -412,7 +412,14 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
       const out = await pipe(R, [["GET", "plfc:x:" + code], ["DEL", "plfc:x:" + code]]);
       const v = parse(out[0] == null ? null : String(out[0]));
       if (!isObj(v) || typeof v.pid !== "string" || !PID_RE.test(v.pid) && !/^[a-z0-9]{12,32}$/.test(v.pid)) return [404, { error: "no such code" }];
+      if (v.pid !== pid) await mergeInto(R, pid, v.pid, b.games);                      // whoever this browser was until now becomes the same player
       return [200, { pid: v.pid, bundle: isObj(v.bundle) ? v.bundle : {} }];
+    }
+    case "keep": {
+      // A backup of this player's phone (name, games list, arcade progress), so a browser that lost its storage can pick up where it was. POST also sets the cookie.
+      if (!isObj(b.bundle) || JSON.stringify(b.bundle).length > BUNDLE_MAX) return [400, { error: "bad bundle" }];
+      await pipe(R, [["SET", "plfc:bk:" + pid, JSON.stringify(b.bundle), "EX", FR_TTL]]);
+      return [200, { ok: true }];
     }
     case "emit": {
       if (typeof b.topic !== "string" || !TOPICS.includes(b.topic)) return [400, { error: "bad topic" }];
@@ -506,6 +513,36 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
     }
   }
   return [400, { error: "bad op" }];
+}
+
+// ---- SAME PERSON, ANOTHER BROWSER ----
+// No accounts, so a player is a random id saved in the browser. Safari may wipe that storage after a week away, and a Home Screen app starts
+// with empty storage. A cookie set by the server survives the first and is copied into the app (iOS 17.2+), so it quietly brings the player back.
+const BUNDLE_MAX = 20000, ME_COOKIE = "plfc_me";
+const meCookie = (pid: string) => ME_COOKIE + "=" + pid + "; Path=/api/parking-lot-fc; Max-Age=" + 400 * 24 * 3600 + "; HttpOnly; SameSite=Lax" + (process.env.VERCEL ? "; Secure" : "");
+function meOf(request: Request): string | null {
+  const m = /(?:^|;\s*)plfc_me=([a-z0-9]{12,32})(?:;|$)/.exec(request.headers.get("cookie") || "");
+  return m ? m[1] : null;
+}
+/* The seats and friends of one id go to another. The caller proved both: it holds the old id, and a one-time code for the new one. */
+async function mergeInto(R: Store, from: string, to: string, games: Json | undefined): Promise<void> {
+  const ids = (Array.isArray(games) ? games : []).filter((x): x is string => typeof x === "string" && ID_RE.test(x)).slice(0, 40);
+  if (ids.length) {
+    const docs = await pipe(R, ids.map((g) => ["HMGET", "plfc:g:" + g, "d:seats", "d:bots"])), cmds: (string | number)[][] = [];
+    ids.forEach((g, i) => {
+      const h = docs[i] as (string | null)[], seats = parse(h?.[0]), bots = parse(h?.[1]);
+      if (!isObj(seats) || Object.values(seats).includes(to)) return;
+      const mine = Object.keys(seats).filter((k) => seats[k] === from);
+      if (!mine.length) return;
+      for (const k of mine) seats[k] = to;
+      cmds.push(["HSET", "plfc:g:" + g, "d:seats", JSON.stringify(seats)]);
+      if (isObj(bots) && bots.drv === from) cmds.push(["HSET", "plfc:g:" + g, "d:bots", JSON.stringify({ ...bots, drv: to })]);
+      cmds.push(["HINCRBY", "plfc:g:" + g, "v", 1], pubCmd(g, { t: "doc", pid: alias(from) }));
+    });
+    if (cmds.length) await pipe(R, cmds);
+  }
+  const fr = (await pipe(R, [["SMEMBERS", "plfc:fr:" + from]]))[0], list = (Array.isArray(fr) ? fr : []).map(String).filter((x) => PID_RE.test(x) && x !== to).slice(0, 100);
+  if (list.length) await pipe(R, [["SADD", "plfc:fr:" + to, ...list], ["EXPIRE", "plfc:fr:" + to, FR_TTL], ...list.flatMap((x) => [["SREM", "plfc:fr:" + x, from], ["SADD", "plfc:fr:" + x, to]]), ["DEL", "plfc:fr:" + from]]);
 }
 
 // ---- FRIENDS ----
@@ -713,13 +750,22 @@ export async function POST(request: Request) {
   } catch { return reply(400, { error: "bad json" }); }
   if (!isObj(b) || !ID_RE.test(String(b.id ?? "")) || !PID_RE.test(String(b.pid ?? ""))) return reply(400, { error: "bad id" });
   try {
+    if (b.op === "who") {                                                    // an empty browser asks: do you know me?
+      const me = meOf(request);
+      if (!R || !me) return reply(200, { pid: null });
+      const bk = parse((await pipe(R, [["GET", "plfc:bk:" + me]]))[0] as string | null);
+      return reply(200, { pid: me, bundle: isObj(bk) ? bk : {} });
+    }
     const isMail = typeof b.op === "string" && b.op.startsWith("mail_");
     if (!R && b.op === "tx_live") return reply(200, { live: false });        // live view needs Redis; say so quietly
     if (!R && !isMail) return reply(503, { error: "no-store" });             // live rivalries need Redis
     const jobs: PushJob[] = [];
     const [code, body] = R ? await run(R, b, jobs) : await mailBlob(B!, b);
     if (R && jobs.length) after(() => sendJobs((c) => pipe(R, c), jobs).catch(() => {}));     // alerts go out after the shot has been answered
-    return reply(code, body);
+    const res = reply(code, body);
+    if (code === 200 && b.op === "keep") res.headers.append("Set-Cookie", meCookie(String(b.pid)));
+    if (code === 200 && b.op === "xfer_use") res.headers.append("Set-Cookie", meCookie(String(body.pid)));
+    return res;
   }
   catch { return reply(502, { error: "store unavailable" }); }
 }

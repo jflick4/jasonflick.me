@@ -802,6 +802,8 @@ html.wide #scrTitle .card{max-width:600px}
     </div>
     <div class="field" id="apXf" hidden><label for="apXfIn">ALREADY PLAYING IN YOUR BROWSER? BRING YOUR GAMES HERE</label><input type="text" id="apXfIn" maxlength="9" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn alt" id="apXfGo" type="button">MOVE MY GAMES</button></div>
     <p class="tiny" id="apNote"></p>
+    <div class="btns"><button class="btn alt" id="apMe" type="button">📲 PLAY ON MY OTHER PHONE</button></div>
+    <p class="tiny">Sends you a private link. Open it on your other phone or browser and it's you there too: same games, same name. Don't send it to a friend.</p>
     <div class="btns"><button class="btn alt" id="apBack" type="button">BACK</button></div>
   </div>
 </section>
@@ -3951,6 +3953,7 @@ function rememberGame(gid, info) {
   Object.assign(cur, info); if (!info || info.touch !== false) cur.at = Date.now(); delete cur.touch;
   g[gid] = cur;
   for (const k of Object.keys(g).sort((x, y) => g[y].at - g[x].at).slice(24)) delete g[k];
+  keepSoon(5000);
   save();
 }
 function gameInfo(doc, pid) {                                          // a one-line summary of a game, from this person's seat
@@ -4701,7 +4704,7 @@ async function claimSeat(side, force) {
     NET.autoEnter = true;
     if (!snap.exists) {
       const each = f => Object.fromEntries(sides.map(sd => [sd, f(sd)]));
-      const typed = cleanName($('onJoinName').value); if (typed) { store.joinName = typed; save(); }
+      const typed = cleanName($('onJoinName').value); if (typed) { store.joinName = typed; if (!store.nameSet) { store.names.blue = typed; store.nameSet = true; } save(); }
       const mine = typed || (side === 'blue' && store.nameSet && cleanName(store.names.blue)) || joinNameOf() || side.toUpperCase();
       await NET.ref.set({ v: 1, seats: each(sd => (sd === side ? NET.me : null)), names: quad ? each(sd => (sd === side ? mine : sd.toUpperCase())) : { blue: side === 'blue' ? mine : 'FRIEND', red: side === 'red' ? mine : 'FRIEND' }, paint: quad ? each(sd => PAINT_DFLT[sd]) : { blue: store.paint.blue, red: PAINT_DFLT.red }, record: each(() => 0), match: toWire(newMatchFor(quad, 'blue')), taunt: null });
     } else {
@@ -4957,7 +4960,7 @@ async function installNow() {
   appRefresh(); return ok;
 }
 /* iPhone: what this browser has to hand to the Home Screen app */
-function xferBundle() { return { games: store.games || {}, names: store.names, nameSet: !!store.nameSet, paint: store.paint, lastGame: store.lastGame || '', lastGameQ: store.lastGameQ || '' }; }
+function xferBundle() { return { games: store.games || {}, names: store.names, nameSet: !!store.nameSet, paint: store.paint, lastGame: store.lastGame || '', lastGameQ: store.lastGameQ || '', joinName: store.joinName || '', arc: store.arc || null, st: store.st || null, ach: store.ach || null }; }
 async function xferMake() {
   if (APP.code && Date.now() - APP.codeAt < 20 * 60 * 1000) return APP.code;
   const j = await appCall({ op: 'xfer_new', bundle: xferBundle() });
@@ -4966,7 +4969,11 @@ async function xferMake() {
   return APP.code;
 }
 async function xferAdopt(code) {
-  const j = await appCall({ op: 'xfer_use', code });
+  const j = await appCall({ op: 'xfer_use', code, games: Object.keys(store.games || {}) });
+  applyMe(j);
+  toast('YOUR GAMES ARE HERE.');
+}
+function applyMe(j) {                                    // become the player the server says I am, and bring their games, name and arcade progress
   const pid = String(j.pid || ''), b = j.bundle && typeof j.bundle === 'object' ? j.bundle : {};
   if (!/^[a-z0-9]{12,32}$/.test(pid)) throw new Error('bad');
   try { localStorage.setItem('plfc.pid', pid); } catch (e) {}
@@ -4976,9 +4983,39 @@ async function xferAdopt(code) {
   if (b.paint && typeof b.paint === 'object') { const p = Number(b.paint.blue); if (Number.isInteger(p) && p >= 0 && p < 12) store.paint.blue = p; }
   if (okId(b.lastGame) && !store.lastGame) store.lastGame = b.lastGame;
   if (okId(b.lastGameQ) && !store.lastGameQ) store.lastGameQ = b.lastGameQ;
+  if (typeof b.joinName === 'string' && cleanName(b.joinName) && !store.joinName) store.joinName = cleanName(b.joinName);
+  const far = x => Object.keys((x && x.ach) || {}).length + Object.keys((x && x.arc && x.arc.beat) || {}).length * 2;      // whoever got further keeps their arcade progress and trophies
+  if (far(b) > far(store)) for (const k of ['arc', 'st', 'ach']) if (b[k] && typeof b[k] === 'object') store[k] = b[k];
   store.alerts = false; save();                            // the subscription belongs to the old id: ask again under the new one
-  toast('YOUR GAMES ARE HERE.');
 }
+/* Keep a copy with the server, so this browser can lose its storage (Safari clears it after a week away) and the Home Screen app can start empty, and still know you */
+const KEEP = { last: '', timer: 0, at: 0 };
+function keepSoon(ms) { if (!HOSTED || SERVER_STORE === false) return; const at = Date.now() + ms; if (KEEP.timer && KEEP.at <= at) return; clearTimeout(KEEP.timer); KEEP.at = at; KEEP.timer = setTimeout(keepMe, ms); }
+function keepMe(leaving) {
+  clearTimeout(KEEP.timer); KEEP.timer = 0;
+  const bundle = xferBundle(), s = JSON.stringify(bundle); if (s === KEEP.last) return;
+  KEEP.last = s;
+  if (leaving && navigator.sendBeacon) { navigator.sendBeacon(window.PLFC_API || '/api/game', new Blob([JSON.stringify({ id: 'appservice', pid: hostedPid(), op: 'keep', bundle })], { type: 'application/json' })); return; }
+  appCall({ op: 'keep', bundle }).catch(() => { KEEP.last = ''; });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && booted) keepMe(true); });
+async function recallMe() {                               // an empty browser: does the server's cookie know me?
+  const has = () => { try { return !!localStorage.getItem('plfc.pid'); } catch (e) { return true; } };
+  if (!HOSTED || has()) return;
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 1500);
+  try {
+    const r = await fetch(window.PLFC_API || '/api/game', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', signal: ac.signal, body: JSON.stringify({ id: 'appservice', pid: 'whoamiwhoami', op: 'who' }) });
+    const j = await r.json(); if (r.ok && j.pid && !has()) { applyMe(j); logEv('back', { a: 'remembered' }); }
+  } catch (e) {}
+  clearTimeout(t);
+}
+/* a private one-time link that makes another phone or browser be me */
+async function meLink() {
+  const j = await appCall({ op: 'xfer_new', bundle: xferBundle() }), url = location.origin + location.pathname + '?me=' + j.code;
+  try { if (navigator.share) { await navigator.share({ title: 'Parking Lot FC', text: 'My own Parking Lot FC link. Only for me, works once, 30 minutes:', url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); toast('LINK COPIED. OPEN IT ON YOUR OTHER PHONE.'); } catch (e) { window.prompt('Open this on your other phone:', url); }
+}
+$('apMe').addEventListener('click', async () => { auInit(); sfx('blip'); try { await meLink(); } catch (e) { toast("COULDN'T REACH THE SERVER."); } });
 function appKind() { return isStandalone() ? 'app' : IS_IOS ? 'ios' : APP.deferred ? 'prompt' : 'browser'; }
 function stepList(items) { const ol = $('apSteps'); ol.textContent = ''; for (const t of items) { const li = document.createElement('li'); const parts = t.split('**'); parts.forEach((p, i) => { if (i % 2) { const b = document.createElement('b'); b.textContent = p; li.appendChild(b); } else li.appendChild(document.createTextNode(p)); }); ol.appendChild(li); } ol.hidden = !items.length; }
 function appRefresh() {
@@ -5488,9 +5525,15 @@ function frame(now) {
 let booted = false;
 function boot(data) {
   if (booted) return; booted = true;
-  const xc = HOSTED && isStandalone() ? new URLSearchParams(location.search).get('x') : null;      // the Home Screen app opened with a transfer code
-  if (xc) xferAdopt(xc).catch(() => {}).then(() => { try { const u = new URL(location.href); u.searchParams.delete('x'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} bootGo(data); });
-  else bootGo(data);
+  const q = new URLSearchParams(location.search), me = HOSTED ? q.get('me') : null, xc = me || (HOSTED && isStandalone() ? q.get('x') : null);      // my own link, or the Home Screen app opened with a transfer code
+  const known = store.games && Object.keys(store.games).length > 0;
+  // an app that is already somebody stays that person: its start address may carry the old code for good
+  const go = !xc ? recallMe() : !me ? recallMe().then(() => { let p = null; try { p = localStorage.getItem('plfc.pid'); } catch (e) {} return p ? null : xferAdopt(xc); }) : known && !window.confirm('Make this browser the same player as your other phone? Only tap OK if you made this link yourself.') ? Promise.resolve()
+    : xferAdopt(xc).catch(e => { if (me) setTimeout(() => toast(e && e.status === 404 ? 'THAT LINK WAS USED OR IS TOO OLD. MAKE A NEW ONE.' : "COULDN'T REACH THE SERVER."), 1200); });
+  go.catch(() => {}).then(() => {
+    if (xc) { try { const u = new URL(location.href); u.searchParams.delete('x'); u.searchParams.delete('me'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} }
+    bootGo(data); keepSoon(2500);
+  });
 }
 function bootGo(data) {
   arenaReady = true; arenaChanged(A_);              // sizes the canvas (2x), background and camera for the starting pitch
