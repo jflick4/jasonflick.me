@@ -201,7 +201,7 @@ body.quad #hud4{display:grid}
 .gmd .tx b{display:block;margin-bottom:4px;font:400 10px/1.3 var(--f-display)}
 .gmd .pic{position:absolute;top:0;right:0;bottom:0;width:36%;background-size:cover;background-position:center;image-rendering:pixelated;-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
 .gmd.th-rain .pic{image-rendering:auto}
-.gmd .free{position:absolute;z-index:1;right:5px;bottom:5px;background:#ffd23a;color:#1a1200;font:6px/1 var(--f-display);padding:4px 5px;box-shadow:0 2px 0 #7a5a00}
+.gmd .free{position:absolute;z-index:1;right:5px;bottom:5px;white-space:pre;text-align:center;background:#ffd23a;color:#1a1200;font:6px/1.35 var(--f-display);padding:4px 5px;box-shadow:0 2px 0 #7a5a00}
 .gmd.th-lot{border-color:#e2b322;background:repeating-linear-gradient(135deg,#1e1b2b 0 8px,#241f36 8px 16px);color:#ffe7a8}
 .gmd.th-xmas{border-color:#d0203a;background:#0b3a1e;color:#fff;box-shadow:inset 0 0 0 2px #fff;background-image:radial-gradient(1.5px 1.5px at 10px 6px,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 40px 18px,#fff 50%,transparent 51%);background-size:60px 26px}
 .gmd.th-pin{border-color:#ff46c8;background:#14082e;color:#bff6ff;box-shadow:0 0 12px rgba(255,70,200,.55),inset 0 0 10px rgba(38,217,255,.35)}
@@ -258,6 +258,18 @@ body.quad #hud4{display:grid}
 @keyframes snowfall{from{background-position:0 0}to{background-position:40px 600px}}
 @keyframes twinkle{50%{filter:brightness(1.7) hue-rotate(60deg)}}
 @keyframes flick{0%,17%,21%,61%,64%,100%{opacity:1}19%,62.5%{opacity:.35}}
+/* the HD theme's sticker: slaps down on the title's top left corner. Tap it to pick Rain Night */
+.hd{position:absolute;z-index:2;left:-9px;top:46px;width:78px;height:62px;padding:0;border:3px solid #fff;border-radius:7px;background:#11151e center/cover;box-shadow:2px 4px 0 rgba(0,0,0,.6);transform:rotate(-13deg);cursor:pointer}
+.hd b{position:absolute;left:0;right:0;top:9px;font:400 24px/1 var(--f-display);color:#fff;text-align:center;text-shadow:2px 2px 0 #000,0 0 10px #7fa6d8}
+.hd span{position:absolute;left:-7px;right:-7px;bottom:-7px;padding:4px 0;background:#ffd23a;color:#1a1200;font:6px/1.35 var(--f-display);text-align:center;box-shadow:0 2px 0 #7a5a00}
+.hd:active{transform:rotate(-13deg) scale(.94)}
+@media (max-width:350px){.hd{width:62px;height:52px;left:-11px;top:44px}.hd b{font-size:18px;top:7px}.hd span{font-size:5px}}
+@media (prefers-reduced-motion:no-preference){
+  .hd{animation:hdSlap .42s cubic-bezier(.5,0,.9,.5) .8s both}
+  #scrTitle .logo{animation:hdThud .28s ease-out 1.12s}
+}
+@keyframes hdSlap{0%{opacity:0;transform:rotate(24deg) scale(3.2)}30%{opacity:1}76%{transform:rotate(-13deg) scale(.88)}100%{transform:rotate(-13deg)}}
+@keyframes hdThud{25%{transform:translate(3px,3px) rotate(.5deg)}60%{transform:translate(-2px,-1px)}}
 .modes{display:flex;flex-direction:column;gap:8px}
 @keyframes freshGlow{50%{box-shadow:0 4px 0 #8a5a12,0 0 32px rgba(255,179,64,.95);filter:brightness(1.12)}}
 @media (prefers-reduced-motion:no-preference){.mode.big.arc.fresh{animation:freshGlow 1.6s ease-in-out infinite}}          /* glows until you've played once */
@@ -570,6 +582,7 @@ html.wide #scrTitle .card{max-width:600px}
 <!-- TITLE -->
 <section class="screen" id="scrTitle">
   <div class="card">
+    <button class="hd" id="hdStick" type="button" aria-label="Rain Night in HD. Free for a limited time. Tap to pick it."><b>HD</b><span>FREE FOR A<br>LIMITED TIME</span></button>
     <div class="logo">
       <div class="l1">PARKING LOT</div>
       <div class="l2">F.C.<span class="v2">V3</span></div>
@@ -903,7 +916,7 @@ const MODES = [
     obs: { duel: [[40, 112, 6, 0.4, 0, 'palm'], [200, 248, 6, 0.4, 0, 'palm'], [200, 112, 6, 0.4, 0, 'palm'], [40, 248, 6, 0.4, 0, 'palm']], quad: quad4(86, 6, 0.4, 0, 'palm') },
     zones: { duel: [[76, 180, 22, SAND_C, SAND_B], [164, 180, 22, SAND_C, SAND_B]], quad: zq4(48, 17, SAND_C, SAND_B) } },
   // RAIN NIGHT plays exactly like the classic lot (same o), so phones that don't know it yet just show the lot. It's the realistic look.
-  { key: 'rain', name: 'RAIN NIGHT', icon: '🌧️', s: 'Ultra real. Deep puddles.', o: S_, d: 'The classic lot, soaked. Deep puddles drag you down, splashes, spray and lightning.',
+  { key: 'rain', name: 'RAIN NIGHT', icon: '🌧️', s: 'HD graphics. Deep puddles.', o: S_, d: 'The classic lot, soaked. Deep puddles drag you down, splashes, spray and lightning.',
     zones: { duel: PUDDLES_DUEL.map(p => [p[0], p[1], Math.round(p[2] * 0.8), PUD_C, PUD_B]), quad: PUDDLES_QUAD.map(p => [p[0], p[1], Math.round(p[2] * 0.8), PUD_C, PUD_B]) } },
 ];
 const modeOf = o => { const k = ((o | 0) >> MODE_SHIFT) & 7; return k < MODES.length ? k : 0; };
@@ -3919,7 +3932,7 @@ function renderModes(el, R, onPick, opts = {}) {
     });
     for (let i = 0; i < NM * 3; i++) {             // three laps of slides: room to spin through at least one whole lap from anywhere
       const d = modeSlide(i % NM);
-      if (MODES[i % NM].key === 'rain') d.append(Object.assign(document.createElement('span'), { className: 'free', textContent: 'FREE FOR NOW' }));
+      if (MODES[i % NM].key === 'rain') d.append(Object.assign(document.createElement('span'), { className: 'free', textContent: 'FREE FOR A\nLIMITED TIME' }));
       P.trk.appendChild(d);
     }
     P.reel.setAttribute('aria-hidden', 'true');    // the icons carry the names for a screen reader
@@ -3983,7 +3996,9 @@ function modeThumb(k) {
   return (THUMBS[k] = c.toDataURL());
 }
 function pickMode(k) { store.gm = k; store.gmPicked = true; store.rules = modeRules(k); save(); }
-function renderTitleModes() { renderModes($('gmTitle'), pickRules(store.rules), k => { pickMode(k); renderTitleModes(); if (G.mode === 'demo') { G.epoch++; G.match = null; G.parts = []; loadMatch(newMatch(3, 'blue')); } }, { cycle: !store.gmPicked, intro: true }); }
+function renderTitleModes() { const hd = modeThumb(RAIN_K); if (hd) $('hdStick').style.backgroundImage = 'linear-gradient(rgba(5,8,16,.1),rgba(5,8,16,.45)),url(' + hd + ')'; renderModes($('gmTitle'), pickRules(store.rules), k => { pickMode(k); renderTitleModes(); if (G.mode === 'demo') { G.epoch++; G.match = null; G.parts = []; loadMatch(newMatch(3, 'blue')); } }, { cycle: !store.gmPicked, intro: true }); }
+const RAIN_K = MODES.findIndex(m => m.key === 'rain');
+$('hdStick').addEventListener('click', () => { auInit(); buzz(12); $('gmTitle')._gm.pick(RAIN_K); });
 function renderSetupRules() { renderModes($('suRules'), pickRules(store.rules), k => { pickMode(k); renderSetupRules(); }); }
 function renderSetup() {
   renderSetupRules();
