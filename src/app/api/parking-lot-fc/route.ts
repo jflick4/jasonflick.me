@@ -490,7 +490,7 @@ async function run(R: Store, b: Obj, jobs?: PushJob[]): Promise<Result> {
         msg = { t: "aim", side, aim: Array.isArray(a) && a.length === 4 && a.every(num) ? a : null };
       } else if (b.kind === "shot") {
         if (!int(b.mn, 0, 1e6) || !int(b.seq, 0, 1e6) || !int(b.car, 0, 5) || !num(b.vx) || !num(b.vy) || Math.abs(b.vx) > 20 || Math.abs(b.vy) > 20) return [400, { error: "bad shot" }];
-        msg = { t: "shot", side, mn: b.mn, seq: b.seq, car: b.car, vx: b.vx, vy: b.vy };
+        msg = { t: "shot", side, mn: b.mn, seq: b.seq, car: b.car, vx: b.vx, vy: b.vy, jump: b.jump === 1 ? 1 : 0 };
       } else if (b.kind === "nitro") {
         if (!int(b.mn, 0, 1e6) || !int(b.seq, 0, 1e6) || !int(b.tick, 0, 3000)) return [400, { error: "bad nitro" }];
         msg = { t: "nitro", side, mn: b.mn, seq: b.seq, tick: b.tick };
