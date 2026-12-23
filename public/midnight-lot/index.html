@@ -29,6 +29,7 @@
   <div class="chip cash"><strong id="cash">$0</strong><span id="rate">+$0 a second</span></div>
   <div class="chip sky" id="sky"><strong id="skyName">Clear night</strong><span id="skyTip"></span><i aria-hidden="true"><b id="nightBar"></b></i></div>
 </header>
+<button id="coins" class="round" aria-label="Moon coins and skins"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 7.5a5 5 0 1 0 0 9 6 6 0 0 1 0-9z"/></svg><b id="coinN">0</b></button>
 <button id="mute" class="round" aria-label="Sound" aria-pressed="true"></button>
 
 <div id="stage">
@@ -42,12 +43,15 @@
     <button data-tab="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9"/></svg>Lab</button>
     <button data-tab="raid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c3-2 15-2 18 0-1 6-4 8-6 7-1.5-.8-2-2-3-2s-1.5 1.2-3 2c-2 1-5-1-6-7zM8 11.5h.01M16 11.5h.01"/></svg>Raid</button>
     <button data-tab="move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>Move</button>
+    <button data-tab="skins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4L3 7l2 5 2-1v9h10v-9l2 1 2-5-5-3a4 4 0 0 1-8 0z"/></svg>Skins</button>
   </nav>
 </aside>
 
 <section id="raidUi" hidden>
   <div class="raidTop"><div class="chip"><strong id="raidTime">1:00</strong></div><div class="chip raidMsg" id="raidMsg" role="status"></div><button id="raidQuit" class="plain">Give up</button></div>
-  <button id="run" class="big tom">Hold to run</button>
+  <div class="track" aria-hidden="true"><i id="tHome"></i><i id="tCrate"></i><i id="tDog" hidden></i><i id="tYou"></i></div>
+  <div class="raidMid"><div class="chip" id="lootChip"><strong id="loot"></strong><span id="lootN"></span></div></div>
+  <div class="raidPad"><button id="jump" class="big">Jump</button><button id="run" class="big tom">Hold to run</button></div>
 </section>
 
 <section id="splash">

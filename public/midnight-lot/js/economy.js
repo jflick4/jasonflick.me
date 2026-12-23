@@ -1,23 +1,44 @@
 // The numbers behind Midnight Lot. No DOM and no 3D in here, so it can be run and tested in Node.
+// Five spots, each with its own costs. What stands on a spot depends on where you are.
 export const STALLS = [
-  { id: "noodle", name: "Noodle cart", unlock: 0, base: 15, rate: 1 },
-  { id: "kitchen", name: "Prep kitchen", unlock: 150, base: 45, rate: 4 },
-  { id: "thrift", name: "Thrift stall", unlock: 2500, base: 750, rate: 20 },
-  { id: "arcade", name: "Arcade", unlock: 40000, base: 12000, rate: 110 },
-  { id: "stage", name: "Main stage", unlock: 600000, base: 180000, rate: 600 },
+  { unlock: 0, base: 15, rate: 1 },
+  { unlock: 150, base: 45, rate: 4 },
+  { unlock: 2500, base: 750, rate: 20 },
+  { unlock: 40000, base: 12000, rate: 110 },
+  { unlock: 600000, base: 180000, rate: 600 },
 ];
+// want = what the crowd will happily pay on a clear, rainy, hot and cold night. The best price is always equal to it.
+export const STOCK = {
+  noodle: { name: "Noodle cart", item: "bowl", unit: 14, want: [1, 1.6, 0.7, 1.4] },
+  kitchen: { name: "Prep kitchen", unit: 6, want: [1, 1.4, 0.8, 1.2], built: "Bowls now ride the belt to your cart." },
+  thrift: { name: "Thrift stall", unit: 38, want: [1, 0.6, 1.2, 1.7] },
+  arcade: { name: "Arcade", unit: 2, want: [1, 1.35, 1.1, 0.9] },
+  stage: { name: "Main stage", unit: 25, want: [1, 0.7, 1.6, 0.7] },
+  taco: { name: "Taco truck", item: "taco", unit: 9, want: [1, 1.2, 1.5, 0.8] },
+  tortilla: { name: "Tortilla oven", unit: 5, want: [1, 1.4, 0.7, 1.4], built: "Fresh tortillas now ride the belt to your truck." },
+  boba: { name: "Boba bar", unit: 7, want: [1, 0.6, 1.8, 0.7] },
+  fish: { name: "Fish and chips", item: "basket", unit: 16, want: [1, 1.5, 0.8, 1.4] },
+  fry: { name: "Fry house", unit: 6, want: [1, 1.4, 0.7, 1.5], built: "Hot baskets now ride the belt to your boat." },
+  cream: { name: "Ice cream parlour", unit: 8, want: [1, 0.6, 1.8, 0.6] },
+  prizes: { name: "Prize booth", unit: 5, want: [1, 0.7, 1.4, 1.2] },
+  sushi: { name: "Sushi bar", item: "plate", unit: 18, want: [1, 0.8, 1.5, 0.8] },
+  rice: { name: "Rice room", unit: 7, want: [1, 1.5, 0.8, 1.4], built: "Plates now ride the belt to your bar." },
+  records: { name: "Record shop", unit: 30, want: [1, 1.5, 0.7, 1.3] },
+  karaoke: { name: "Karaoke booths", unit: 12, want: [1, 1.6, 0.8, 1.3] },
+};
 export const PLACES = [
-  { id: "lot", name: "Parking lot", mult: 1, need: 0, text: "Where it starts. Cars honk, noodles sell." },
-  { id: "roof", name: "Rooftop", mult: 2, need: 2e7, text: "A richer crowd with a view of the whole city." },
-  { id: "pier", name: "Pier", mult: 5, need: 4e8, text: "Weekend tourists, a Ferris wheel and salt air." },
-  { id: "metro", name: "Last stop", mult: 12, need: 9e9, text: "A train pulls in and everybody is hungry." },
+  { id: "lot", name: "Parking lot", mult: 1, need: 0, text: "Where it starts. Cars honk, noodles sell.", stalls: ["noodle", "kitchen", "thrift", "arcade", "stage"] },
+  { id: "roof", name: "Rooftop", mult: 2, need: 2e7, text: "Tacos and boba, with a view of the whole city.", stalls: ["taco", "tortilla", "boba", "arcade", "stage"] },
+  { id: "pier", name: "Pier", mult: 5, need: 4e8, text: "Fish and chips, ice cream, prizes and salt air.", stalls: ["fish", "fry", "cream", "prizes", "stage"] },
+  { id: "metro", name: "Last stop", mult: 12, need: 9e9, text: "Sushi, records and karaoke, deep underground.", stalls: ["sushi", "rice", "records", "karaoke", "stage"] },
 ];
-// want = what tonight's crowd will happily pay, per stall. The best price is always equal to it.
+export const here = (s, i) => STOCK[PLACES[s.place].stalls[i]];
+export const want = (s, i) => here(s, i).want[s.weather] || 1;
 export const WEATHER = [
-  { id: "clear", name: "Clear night", tip: "Normal crowd, normal prices.", want: [1, 1, 1, 1, 1] },
-  { id: "rain", name: "Rain night", tip: "Everyone wants hot food and a roof.", want: [1.6, 1.4, 0.6, 1.35, 0.7] },
-  { id: "heat", name: "Heat wave", tip: "Too hot for soup. The stage is packed.", want: [0.7, 0.8, 1.2, 1.1, 1.6] },
-  { id: "cold", name: "Cold snap", tip: "Coats and noodles fly off the shelves.", want: [1.4, 1.2, 1.7, 0.9, 0.7] },
+  { id: "clear", name: "Clear night", tip: "Normal crowd, normal prices.", say: "On a clear night" },
+  { id: "rain", name: "Rain night", say: "In the rain" },
+  { id: "heat", name: "Heat wave", say: "In a heat wave" },
+  { id: "cold", name: "Cold snap", say: "In a cold snap" },
 ];
 export const NIGHT = 180; // seconds of play in one night
 export const GROWTH = 1.15, DOUBLE_EVERY = 25, AWAY_CAP = 10 * 3600, AWAY_RATE = 0.5, LAB_SLOTS = 3;
@@ -25,11 +46,8 @@ export const GROWTH = 1.15, DOUBLE_EVERY = 25, AWAY_CAP = 10 * 3600, AWAY_RATE =
 export const fresh = () => ({
   v: 1, cash: 0, life: 0, total: 0, place: 0, lv: [1, 0, 0, 0, 0], price: [1, 1, 1, 1, 1],
   night: 0, clock: 0, weather: 0, next: 1, boost: 0, shelf: [], book: [], raids: 0, raidAt: 0, served: 0, seen: Date.now(),
+  coins: 0, got: {}, own: { street: 1 }, hd: {}, skin: "street", wearHd: false, site: 0, twist: 0,
 });
-export const weatherFor = (s) => {
-  const w = WEATHER[s.weather] || WEATHER[0];
-  return w;
-};
 export const demand = (p, want) => Math.max(0, 2 - p / want); // 1 at the best price
 export const priceFactor = (p, want) => p * demand(p, want);
 export function shelfBonus(s, i) {
@@ -39,7 +57,7 @@ export function shelfBonus(s, i) {
 export const levelPower = (l) => l * Math.pow(2, Math.floor(l / DOUBLE_EVERY));
 export function stallRate(s, i, l = s.lv[i]) {
   if (!l) return 0;
-  return STALLS[i].rate * levelPower(l) * PLACES[s.place].mult * priceFactor(s.price[i], weatherFor(s).want[i]) * shelfBonus(s, i);
+  return STALLS[i].rate * levelPower(l) * PLACES[s.place].mult * priceFactor(s.price[i], want(s, i)) * shelfBonus(s, i);
 }
 export const rate = (s) => STALLS.reduce((a, _, i) => a + stallRate(s, i), 0) * (s.boost > 0 ? 2 : 1);
 export const tap = (s) => (3 * PLACES[s.place].mult + rate(s) * 0.07);
@@ -81,8 +99,17 @@ export function awayPay(s, now = Date.now()) {
 export const canMove = (s) => s.place < PLACES.length - 1 && s.life >= PLACES[s.place + 1].need;
 export function move(s) {
   if (!canMove(s)) return false;
-  Object.assign(s, { place: s.place + 1, cash: 0, life: 0, lv: [1, 0, 0, 0, 0], boost: 0 });
+  Object.assign(s, { place: s.place + 1, cash: 0, life: 0, lv: [1, 0, 0, 0, 0], price: [1, 1, 1, 1, 1], boost: 0 });
   return true;
+}
+// Moon coins buy skins. They only come from big milestones, each paid once. Reads the save, so old saves get paid too.
+export const COINS = { all: 25, move: 50, level: 5 };
+export function award(s) {
+  const out = [], give = (key, n, why) => { if (!s.got[key]) { s.got[key] = 1; s.coins += n; out.push({ n, why }); } };
+  for (let p = 0; p < s.place; p++) { give(p + ":all", COINS.all, "All five stalls at the " + PLACES[p].name.toLowerCase()); give(p + ":move", COINS.move, "You moved up to the " + PLACES[p + 1].name.toLowerCase()); }
+  if (s.lv.every((l) => l > 0)) give(s.place + ":all", COINS.all, "All five stalls are open");
+  s.lv.forEach((l, i) => { for (let k = DOUBLE_EVERY; k <= l; k += DOUBLE_EVERY) give([s.place, i, k].join(":"), COINS.level, here(s, i).name + " reached level " + k); });
+  return out;
 }
 export const labCost = (s) => Math.max(500, rate(s) * 45) * (1 + 0.15 * s.book.length);
 export const raidPrize = (s) => Math.max(200, rate(s) * 90);

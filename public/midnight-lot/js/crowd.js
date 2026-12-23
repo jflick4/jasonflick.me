@@ -1,5 +1,5 @@
 import { T, boxGeo, SHIRTS, dotTex } from "./kit.js";
-import { SPOTS } from "./stalls.js";
+import { SPOTS, STAFF } from "./stalls.js";
 const SKIN = ["#f3c9a0", "#d79a6c", "#9b623e", "#6b4129", "#ffd9b8"], HAIR = ["#1d1715", "#4b2c1c", "#c98b3a", "#d9d3c8", "#e0527a", "#2f5fa8", "#f2502e", "#ffb23e", "#7a5cc0"], PANTS = ["#22313c", "#3d5872", "#5b4636", "#2b3038", "#8b8f94"];
 const any = (a) => a[Math.floor(Math.random() * a.length)];
 // part: geometry, offset from the feet, colour slot
@@ -8,8 +8,8 @@ const PARTS = [
   [boxGeo(0.19, 0.6, 0.24, 0.07), "shirt"], [boxGeo(0.19, 0.6, 0.24, 0.07), "shirt"], [boxGeo(0.54, 0.5, 0.5, 0.12), "skin"], [boxGeo(0.61, 0.24, 0.59, 0.08), "hair"], [boxGeo(0.34, 0.1, 0.03, 0), "eyes"], [boxGeo(0.26, 0.24, 0.26, 0.05), "item"],
 ];
 const M = new T.Matrix4(), L = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), S = new T.Vector3(1, 1, 1), HIDE = new T.Matrix4().makeScale(0, 0, 0), K = new T.Color();
-export function makeFigures(scene, max) { // blocky people drawn as instances: 9 draw calls however big the crowd
-  const mat = new T.MeshLambertMaterial(), parts = PARTS.map(([g]) => { const m = new T.InstancedMesh(g, mat, max); m.frustumCulled = false; m.userData.shared = true; scene.add(m); return m; });
+export function makeFigures(scene, max, hd) { // blocky people drawn as instances: 9 draw calls however big the crowd
+  const mat = hd || new T.MeshLambertMaterial(), parts = PARTS.map(([g]) => { const m = new T.InstancedMesh(g, mat, max); m.frustumCulled = false; m.userData.shared = true; scene.add(m); return m; });
   const sh = new T.InstancedMesh(new T.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: dotTex(), color: "#000", transparent: true, opacity: 0.55, depthWrite: false }), max); sh.frustumCulled = false; scene.add(sh);
   const set = (i, k, x, y, z, rx) => { L.makeRotationX(rx); L.setPosition(x, y, z); parts[k].setMatrixAt(i, L.premultiply(M)); };
   return {
@@ -41,10 +41,11 @@ export function crowd(scene, max, hooks) {
   for (let i = 0; i < max; i++) { P.push({ i, on: false }); fig.hide(i); }
   const staff = [0, 1, 2, 3, 4].map((k) => ({ i: max + k, k }));
   const looks = () => ({ pants: any(PANTS), shirt: any(SHIRTS), skin: any(SKIN), hair: any(HAIR), item: any(["#f2502e", "#ffe8c4", "#63d8b4", "#ffb23e"]) });
-  staff.forEach((s) => { fig.hide(s.i); fig.dress(s.i, { ...looks(), shirt: ["#22313c", "#e9e2d6", "#7a5cc0", "#2f8f86", "#ffb23e"][s.k], hair: "#f4efe6" }); });
+  const uniform = (crew) => staff.forEach((s) => { s.look = s.look || looks(); fig.dress(s.i, { ...s.look, shirt: ["#22313c", "#e9e2d6", "#7a5cc0", "#2f8f86", "#ffb23e"][s.k], hair: "#f4efe6", ...crew }); });
+  staff.forEach((s) => fig.hide(s.i)); uniform();
   let wait = 0, vip = null;
   const api = {
-    P, fig, spawn: [[-13, 12.9]], lv: [1, 0, 0, 0, 0], love: [1, 1, 1, 1, 1], target: 6, get vip() { return vip; },
+    P, fig, spawn: [[-13, 12.9]], menu: ["noodle", "kitchen", "thrift", "arcade", "stage"], uniform, lv: [1, 0, 0, 0, 0], love: [1, 1, 1, 1, 1], target: 6, get vip() { return vip; },
     clear() { P.forEach((p) => { p.on = false; fig.hide(p.i); }); used.forEach((u) => u.fill(false)); vip = null; },
     enter(gold) {
       const p = P.find((q) => !q.on); if (!p) return null; const s = any(api.spawn);
@@ -56,8 +57,8 @@ export function crowd(scene, max, hooks) {
       const n = P.reduce((a, p) => a + (p.on && !p.gold), 0); wait -= dt; if (n < api.target && wait < 0) { api.enter(); wait = 0.25 + Math.random() * 0.6; }
       for (const p of P) if (p.on) step(p, dt, time);
       staff.forEach((s) => { // someone behind every counter
-        if (!api.lv[s.k]) return fig.hide(s.i); const a = SPOTS[s.k], back = [-1.15, 0, -0.1, 0, -1][s.k], c = Math.cos(a.ry), n2 = Math.sin(a.ry); if (s.k === 1 || s.k === 3) return fig.hide(s.i);
-        const lx = s.k === 2 ? 2.35 : 0; fig.pose(s.i, a.x + lx * c + back * n2, s.k === 4 ? 0.86 : 0, a.z - lx * n2 + back * c, a.ry, { phase: time * 7, swing: 0.35, hop: Math.abs(Math.sin(time * (s.k === 4 ? 7 : 4))) * 0.07, arms: s.k === 4 && Math.sin(time * 1.7) > 0.5 ? 0.8 : 0 });
+        const post = STAFF[api.menu[s.k]]; if (!api.lv[s.k] || !post) return fig.hide(s.i); const a = SPOTS[s.k], [lx, back, up] = post, c = Math.cos(a.ry), n2 = Math.sin(a.ry);
+        fig.pose(s.i, a.x + lx * c + back * n2, up, a.z - lx * n2 + back * c, a.ry, { phase: time * 7, swing: 0.35, hop: Math.abs(Math.sin(time * (s.k === 4 ? 7 : 4))) * 0.07, arms: s.k === 4 && Math.sin(time * 1.7) > 0.5 ? 0.8 : 0 });
       });
       fig.flush();
     },
