@@ -15,6 +15,14 @@ links:
 
 You have one noodle cart and an empty parking lot. Tap to serve bowls, spend the money on a prep kitchen, then a thrift stall, an arcade and a stage. The lot keeps earning while you're away. When you've made enough, you sell up and move to a rooftop, then a pier, then an abandoned subway stop. Everything earns more there, and each place has its own stalls: tacos and boba, fish and chips and ice cream, sushi and karaoke.
 
+## Now with neighbours
+
+**Everyone shares a block.** Up to eight lots sit around one square, and you can drag around it and watch the others build. If it's a quiet night, a few computer neighbours fill in, and they're labelled.
+
+**Send an agent, or catch one.** A burglar takes some cash, a saboteur breaks a stall for three minutes and a spy copies an invention. They have to run there, so the other player can catch them in the street. You can lock up, hire guards or get revenge. Nobody can take your stalls, and new players are off limits.
+
+**Friends.** Pick a user name, invite people to your block and earn more when friends are playing beside you. Anyone can send a few ready-made messages. Only friends can type to each other, and you can block or report anyone.
+
 ## What makes it different
 
 **You set the prices.** The weather changes every night and so does what people want. Ramen sells for more in the rain. Charge too much and the queue walks away. Tap a stall and it tells you which way to go.
@@ -29,6 +37,6 @@ You have one noodle cart and an empty parking lot. Tap to serve bowls, spend the
 
 It's built for the browser in a Tesla as well as phones and laptops: big buttons, a wide layout, and a picture that steps down in detail if the car can't keep up. Play it parked.
 
-There's no account and nothing to install. Your lot is saved in the browser you play in. The design and the code were made in conversation with Claude.
+There's no account and nothing to install. Your game is saved in the browser you play in. The site keeps a small copy of your lot, your user name, your friends and recent messages so other players can see you, and you can delete that from the Rename screen. The design and the code were made in conversation with Claude.
 
 It's new, so if something breaks, [tell me](/contact).

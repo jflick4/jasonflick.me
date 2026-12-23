@@ -8,6 +8,7 @@ import { invent, model } from "./lab.js";
 import { raid, SITES, TWISTS, LEN } from "./raid.js";
 import { SKINS, skinOf, look, setEnv, figureMat } from "./skins.js";
 import { sound } from "./sound.js";
+import { social } from "./social.js";
 
 const $ = (id) => document.getElementById(id), KEY = "midnight-lot-v1", M = E.money, body = document.body;
 const ua = navigator.userAgent, touch = navigator.maxTouchPoints > 0 || "ontouchstart" in window;
@@ -77,6 +78,12 @@ function size() {
   area = t ? { l: wide ? W * 0.3 : 0, t: 0, w: wide ? W * 0.7 : W, h: wide ? H : H * 0.6 } : wide ? { l: 0, t: 0, w: W - p.width, h: H } : { l: 0, t: 0, w: W, h: H - p.height };
   const dpr = Math.min(devicePixelRatio || 1, dprs[q]); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); pxScale = (H * dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360)); if (bulbs) bulbs.material.uniforms.px.value = pxScale;
 }
+function blockCam(dt) { // the block has its own, wider camera: same angle, but it slides over the streets
+  const v = net.view, k = calm() ? 1 : Math.min(1, dt * 4); for (const a of ["x", "z", "zoom"]) v[a] += (v[a + "2"] - v[a]) * k;
+  const ppu = (Math.min(area.w / 38, area.h / 26)) * v.zoom, d = H / (2 * Math.tan((cam.fov * Math.PI) / 360) * ppu), yaw = Math.PI / 4, tilt = 0.72; net.ppu = ppu;
+  cam.position.set(v.x + Math.sin(yaw) * Math.cos(tilt) * d, 1 + Math.sin(tilt) * d, v.z + Math.cos(yaw) * Math.cos(tilt) * d); cam.far = d + 190; cam.near = Math.max(1, d - 90); cam.aspect = W / H; cam.lookAt(v.x, 1, v.z);
+  cam.setViewOffset(W, H, W / 2 - (area.l + area.w / 2), H / 2 - (area.t + area.h / 2) - 20, W, H); cam.updateMatrixWorld(); const f = net.block.scene.fog; f.near = d + 40; f.far = d + 150;
+}
 function aimCam(dt) {
   const k = calm() ? 1 : Math.min(1, dt * 3.2); for (const a of ["yaw", "tilt", "zoom", "x", "z"]) view[a] += (view[a + "2"] - view[a]) * k;
   const wide = W >= H, lab = body.classList.contains("labbing"), ppu = (lab ? Math.min(area.w / 9.5, area.h / 9) : Math.min(area.w / (wide ? 33 : 29), area.h / 21.5)) * (lab ? 1 : view.zoom);
@@ -96,14 +103,16 @@ const clampView = () => { view.yaw2 = Math.max(0.12, Math.min(1.45, view.yaw2));
 cv.addEventListener("pointerdown", (e) => { sound.wake(); ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) moved = 0; pinch = 0; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine without */ } });
 cv.addEventListener("pointermove", (e) => {
   const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
-  if (ptr.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { view.yaw2 -= dx * 0.005; view.tilt2 += dy * 0.004; } }
-  else { moved = 99; const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) view.zoom2 *= d / pinch; pinch = d; view.hold = 0; } clampView();
+  if (ptr.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 8 && blocking()) net.drag(dx, dy, net.ppu); else if (moved > 8) { view.yaw2 -= dx * 0.005; view.tilt2 += dy * 0.004; } }
+  else { moved = 99; const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch && blocking()) net.zoom(d / pinch); else if (pinch) view.zoom2 *= d / pinch; pinch = d; view.hold = 0; } clampView();
 });
 const drop = (e) => { if (ptr.delete(e.pointerId) && e.type === "pointerup" && moved <= 8 && !ptr.size) touchWorld(e.clientX, e.clientY); pinch = 0; };
 cv.addEventListener("pointerup", drop); cv.addEventListener("pointercancel", drop);
-cv.addEventListener("wheel", (e) => { e.preventDefault(); view.zoom2 *= Math.exp(-e.deltaY * 0.0012); view.hold = 0; clampView(); }, { passive: false });
+cv.addEventListener("wheel", (e) => { e.preventDefault(); if (blocking()) return net.zoom(Math.exp(-e.deltaY * 0.0012)); view.zoom2 *= Math.exp(-e.deltaY * 0.0012); view.hold = 0; clampView(); }, { passive: false });
 const ray = new T.Raycaster(), hit = new T.Vector3();
+const blocking = () => body.classList.contains("blocking");
 function touchWorld(x, y) {
+  if (blocking()) { ray.setFromCamera(new T.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), cam); net.tapped(ray); return; }
   if (body.className) return; const g = people.vip;
   if (g) { const [a, b] = screen(g.x, 1.4, g.z); if (Math.hypot(a - x, b - y) < 58) { golden(g); return; } }
   ray.setFromCamera(new T.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), cam); let best = -1, d = 1e9;
@@ -114,10 +123,12 @@ function focusOn(i, zoom = 1.7) { view.x2 = SPOTS[i].x * 0.75; view.z2 = SPOTS[i
 
 // ---------- play
 function serve(x, y) {
-  const v = E.tap(s) ; E.earn(s, v); s.served++; sound.play("tap"); const [a, b] = x === undefined ? screen(SPOTS[0].x + (Math.random() - 0.5) * 2, 5.4, SPOTS[0].z) : [x - 20, y - 40]; float("+" + M(v), a, b); fx.burst(4.6, 2.6, 5.2, 2); if (stalls[0]) stalls[0].userData.hit = 0.16; draw();
+  const v = E.tap(s) ; E.earn(s, v); s.served++; net.served(); sound.play("tap"); const [a, b] = x === undefined ? screen(SPOTS[0].x + (Math.random() - 0.5) * 2, 5.4, SPOTS[0].z) : [x - 20, y - 40]; float("+" + M(v), a, b); fx.burst(4.6, 2.6, 5.2, 2); if (stalls[0]) stalls[0].userData.hit = 0.16; draw();
 }
 function golden(p) { const v = Math.max(50 * E.PLACES[s.place].mult, E.rate(s) * 20); E.earn(s, v); s.boost = 20; people.done(p); fx.burst(p.x, 2, p.z, 26); sound.play("gold"); const [a, b] = screen(p.x, 3, p.z); float("+" + M(v), a - 40, b); toast("Big tipper! Double money for 20 seconds."); }
 let bulk = false;
+const fixCost = (i) => Math.max(50, E.stallRate(s, i) * 30);
+function fix(i) { const c = fixCost(i); if (s.cash < c) { sound.play("no"); return; } s.cash -= c; s.down[i] = 0; sound.play("buy"); fx.burst(SPOTS[i].x, 3, SPOTS[i].z, 14); toast(E.here(s, i).name + " is open again."); save(); draw(); }
 function buy(i) {
   const was = s.lv[i], n = E.buy(s, i, bulk); if (!n) { sound.play("no"); return; } const p = SPOTS[i];
   if (!was) { sync(true); sound.play("open"); focusOn(i); shake = 0.35; setTimeout(() => fx.burst(p.x, 3, p.z, 34, ["#f2502e", "#ffb23e", "#63d8b4", "#fff3dc"], 1.3), 260); toast(["", E.here(s, 1).built, "Tap a stall to set its price, and try the Lab.", "Raids are open. Check the Raid tab.", "The whole market is open. Save up to move."][i]); if (i === 2) fresh.lab = true; if (i === 3) fresh.raid = true; sky(); paint(); }
@@ -142,21 +153,21 @@ let cur = "lot", row = -1, els = {}; const fresh = {};
 const h = (t, o = {}, ...kids) => { const e = document.createElement(t); for (const k in o) { if (k === "on") for (const n in o.on) e.addEventListener(n, o.on[n]); else if (k in e && k !== "list") e[k] = o[k]; else e.setAttribute(k, o[k]); } e.append(...kids.filter((x) => x !== null && x !== undefined)); return e; };
 const svg = (d, c) => { const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); e.setAttribute("viewBox", "0 0 24 24"); e.setAttribute("aria-hidden", "true"); if (c) e.setAttribute("class", c); p.setAttribute("d", d); e.append(p); return e; };
 const put = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
-function tab(t) { if (cur === t) return; if (trying) { const o = trying; trying = null; if (o.id !== s.skin || o.hd !== s.wearHd) redress(); } cur = t; row = -1; fresh[t] = false; paint(); $("body").scrollTop = 0; }
+function tab(t) { if (cur === t) return; if (trying) { const o = trying; trying = null; if (o.id !== s.skin || o.hd !== s.wearHd) redress(); } if (cur === "block") net.leave(); cur = t; row = -1; fresh[t] = false; paint(); if (t === "block") net.enter(); $("body").scrollTop = 0; }
 function slide(card, on) { const d = card.querySelector(".drawer"); if (!d) return; card.classList.toggle("open", on); card.querySelector(".pick").setAttribute("aria-expanded", String(on)); d.style.height = on ? d.firstChild.offsetHeight + "px" : "0px"; }
 function openRow(i) { // the price drawer springs open and the stall itself hops
   const was = row; row = row === i ? -1 : i; draw(); for (const x of els.rows) if (x.i === was || x.i === i) slide(x.card, x.i === row); if (row < 0) return; if (stalls[i]) stalls[i].userData.hit = 0.22; sound.play("tap");
   const c = els.rows[i].card; setTimeout(() => { const p = $("body"), a = c.getBoundingClientRect(), z = p.getBoundingClientRect(); if (row === i && p.scrollBy && (a.bottom > z.bottom || a.top < z.top)) p.scrollBy({ top: a.top - z.top - 10, behavior: calm() ? "auto" : "smooth" }); }, calm() ? 0 : 400);
 }
 function paint() {
-  const b = $("body"); els = { rows: [] }; b.textContent = ""; body.classList.toggle("labbing", cur === "lab" && s.lv[2] > 0);
+  const b = $("body"), top = b.scrollTop; els = { rows: [] }; b.textContent = ""; body.classList.toggle("labbing", cur === "lab" && s.lv[2] > 0); body.classList.toggle("blocking", cur === "block");
   document.querySelectorAll("#nav button").forEach((n) => { n.classList.toggle("on", n.dataset.tab === cur); n.classList.toggle("new", !!fresh[n.dataset.tab]); if (n.dataset.tab === cur) n.setAttribute("aria-current", "page"); else n.removeAttribute("aria-current"); });
-  ({ lot: paintLot, lab: paintLab, raid: paintRaid, move: paintMove, skins: paintSkins })[cur](b); draw(); size();
+  ({ lot: paintLot, lab: paintLab, raid: paintRaid, move: paintMove, skins: paintSkins, block: net.draw })[cur](b); draw(); size(); if (cur === "block") b.scrollTop = top;
 }
 function paintLot(b) {
   b.append(h("div", { className: "top" }, h("h2", { textContent: E.PLACES[s.place].name }), h("button", { className: "plain", textContent: "Buy max", "aria-pressed": String(bulk), on: { click(e) { bulk = !bulk; e.currentTarget.setAttribute("aria-pressed", String(bulk)); draw(); } } })));
   E.PLACES[s.place].stalls.forEach((id, i) => {
-    const S = E.STOCK[id], sub = h("small"), hint = h("small", { className: "hint", hidden: true }), price = h("span"), n = h("em"), btn = h("button", { className: "buy", on: { click: () => buy(i) } }, price, n), open = s.lv[i] > 0;
+    const S = E.STOCK[id], sub = h("small"), hint = h("small", { className: "hint", hidden: true }), price = h("span"), n = h("em"), btn = h("button", { className: "buy", on: { click: () => (E.broken(s, i) ? fix(i) : buy(i)) } }, price, n), open = s.lv[i] > 0;
     const pick = h("button", { className: "pick", disabled: !open, "aria-expanded": String(row === i), on: { click: () => { openRow(i); if (row === i) focusOn(i, 1.4); } } }, h("img", { src: `/midnight-lot/img/t_${id}.jpg`, alt: "" }), h("span", {}, h("h3", { textContent: S.name }), sub, hint), open ? svg("M6 9l6 6 6-6", "chev") : null);
     const card = h("div", { className: "stall" }, h("div", { className: "main" }, pick, btn)), r = { i, sub, hint, price, n, btn, card, name: S.name };
     if (open) {
@@ -230,7 +241,8 @@ function draw() { // cheap refresh of whatever is on screen
   for (const x of els.rows || []) {
     const { i } = x, open = E.isOpen(s, i), p = E.plan(s, i, bulk); x.card.classList.toggle("locked", !s.lv[i]); put(x.sub, s.lv[i] ? `Lv ${s.lv[i]}, ${M(E.stallRate(s, i))}/s` : open ? "Ready to build" : "Opens after the " + E.here(s, i - 1).name.toLowerCase());
     x.btn.classList.toggle("ok", p.ok); x.btn.disabled = !open; put(x.price, M(p.c)); put(x.n, s.lv[i] ? "+" + p.n + (p.n > 1 ? " levels" : " level") : "Build"); x.btn.setAttribute("aria-label", `${s.lv[i] ? "Upgrade" : "Build"} ${x.name} for ${M(p.c)}`);
-const gap = s.lv[i] ? E.want(s, i) / s.price[i] : 1; x.hint.hidden = gap < 1.15 && gap > 0.87; x.hint.classList.toggle("down", gap < 1); put(x.hint, gap > 1 ? "Raise the price" : "Drop the price");
+    const bust = E.broken(s, i); x.btn.classList.toggle("fix", bust); if (bust) { put(x.sub, `Broken, back in ${Math.ceil(s.down[i])}s`); put(x.price, M(fixCost(i))); put(x.n, "Fix now"); x.btn.setAttribute("aria-label", `Fix ${x.name} for ${M(fixCost(i))}`); }
+    const gap = s.lv[i] ? E.want(s, i) / s.price[i] : 1; x.hint.hidden = gap < 1.15 && gap > 0.87; x.hint.classList.toggle("down", gap < 1); put(x.hint, gap > 1 ? "Raise the price" : "Drop the price");
     if (x.out) {
       const U = E.here(s, i).unit, d = E.demand(s.price[i], E.want(s, i)), now = E.WEATHER[s.weather].say; put(x.out, "$" + (U * s.price[i]).toFixed(U < 10 ? 2 : 0));
       [...x.line.querySelectorAll("svg")].forEach((e, k) => e.classList.toggle("on", k < Math.round(d * 3.4))); put(x.pay, M(E.stallRate(s, i)) + "/s");
@@ -279,7 +291,7 @@ function raidFrame(dt) {
 }
 
 // ---------- loop
-let now = 0, last = 0, slow = 0, frames = 0, spent = 0, vipIn = 40, saveIn = 5, drawIn = 0, playing = false;
+let netIn = 0, now = 0, last = 0, slow = 0, frames = 0, spent = 0, vipIn = 40, saveIn = 5, drawIn = 0, playing = false;
 function lowerQuality() { // step down until the frame rate holds
   if (outfit().hd && !hdOff && (devicePixelRatio <= 1 || q > 1)) { hdOff = true; redress(); toast("HD is paused to keep the game smooth here."); if (cur === "skins") paint(); return; }
   const d = devicePixelRatio || 1; if (q < 3 && d > dprs[3]) { while (dprs[q] >= d) q++; if (dprs[q] === d) q++; q = Math.min(q, 3); size(); return; } if (lamps.length) { lamps.forEach((l) => scene.remove(l)); lamps = []; hemi.intensity += 0.25; return; } if (q < dprs.length - 1) { q = dprs.length - 1; size(); }
@@ -290,7 +302,10 @@ function frame(ms) {
   if (playing) { if (E.tick(s, Math.min(raw, 2))) { sky(); toast(`${E.WEATHER[s.weather].name}. ${tonight()}`); draw(); }
     if ((saveIn -= dt) < 0) { saveIn = 5; save(); } if ((drawIn -= dt) < 0) { drawIn = 0.2; draw(); }
     if (!job && (vipIn -= dt) < 0) { vipIn = 70 + Math.random() * 40; if (people.enter(true)) toast("A big tipper is on the lot. Tap the golden customer."); } }
-  if (job) { raidFrame(dt); return; } aimCam(dt);
+  if (playing && (netIn -= dt) < 0) { netIn = 0.25; net.tick(); }
+  if (job) { raidFrame(dt); return; }
+  if (blocking() && net.block) { blockCam(dt); net.frame(dt, cam, W, H, area, pxScale); renderer.render(net.block.scene, cam); return; }
+  aimCam(dt);
   if (body.classList.contains("labbing") && labModel) { const g = labModel; g.userData.t += dt; g.rotation.y = calm() ? 0.3 : now * 0.7; g.scale.setScalar(labItem.size * (calm() ? 1 : bounce(g.userData.t * 1.6))); renderer.render(labScene, cam); return; }
   people.love = s.price.map((p, i) => Math.min(1.5, E.demand(p, E.want(s, i)))); people.target = Math.min(people.P.length - 2, 4 + s.lv.reduce((a, l) => a + (l ? 5 + Math.min(4, l / 12) : 0), 0));
   people.update(dt, now); fx.update(dt, now); town.userData.fx.move.forEach((f) => f(calm() ? 10 : now)); if (bulbs) bulbs.material.uniforms.t.value = calm() ? 0 : now;
@@ -302,6 +317,8 @@ function frame(ms) {
 }
 const bounce = (t) => (t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(t * 13));
 
+// ---------- other players
+const net = social({ state: () => s, h, put, M, toast, modal, shut, sound, $, calm, car, save, tab, repaint: () => { if (!job) paint(); }, badge(t, on) { fresh[t] = !!on; document.querySelector(`[data-tab="${t}"]`).classList.toggle("new", !!on); } });
 // ---------- start
 const icon = () => { $("mute").innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.500L12 18.500v-13L7.500 9.500z' + (sound.on ? "M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" : "M16 9.500l5 5M21 9.500l-5 5") + '"/></svg>'; $("mute").setAttribute("aria-pressed", String(sound.on)); };
 let gift = 0, quiet = false; try { quiet = localStorage.getItem(KEY + "-mute") === "1"; } catch (e) { /* default to on */ } sound.set(!quiet); icon();
@@ -310,9 +327,9 @@ $("serve").addEventListener("pointerdown", (e) => { e.preventDefault(); sound.wa
 document.querySelectorAll("#nav button").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
 const label = () => { $("serve").firstChild.textContent = "Serve a " + E.here(s, 0).item + " "; };
 $("coins").addEventListener("click", () => tab("skins"));
-$("play").addEventListener("click", () => { sound.wake(); $("splash").hidden = true; body.classList.remove("title"); playing = true; if (s.total > 0) away(); else s.seen = Date.now(); paint(); if (gift) toast(`You had ${gift} moon coins waiting for levels you already finished. See Skins.`); if (!s.total) toast("Tap Serve to sell your first bowl."); });
+$("play").addEventListener("click", () => { sound.wake(); $("splash").hidden = true; body.classList.remove("title"); playing = true; if (s.total > 0) away(); else s.seen = Date.now(); paint(); if (gift) toast(`You had ${gift} moon coins waiting for levels you already finished. See Skins.`); if (!s.total) toast("Tap Serve to sell your first bowl."); net.start(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (playing) save(); } else if (playing) { away(); last = performance.now(); } }); addEventListener("pagehide", () => playing && save());
 addEventListener("resize", size); $("c").addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (playing) save(); toast("The 3D view stopped. Reload the page, your lot is saved."); });
 const fonts = document.fonts ? Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 2500))]) : Promise.resolve();
 fonts.catch(() => {}).then(() => { setEnv(renderer); gift = coins(true); put($("coinN"), String(s.coins)); label(); rebuild(); size(); view.zoom = calm() ? 1 : 0.55; renderer.compile(scene, cam); $("play").disabled = false; $("play").textContent = s.total > 0 ? "Keep playing" : "Play"; requestAnimationFrame((t) => { last = t; frame(t + 16); }); });
-window.midnightLot = { get s() { return s; }, people, view, get job() { return job; }, info: () => ({ ...renderer.info.render, q, lamps: lamps.length, car }), sync, rebuild, paint, coins, redress, tab, label, sky, scene, cam, renderer, set hdOff(v) { hdOff = v; } };
+window.midnightLot = { net, get s() { return s; }, people, view, get job() { return job; }, info: () => ({ ...renderer.info.render, q, lamps: lamps.length, car }), sync, rebuild, paint, coins, redress, tab, label, sky, scene, cam, renderer, set hdOff(v) { hdOff = v; } };

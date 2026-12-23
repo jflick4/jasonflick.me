@@ -46,20 +46,21 @@ export const GROWTH = 1.15, DOUBLE_EVERY = 25, AWAY_CAP = 10 * 3600, AWAY_RATE =
 export const fresh = () => ({
   v: 1, cash: 0, life: 0, total: 0, place: 0, lv: [1, 0, 0, 0, 0], price: [1, 1, 1, 1, 1],
   night: 0, clock: 0, weather: 0, next: 1, boost: 0, shelf: [], book: [], raids: 0, raidAt: 0, served: 0, seen: Date.now(),
-  coins: 0, got: {}, own: { street: 1 }, hd: {}, skin: "street", wearHd: false, site: 0, twist: 0,
+  coins: 0, got: {}, own: { street: 1 }, hd: {}, skin: "street", wearHd: false, site: 0, twist: 0, down: [0, 0, 0, 0, 0], leak: {}, pals: 0,
 });
 export const demand = (p, want) => Math.max(0, 2 - p / want); // 1 at the best price
 export const priceFactor = (p, want) => p * demand(p, want);
 export function shelfBonus(s, i) {
   const w = WEATHER[s.weather].id;
-  return s.shelf.reduce((a, x) => a + (x.stall < 0 || x.stall === i ? x.bonus : 0) + (x.when === w ? x.bonus : 0), 1);
+  return s.shelf.reduce((a, x) => a + ((x.stall < 0 || x.stall === i ? x.bonus : 0) + (x.when === w ? x.bonus : 0)) * (s.leak && s.leak[x.text] > 0 ? 0.5 : 1), 1);
 }
 export const levelPower = (l) => l * Math.pow(2, Math.floor(l / DOUBLE_EVERY));
 export function stallRate(s, i, l = s.lv[i]) {
   if (!l) return 0;
   return STALLS[i].rate * levelPower(l) * PLACES[s.place].mult * priceFactor(s.price[i], want(s, i)) * shelfBonus(s, i);
 }
-export const rate = (s) => STALLS.reduce((a, _, i) => a + stallRate(s, i), 0) * (s.boost > 0 ? 2 : 1);
+export const broken = (s, i) => !!s.down && s.down[i] > 0; // a saboteur got to it
+export const rate = (s) => STALLS.reduce((a, _, i) => a + (broken(s, i) ? 0 : stallRate(s, i)), 0) * (s.boost > 0 ? 2 : 1) * (1 + 0.1 * Math.min(3, s.pals || 0));
 export const tap = (s) => (3 * PLACES[s.place].mult + rate(s) * 0.07);
 export function cost(s, i, l = s.lv[i]) {
   return i > 0 && l === 0 ? STALLS[i].unlock : STALLS[i].base * Math.pow(GROWTH, l);
@@ -85,6 +86,8 @@ export function tick(s, dt, rnd = Math.random) { // returns true when a new nigh
   earn(s, rate(s) * dt);
   s.boost = Math.max(0, s.boost - dt);
   s.raidAt = Math.max(0, s.raidAt - dt);
+  if (s.down) s.down = s.down.map((d) => Math.max(0, d - dt));
+  for (const k in s.leak) if ((s.leak[k] -= dt) <= 0) delete s.leak[k];
   s.clock += dt;
   if (s.clock < NIGHT) return false;
   s.clock = 0; s.night++; s.weather = s.next;
@@ -99,7 +102,7 @@ export function awayPay(s, now = Date.now()) {
 export const canMove = (s) => s.place < PLACES.length - 1 && s.life >= PLACES[s.place + 1].need;
 export function move(s) {
   if (!canMove(s)) return false;
-  Object.assign(s, { place: s.place + 1, cash: 0, life: 0, lv: [1, 0, 0, 0, 0], price: [1, 1, 1, 1, 1], boost: 0 });
+  Object.assign(s, { place: s.place + 1, cash: 0, life: 0, lv: [1, 0, 0, 0, 0], price: [1, 1, 1, 1, 1], boost: 0, down: [0, 0, 0, 0, 0] });
   return true;
 }
 // Moon coins buy skins. They only come from big milestones, each paid once. Reads the save, so old saves get paid too.
