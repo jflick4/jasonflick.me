@@ -125,7 +125,7 @@ html.clip #clipBar{display:flex;flex-direction:column;gap:10px;padding-bottom:4p
 #clipNote{margin:0;font-size:12px;line-height:1.35;color:var(--dim);text-align:center;min-height:16px}
 #clipRec,#clipVid{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;z-index:4;background:#000}
 #clipVid{height:100%}
-#stage.filming .bub,#stage.filming .rxp,#stage.filming .rxbig,#stage.filming #flash{visibility:hidden}
+#stage.filming .bub,#stage.filming .rxp,#stage.filming .rxbig,#stage.filming #flash,#stage.filming #rtag{visibility:hidden}
 #stage.filming #screen,#stage.filmed #screen{visibility:hidden}
 
 /* dashboard */
@@ -5808,14 +5808,15 @@ function clipSet(d) {                              // point the page at one shot
   const S = makeSim(d.m.bodies, d.input, d.m.dm); S.quiet = true; while (!S.done) step(S);
   const who = d.names[d.side], t = S.touch, quad = d.m.k === 4;
   const own = !!S.goal && (quad ? !t || t === S.goal : !!t && t !== S.goal), scorer = !S.goal ? null : quad ? (own ? S.goal : t) : own ? t : S.goal, nm = scorer ? d.names[scorer] : '';
-  const nr = k => d.rx.filter(r => r.k === k).length, lead = Math.max(1000, nr(0) * 700 + 500), tail = Math.max(S.goal ? 1900 : 700, nr(2) ? (S.goal ? 700 : 350) + (nr(2) - 1) * 750 + 2000 : 0);
-  CLIP.cap = { lead, tail, own, goal: S.goal, net: S.goal ? (quad ? S.goal : other(S.goal)) : null, col: paintOf(scorer || d.side), secs: (lead + tail) / 1000 + S.tick / 60 + (d.input.jump ? 1.3 : 0),
+  const nr = k => d.rx.filter(r => r.k === k).length, lead = Math.max(1000, nr(0) * 700 + 500), gap = Math.max(S.goal ? 1700 : 700, nr(2) ? (S.goal ? 700 : 350) + (nr(2) - 1) * 750 + 1500 : 0), tail = 800,       // the emojis finish before the slow motion, so they don't cover it
+    roll = S.tick / 60 + (d.input.jump ? 1.3 : 0), slow = S.tick / 30 + (d.input.jump ? 1.3 : 0);
+  CLIP.cap = { lead, gap, tail, own, goal: S.goal, net: S.goal ? (quad ? S.goal : other(S.goal)) : null, col: paintOf(scorer || d.side), secs: (lead + gap + tail) / 1000 + roll + slow,
     big: own ? 'OWN GOAL!' : 'GOAL!', text: own ? (nm ? 'OWN GOAL BY ' + nm : 'OWN GOAL!') : S.goal ? (nm ? nm + ' SCORES!' : 'WHAT A GOAL!') : (who ? who + "'S SHOT" : 'WATCH THIS SHOT') };
   $('clipCap').textContent = CLIP.cap.text; $('clipTop').style.setProperty('--c', CLIP.cap.col);
 }
-function clipPlay(end) {                           // one lap: line it up, shoot, celebrate; then again, unless someone is waiting for the end
+function clipPlay(end) {                           // one lap: line it up, shoot, celebrate, then the half-speed replay, as in a game; then again, unless someone is waiting for the end
   const d = CLIP.d, C = CLIP.cap;
-  G.epoch++; rainReset('clip' + ++CLIP.lap, false); clearDecal(); hideFlash(); camReset();
+  G.epoch++; rainReset('clip' + ++CLIP.lap, false); clearDecal(); hideFlash(); $('rtag').hidden = true; camReset();
   G.match = JSON.parse(JSON.stringify(d.m)); G.sim = null; G.simRunning = false; G.disp = makeSim(d.m.bodies).b; G.parts = []; G.shake = 0; G.skid.fill(0); G.flame.fill(0);
   G.shotCtx = { input: d.input, from: d.m.bodies, dm: d.m.dm, remote: true, human: false, seq: -1 };
   G.phase = 'clip';
@@ -5823,16 +5824,20 @@ function clipPlay(end) {                           // one lap: line it up, shoot
   rx(0, (r, i) => 150 + i * 700);
   const v = d.input, sp = Math.hypot(v.vx, v.vy) || 1, fin = () => { if (end) end(); else clipPlay(); };
   G.cpuAim = { car: v.car, dx: v.vx / sp, dy: v.vy / sp, p: 0, target: Math.min(1, sp / TYPES[v.car % 3].vmax), t0: performance.now() + C.lead - 800 };
+  const slow = () => {
+    hideFlash(); $('rtag').hidden = false; G.skid.fill(0); G.flame.fill(0); G.phase = 'replay';
+    runSim(makeSim(d.m.bodies, v, d.m.dm), 'replay', 0.5, () => later(() => { $('rtag').hidden = true; fin(); }, C.tail));
+  };
   later(() => {
     G.cpuAim = null; G.phase = 'roll'; rx(1, r => r.t * 100);
     sfx('rev', Math.min(1, sp / TYPES[v.car % 3].vmax), d.m.bodies[v.car][0]);
     runSim(makeSim(d.m.bodies, v, d.m.dm), 'shot', 1, () => {
       rx(2, (r, i) => (C.goal ? 700 : 350) + i * 750);
-      if (!C.goal) { G.phase = 'settle'; later(fin, C.tail); return; }
+      if (!C.goal) { G.phase = 'settle'; later(slow, C.gap); return; }
       G.phase = 'goal'; showFlash(C.big, '', C.col); sfx('goal'); G.shake += 5;
       const b = G.sim.b[BI], k = SIDES4.indexOf(C.net), dir = [-Math.PI / 2, A_.kind === 'quad' ? 0 : Math.PI / 2, Math.PI / 2, Math.PI][k];
       burst(b.x, b.y, 120, [C.col, '#ffffff', '#ffd23a', '#ff5fc8'], 3.2, 70, 2, 2.2, dir); for (const p of G.parts.slice(-120)) p.g = 0.05;
-      later(hideFlash, 1900); later(fin, C.tail);
+      later(hideFlash, 1900); later(slow, C.gap);
     });
   }, C.lead);
 }
@@ -5844,7 +5849,7 @@ async function clipBoot(code) {
   let d = null; try { d = clipRead(await unpackMove(code)); } catch (e) {}
   const host = clipHost();
   if (!host) logEv('open', { d: IS_IOS ? 'phone' : 'other', via: 'replay link' });
-  CLIP.on = true;
+  CLIP.on = true; $('rtag').lastChild.nodeValue = 'SLOW MOTION';
   $('clipWatch').hidden = !!host; $('clipMake').hidden = !host;
   if (!d) { CLIP.d = { names: {}, paint: {}, mods: null }; $('stage').style.visibility = 'hidden'; $('clipFilm').hidden = $('clipLink').hidden = true; $('clipCap').textContent = "THAT REPLAY LINK DIDN'T WORK"; $('clipNote').textContent = 'It may have been cut off when it was copied.'; return; }
   CLIP.d = d; G.mode = 'clip';
@@ -5904,6 +5909,8 @@ function clipDraw() {
   const R = CLIP.rec, x = R.x, r = R.art.r, C = CLIP.cap;
   x.drawImage(R.art.c, 0, 0); x.imageSmoothingEnabled = rainOn(); x.drawImage(cv, r.x, r.y, r.w, r.h);
   if (G.phase === 'goal' && !$('flash').hidden) { x.font = (C.own ? 88 : 124) + 'px "Press Start 2P", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; const y = r.y + r.h * 0.42; x.fillStyle = '#000'; x.fillText(C.big, REC_W / 2 + 10, y + 10); x.fillStyle = C.col; x.fillText(C.big, REC_W / 2, y); }
+  if (!$('rtag').hidden) { x.font = '26px "Press Start 2P", monospace'; x.textAlign = 'left'; x.textBaseline = 'middle'; const w = x.measureText('SLOW MOTION').width, bx = REC_W / 2 - w / 2 - 48, y = r.y + 50; x.fillStyle = 'rgba(0,0,0,.75)'; x.fillRect(bx, y - 34, w + 96, 68);
+    if (performance.now() % 1000 < 500) { x.fillStyle = '#ff3b3b'; x.fillRect(bx + 24, y - 13, 26, 26); } x.fillStyle = '#fff'; x.fillText('SLOW MOTION', bx + 70, y + 2); }
   clipDrawRx(R, x, r);
   if (R.t0) $('clipFilm').textContent = '🔴 FILMING ' + Math.min(99, Math.round((performance.now() - R.t0) / 10 / C.secs)) + '%';
 }
@@ -5957,7 +5964,7 @@ async function clipFilm() {
 function clipShow(blob) {                          // the finished video, playing, with the ways to get it out
   const mp4 = blob.type === 'video/mp4', f = CLIP.file = new File([blob], 'parking-lot-fc-' + (CLIP.cap.goal ? 'goal' : 'shot') + (mp4 ? '.mp4' : '.webm'), { type: blob.type });
   const v = document.createElement('video'); v.id = 'clipVid'; v.muted = true; v.loop = true; v.autoplay = true; v.controls = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.src = URL.createObjectURL(f);
-  G.epoch++; G.simRunning = false; hideFlash(); clipWipe(); audioFrame(); CLIP.hold = true; if (AU.c) AU.c.suspend().catch(() => {});
+  G.epoch++; G.simRunning = false; hideFlash(); $('rtag').hidden = true; clipWipe(); audioFrame(); CLIP.hold = true; if (AU.c) AU.c.suspend().catch(() => {});
   $('stage').classList.add('filmed'); $('stage').appendChild(v); v.play().catch(() => {});
   let can = false; try { can = !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) {}
   $('clipShare').hidden = !can; $('clipSave').hidden = can && IS_IOS; $('clipSave').className = can ? 'btn alt' : 'btn';
