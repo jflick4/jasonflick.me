@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AlsoSayHi } from "./AlsoSayHi";
 import site from "../../content/site.json";
 
 // Evaluated once at build time (keeps the page fully static).
@@ -17,6 +18,7 @@ export function Footer({
           <a href={`mailto:${site.email}`} className="text-accent hover:text-accent-deep">
             {site.email}
           </a>
+          <AlsoSayHi />
         </div>
         <div className="flex flex-wrap gap-6 text-sm text-muted">
           <a href={site.social.linkedin} className="hover:text-ink" rel="me">
