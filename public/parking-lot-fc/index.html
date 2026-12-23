@@ -23,6 +23,7 @@ t=/Tesla|QtCarBrowser/i.test(u),
 /* car screens don't always say Tesla: a Linux (not Android/ChromeOS) touch screen held in landscape and wide is almost surely a dashboard */
 car=t||(/Linux|X11/.test(u)&&!/Android|CrOS/.test(u)&&(navigator.maxTouchPoints>0||'ontouchstart' in window)&&Math.max(screen.width,innerWidth)>=900&&Math.max(screen.width,innerWidth)>Math.max(screen.height,innerHeight)*1.15);
 window.PLFC_CAR=car;if(f&&(f==='1')===car){localStorage.removeItem('plfcWide');f=null}/* a choice that matches auto goes back to auto */if(f==='1'||(f!=='0'&&car))document.documentElement.classList.add('wide');if(car)document.documentElement.classList.add('tesla')}catch(e){}})();</script>
+<script>if(/^#r=/.test(location.hash))document.documentElement.classList.add('clip')/* a replay link: never flash the title */</script>
 <script>window.PLFC_HOSTED=1;window.PLFC_API='/api/parking-lot-fc'</script>
 </head><body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -100,6 +101,32 @@ body.quad #hud4{display:grid}
 #hopTip.in{animation:hopTip 1.9s ease-out both}
 @keyframes hopTip{0%{opacity:0;margin-top:14px}12%{opacity:1}75%{opacity:1}100%{opacity:0;margin-top:-34px}}
 #toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:92%;text-align:center;font-family:var(--f-display);font-size:8px;line-height:1.6;background:#000c;padding:8px 10px;color:var(--sodium);pointer-events:none}
+
+/* shot replays: the share sheet over a game, and the page a replay link opens (html.clip) */
+#clipSheet{position:fixed;inset:0;z-index:60;background:var(--night);padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);box-sizing:border-box}
+#clipSheet iframe{display:block;width:100%;height:100%;border:0}
+#filmBtn{font-size:16px}
+#filmBtn.fresh{border-color:var(--sodium);animation:filmGlow .8s steps(2) 6}
+@keyframes filmGlow{50%{background:var(--sodium)}}
+#clipTop,#clipBar{display:none}
+html.clip .screen,html.clip #hud,html.clip #hud4,html.clip #bar,html.clip .tpad{display:none!important}
+html.clip #clipTop{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-family:var(--f-display);min-height:44px;justify-content:center}
+#clipTop b{font-weight:400;font-size:9px;letter-spacing:.08em;color:#ffe6f5;text-shadow:0 0 6px var(--neon),0 0 14px var(--neon)}
+#clipTop span{font-size:14px;line-height:1.4;color:var(--c,#fff);text-shadow:2px 2px 0 #000;overflow-wrap:anywhere}
+html.clip #clipBar{display:flex;flex-direction:column;gap:10px;padding-bottom:4px}
+#clipBar .btns[hidden]{display:none}
+#clipBar .pair{display:flex;gap:8px}
+#clipBar .pair .btn{flex:1;min-width:0;padding-inline:6px}
+#clipNav{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--f-display);font-size:9px;color:var(--dim)}
+#clipNav[hidden]{display:none}
+#clipNav button{padding:10px 16px;background:var(--panel);border:2px solid var(--edge);font-size:11px}
+#clipNav button:disabled{opacity:.3}
+#clipBar .btn:disabled{opacity:.75}
+#clipNote{margin:0;font-size:12px;line-height:1.35;color:var(--dim);text-align:center;min-height:16px}
+#clipRec,#clipVid{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;z-index:4;background:#000}
+#clipVid{height:100%}
+#stage.filming .bub,#stage.filming .rxp,#stage.filming .rxbig,#stage.filming #flash{visibility:hidden}
+#stage.filming #screen,#stage.filmed #screen{visibility:hidden}
 
 /* dashboard */
 #bar{display:flex;flex-direction:column;gap:8px}
@@ -543,6 +570,7 @@ html.wide #scrTitle .card{max-width:600px}
     <div class="p4" id="p42"><span class="nm"></span><div class="row"><span class="sc"></span><span class="tag"></span></div></div>
     <div class="p4" id="p43"><span class="nm"></span><div class="row"><span class="sc"></span><span class="tag"></span></div></div>
   </header>
+  <header id="clipTop"><b>PARKING LOT F.C.</b><span id="clipCap"></span></header>
   <main id="stage">
     <div id="screen">
       <canvas id="cv" width="240" height="360" aria-label="Parking lot soccer pitch"></canvas>
@@ -572,12 +600,21 @@ html.wide #scrTitle .card{max-width:600px}
       <button class="chip emo" data-emo="1" type="button" aria-label="NICE">👍</button>
       <button class="chip emo" data-emo="2" type="button" aria-label="LUCKY">🍀</button>
       <button class="chip emo" data-emo="3" type="button" aria-label="TOO EASY">😎</button>
+      <button class="chip" id="filmBtn" type="button" aria-label="Share a shot replay" title="Share a shot replay" hidden>🎬</button>
       <button class="chip" id="menuBtn" type="button" aria-label="Menu">MENU</button>
     </div>
     </div>
   </footer>
+  <footer id="clipBar">
+    <div id="clipNav" hidden><button id="clipPrev" type="button" aria-label="Earlier shot">◀</button><span id="clipPos"></span><button id="clipNext" type="button" aria-label="Later shot">▶</button></div>
+    <p id="clipNote"></p>
+    <div class="btns" id="clipWatch" hidden><button class="btn" id="clipPlayGame" type="button">⚽ PLAY THE GAME</button></div>
+    <div class="btns" id="clipMake" hidden><button class="btn" id="clipFilm" type="button">🎬 MAKE A VIDEO</button><div class="pair"><button class="btn alt" id="clipLink" type="button">🔗 SEND LINK</button><button class="btn alt" id="clipClose" type="button">✕ CLOSE</button></div></div>
+    <div class="btns" id="clipDone" hidden><button class="btn" id="clipShare" type="button">📤 SAVE OR POST IT</button><button class="btn" id="clipSave" type="button">⬇ DOWNLOAD</button><button class="btn alt" id="clipBack" type="button">◀ BACK</button></div>
+  </footer>
   <div id="rxFly" hidden></div>
 </div>
+<div id="clipSheet" hidden></div>
 
 <!-- TITLE -->
 <section class="screen" id="scrTitle">
@@ -834,7 +871,7 @@ html.wide #scrTitle .card{max-width:600px}
     <div class="big-score" id="ovScore">3 – 1</div>
     <div class="ovtable" id="ovTable" hidden></div>
     <div class="rec" id="ovRec"></div>
-    <div class="btns"><button class="btn" id="ovSend" type="button" hidden>SEND THE FINAL SCORE</button><button class="btn" id="ovAgain" type="button">🔁 REMATCH</button><button class="btn alt" id="ovMenu" type="button">🏠 MAIN MENU</button></div>
+    <div class="btns"><button class="btn" id="ovSend" type="button" hidden>SEND THE FINAL SCORE</button><button class="btn" id="ovAgain" type="button">🔁 REMATCH</button><button class="btn alt" id="ovFilm" type="button" hidden>🎬 SHARE THE LAST SHOT</button><button class="btn alt" id="ovMenu" type="button">🏠 MAIN MENU</button></div>
   </div>
 </section>
 
@@ -985,6 +1022,7 @@ const KICK = [[120, 300], [72, 262], [168, 262], [120, 60], [168, 98], [72, 98],
 const SIDES2 = ['blue', 'red'], SIDES4 = ['blue', 'red', 'green', 'gold'];   // seat order = turn order = clockwise from the bottom
 const HOSTED = !!window.PLFC_HOSTED;              // public web build (Vercel) vs Claude artifact
 const liveDelayMs = () => HOSTED ? (NET.sseOn && NET.sseOn() ? 450 : 1500) : 250;   // polling needs a bigger buffer than a live stream
+const CLIP = { on: false, d: null, list: [], mid: '', open: false, lap: 0, cap: null, rec: null, file: null, rx: [], t0: 0, url: '', at: 0, hold: false };    // shot replays (see the shot replays section)
 const HOST = { gid: null, q4: false };            // q4: this link is a four-player game (?p=4)
 if (HOSTED) { const q = new URLSearchParams(location.search), g = q.get('g'); if (g && /^[a-z0-9]{6,24}$/.test(g)) { HOST.gid = g; HOST.q4 = q.get('p') === '4'; } }
 const other = s => (s === 'blue' ? 'red' : 'blue');           // 2-player only
@@ -1490,7 +1528,7 @@ let store = { names: { blue: 'DAD', red: 'SON' }, paint: { blue: 0, red: 1 }, ru
 try { const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (s && typeof s === 'object') store = Object.assign(store, s); } catch (e) {}
 store.gm = store.rules && store.rules.v === 2 ? modeOf(store.rules.o) : 0;       // the old rule toggles are gone: everyone starts from a game mode
 store.rules = modeRules(store.gm);
-function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }
+function save() { if (CLIP.on) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }
 const cleanName = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9 !?.'\-]/g, '').trim().slice(0, 8);
 
 /* ================= ARCADE: a ladder of bots. Beat one to drive as them; coins buy upgrades ================= */
@@ -1540,7 +1578,7 @@ function arcDriver() { const a = arcStore(); return a.drv >= 0 ? BOTS[a.drv] : n
 function arcDriverName() { const d = arcDriver(); return d ? d.name : (cleanName(store.names.blue) || 'YOU'); }
 function arcPerkLv(b) { return b ? (b.boss ? 2 : 1) : 0; }
 function arcBlue() { const a = arcStore(), d = arcDriver(), o = {}; for (const u of UPGS) o[u.k] = a.up[u.k] + (d && d.perk === u.k ? arcPerkLv(d) : 0); return o; }
-function arcMods() { return G.mode === 'arcade' && ARC.on ? ARC.mods : null; }
+function arcMods() { return CLIP.on ? CLIP.d.mods : G.mode === 'arcade' && ARC.on ? ARC.mods : null; }
 function arcSight() { const M = arcMods(); return M ? SIGHT_LEN[Math.min(SIGHT_LEN.length - 1, M.blue.sight | 0)] : 0; }
 function botAI(i) {                                // the ladder gets sharper: more angles, less wobble, turbo from bot 4
   const t = i / (BOTS.length - 1);
@@ -2032,6 +2070,7 @@ function later(fn, ms) { const ep = G.epoch; return setTimeout(() => { if (ep ==
 
 function nameOf(side) {
   const dflt = String(side).toUpperCase();
+  if (CLIP.on) return CLIP.d.names[side] || dflt;
   if (G.mode === 'text' && TXT.g) return cleanName(TXT.g.names[side]) || dflt;
   if (G.mode === 'online') { const k = botAt(side); if (k >= 0) return BOTS[k].name; const n = NET.doc && NET.doc.names && cleanName(NET.doc.names[side]); return n || dflt; }
   if (G.mode === 'cpu') return side === 'red' ? cpuBot().name : (cleanName(store.names.blue) || 'YOU');
@@ -2051,7 +2090,7 @@ function paintIdx(side) {
   for (let j = 0; j < earlier.length; j++) if (i === paintIdx(earlier[j])) { i = (i + 1) % PAINTS.length; j = -1; }
   return i;
 }
-const paintOf = side => G.mode === 'arcade' && ARC.paint[side] ? ARC.paint[side] : G.mode === 'cpu' && side === 'red' ? botPaint(paintOf('blue'), cpuBot()) : PAINTS[paintIdx(side)][1];
+const paintOf = side => CLIP.on ? CLIP.d.paint[side] : G.mode === 'arcade' && ARC.paint[side] ? ARC.paint[side] : G.mode === 'cpu' && side === 'red' ? botPaint(paintOf('blue'), cpuBot()) : PAINTS[paintIdx(side)][1];
 
 /* ================= art: sprites and the lot ================= */
 const MAPS = {
@@ -2391,7 +2430,7 @@ function rainThumb() {                          // the Rain Night tile: a real s
   return c.toDataURL('image/jpeg', 0.85);
 }
 function rainPrebuild() {                       // build the HD board in small slices while the title screen is up, so Rain Night opens instantly
-  if (!arenaReady || RAIN.pre || BGS[A_.kind + ':rain']) return;
+  if (!arenaReady || CLIP.on || RAIN.pre || BGS[A_.kind + ':rain']) return;
   const kind = A_.kind, g = rainBgGen(kind, RAIN_SC), P = RAIN.pre = { kind, g };
   const step = () => { if (RAIN.pre !== P) return; if (A_.kind !== kind) { RAIN.pre = null; return; }
     const t = performance.now(); let r; while (!(r = g.next()).done) if (performance.now() - t > 6) { setTimeout(step, 24); return; }
@@ -3018,7 +3057,7 @@ function viewMatrix() {
    action and zooms in a little, then eases back out for the next turn. It works in the rotated frame (what you actually see); aiming maps the
    pointer back through the very same matrix, so it stays exact at any zoom. */
 const CAM = { fx: 160, fy: 160, z: 1, view: '' };
-const camOn = () => store.cam !== false && !REDUCED;
+const camOn = () => (CLIP.on || store.cam !== false) && !REDUCED;
 function camReset() { CAM.fx = W / 2; CAM.fy = H / 2; CAM.z = 1; CAM.view = G.view; }
 function camTarget() {                           // where the camera wants to be: {fx, fy, z} in the rotated frame, and how fast to get there
   const rest = { fx: W / 2, fy: H / 2, z: 1, k: 4 };
@@ -3285,7 +3324,7 @@ function tickSim() {
   }
   if (S.done) { G.simRunning = false; const cb = G.onSimDone; G.onSimDone = null; if (cb) cb(); }
 }
-function runSim(S, kind, speed, done) { G.sim = S; G.simKind = kind; G.speed = speed; G.onSimDone = done; G.simRunning = true; G.acc = 0; }
+function runSim(S, kind, speed, done) { if (kind === 'shot') CLIP.t0 = performance.now(); G.sim = S; G.simKind = kind; G.speed = speed; G.onSimDone = done; G.simRunning = true; G.acc = 0; }
 
 /* ================= audio: all synthesized, no samples ================= */
 const AU = { c: null, m: null, nb: null, bn: null, roll: null, city: null, eng: null, eng2: null, engG: null, engF: null, sirenAt: 0, screechUntil: 0, recent: 0, recentT: 0 };
@@ -3298,7 +3337,7 @@ function auInit() {
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.2;
     AU.m = c.createGain(); AU.m.gain.value = store.sound ? 0.85 : 0;
-    AU.m.connect(comp); comp.connect(c.destination);
+    AU.m.connect(comp); comp.connect(c.destination); AU.comp = comp;
     const len = c.sampleRate * 2;
     AU.nb = c.createBuffer(1, len, c.sampleRate); AU.bn = c.createBuffer(1, len, c.sampleRate);
     const w = AU.nb.getChannelData(0), br = AU.bn.getChannelData(0); let last = 0;
@@ -3573,6 +3612,8 @@ function showBubble(side, text) {
 }
 function showReact(side, id, quiet) {           // a reaction lands: bubble in their tone, a big emoji, a spray of little ones, its sound
   const R = REACTS[id]; if (!R) return;
+  if (!CLIP.on && !quiet) { CLIP.rx.push({ side, id, at: performance.now() }); if (CLIP.rx.length > 80) CLIP.rx.shift(); }      // a replay of the shot brings these back
+  if (CLIP.rec) CLIP.rec.rx.push({ em: R[0], words: R[1], nm: nameOf(side), col: paintOf(side), tone: TONE[R[2]], mine: side === G.view, t0: performance.now(), bits: Array.from({ length: 9 }, () => [(Math.random() - 0.5) * 2.6, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 0.7]) });
   const [em, words, tn, snd] = R, el = side === G.view ? $('bubL') : $('bubR'), st = $('stage');
   el.style.setProperty('--c', paintOf(side)); el.style.setProperty('--t', TONE[tn]);
   el.className = 'bub rx ' + tn; el.textContent = '';
@@ -3778,6 +3819,7 @@ function dmgNote(next) {                         // one line about the car that 
   else if (was.some(x => x > 0) && next.dm.every(x => x === 0)) toast('GOAL! EVERY CAR IS REPAIRED.');
 }
 function conclude(next, goal, c, touch, after) {
+  clipNote(G.match, c.from, c.input, c.dm);
   dmgNote(next);
   const fin = () => { loadMatch(next); if (next.status === 'play') sfx('whistle', 1); if (after) after(); };
   if (goal) celebrate(goal, c, touch, fin);
@@ -3848,6 +3890,7 @@ function showOver() {
   const lab = document.createElement('span'); lab.textContent = 'ALL-TIME'; box.appendChild(lab);
   for (const s of sides) { const sp = document.createElement('span'); sp.style.setProperty('--c', paintOf(s)); const b = document.createElement('b'); b.textContent = nameOf(s); sp.append(b, ' ' + (Number(rec[s]) || 0)); box.appendChild(sp); }
   setStatus('FULL TIME', nameOf(w) + ' takes it.');
+  $('ovFilm').hidden = !CLIP.list.length;
   if (G.mode === 'arcade') arcOver(box);
   else { $('ovAgain').textContent = '🔁 REMATCH'; $('ovMenu').textContent = '🏠 MAIN MENU'; }
   later(() => showScreen('scrOver'), 900);
@@ -4403,6 +4446,7 @@ function playVideo(g, by, shots, end, kind, done) {
     later(() => {
       sfx('rev', Math.hypot(sh.input.vx, sh.input.vy) / TYPES[sh.input.car % 3].vmax, sh.from[sh.input.car][0]);
       runSim(S, 'shot', 1, () => {
+        clipNote(end, sh.from, sh.input, sh.dm);
         if (!sh.goal) { later(next, 500); return; }
         G.match.score[sh.goal]++; updateHUD(); info();
         const own = sh.touch && sh.touch !== sh.goal;
@@ -5433,7 +5477,7 @@ function pickCar(p, rad = 30) {
 }
 cv.addEventListener('pointerdown', e => {
   auInit();
-  if (G.mode === 'demo') return;
+  if (G.mode === 'demo' || CLIP.on) return;
   e.preventDefault();
   if (VID.on && VID.skip) { VID.skip(); return; }
   if (G.mode === 'text') LIVE.start = Date.now();
@@ -5511,13 +5555,14 @@ function endAim(e, cancel) {
 cv.addEventListener('pointerup', e => endAim(e, false));
 cv.addEventListener('pointercancel', e => endAim(e, true));
 window.addEventListener('keydown', e => {
+  if (CLIP.on) return;
   if (e.target && e.target.tagName === 'INPUT') return;
   if (e.code === 'Space') { e.preventDefault(); if (VID.on && VID.skip) VID.skip(); else if (G.phase === 'replay') skipReplay(); else if (G.phase === 'roll' && G.shotCtx && G.shotCtx.human) triggerNitro(); }
   if (e.code === 'Escape' && G.mode !== 'demo') openMenu();
 });
 $('invite').addEventListener('click', () => { auInit(); sfx('blip'); shareLink(); });
 $('turbo').addEventListener('pointerdown', e => { e.preventDefault(); auInit(); if (turboReady()) triggerNitro(); turboUI(); });
-$('stage').addEventListener('pointerdown', e => { if (e.target !== cv && turboReady()) { triggerNitro(); return; } if (e.target !== cv && VID.on && VID.skip) { VID.skip(); return; } if (e.target !== cv && G.phase === 'replay') skipReplay(); });
+$('stage').addEventListener('pointerdown', e => { if (CLIP.on) return; if (e.target !== cv && turboReady()) { triggerNitro(); return; } if (e.target !== cv && VID.on && VID.skip) { VID.skip(); return; } if (e.target !== cv && G.phase === 'replay') skipReplay(); });
 
 /* ================= wiring ================= */
 function reactSide() { return G.mode === 'online' ? NET.side : G.mode === 'cpu' || G.mode === 'arcade' ? 'blue' : G.mode === 'text' && TXT.g ? TXT.g.me : G.match.turn; }
@@ -5668,7 +5713,7 @@ $('txCopy').addEventListener('click', () => {
   const sel = () => { const i = $('txLink'); i.focus(); i.setSelectionRange(0, url.length); toast('PRESS AND HOLD THE LINK TO COPY IT.'); };
   try { navigator.clipboard.writeText(url).then(ok, sel); } catch (e) { sel(); }
 });
-window.addEventListener('hashchange', () => { const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash); if (HOSTED && mh) textReceive(mh[1]); });
+window.addEventListener('hashchange', () => { if (HOSTED && (CLIP.on || /^#r=/.test(location.hash))) { location.reload(); return; } const mh = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash); if (HOSTED && mh) textReceive(mh[1]); });
 $('ovSend').addEventListener('click', () => { auInit(); showTextSend(); });
 $('suBack').addEventListener('click', () => { if (HOSTED && (TEXT_FLAG || gameRows(false).length)) showGames(false, true); else showScreen('scrTitle'); });
 $('suGo').addEventListener('click', () => { auInit(); if (setupMode === 'invite' && !HOSTED) { showScreen('scrOnline'); netStart(); } else if (setupMode === 'invite') newDuelGame(); else if (setupMode === 'text') beginText(); else beginLocal(setupMode, false); });
@@ -5709,6 +5754,294 @@ $('onBack').addEventListener('click', () => { if (G.mode === 'online' && NET.sid
 $('ovAgain').addEventListener('click', () => { auInit(); if (G.mode === 'arcade') { arcVs(ARC.res && ARC.res.win && ARC.idx + 1 < BOTS.length ? ARC.idx + 1 : ARC.idx); return; } rematch(); });
 $('ovMenu').addEventListener('click', () => { if (G.mode === 'arcade') { arcOpen(); return; } startDemo(); });
 
+/* ================= shot replays: a link that loops one shot, or a video of it =================
+   A shot is just the board before it plus the input, so a replay link carries those (#r=...) and the real physics plays it again: no server.
+   The link opens this same page with nothing but the replay in it. The share sheet is that page too, in a frame over the game, so a live
+   match underneath is never touched. The video is filmed from the replay as it plays (MediaRecorder), laid out tall for social media. */
+const CLIP_KEEP = 20;
+function clipNote(m, from, input, dm) {            // remember a shot that was just played in this match
+  try {
+    if (!HOSTED || CLIP.on || G.mode === 'demo' || !m || !from || !input) return;
+    if (CLIP.mid !== m.id) { CLIP.mid = m.id; CLIP.list = []; }
+    const nm = sd => { const n = nameOf(sd); return n === 'YOU' ? '' : n; }, M = arcMods();
+    const o = { V: 1, v: m.v === 2 ? 2 : 1, o: m.v === 2 ? m.o | 0 : 0, k: m.k === 4 ? 4 : 2, f: flat3(from), D: dm || undefined, c: input.car, x: input.vx, y: input.vy, n: input.nitro == null ? -1 : input.nitro, J: input.jump ? 1 : undefined,
+      N: SIDES.map(nm), P: SIDES.map(sd => paintOf(sd).slice(1)), w: Math.max(0, SIDES.indexOf(G.view)), M: M ? SIDES2.map(sd => [M[sd].pw | 0, M[sd].tb | 0, M[sd].wt | 0]) : undefined };
+    const key = JSON.stringify(o);
+    if (CLIP.list.some(x => x.key === key)) return;                      // watching a replay again isn't a new shot
+    CLIP.list.push({ key, o, t0: CLIP.t0, t1: performance.now() }); if (CLIP.list.length > CLIP_KEEP) CLIP.list.shift();
+    const b = $('filmBtn'); b.hidden = false; b.classList.remove('fresh');
+    const S = makeSim(from, input, dm); S.quiet = true; while (!S.done) step(S);
+    if (S.goal) { void b.offsetWidth; b.classList.add('fresh'); }
+  } catch (e) {}
+}
+/* the reactions sent around a shot: just before it, while it rolled, and after it until the next shot (20 seconds at most) */
+function clipRx(i) {
+  const x = CLIP.list[i], nx = CLIP.list[i + 1], pv = CLIP.list[i - 1], end = Math.min(x.t1 + 20000, nx ? nx.t0 : CLIP.t0 > x.t1 ? CLIP.t0 : 1e15), from = Math.max(x.t0 - 4000, pv ? pv.t1 + 20000 : 0);
+  const sides = x.o.k === 4 ? SIDES4 : SIDES2, out = [[], [], []];
+  for (const r of CLIP.rx) { if (r.at < Math.min(from, x.t0) || r.at >= end || !sides.includes(r.side)) continue;
+    const k = r.at < x.t0 ? 0 : r.at < x.t1 ? 1 : 2; out[k].push([sides.indexOf(r.side), r.id, k, k === 1 ? Math.min(600, Math.round((r.at - x.t0) / 100)) : 0]); }
+  return [...out[0].slice(-2), ...out[1].slice(0, 4), ...out[2].slice(0, 4)];
+}
+function clipRead(o) {                             // a link is typed-in data from someone else: check everything
+  const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, bad = () => { throw new Error('bad'); };
+  if (!o || o.V !== 1 || (o.k !== 2 && o.k !== 4) || (o.v !== 1 && o.v !== 2) || !int(o.o, 0, RULE_ALL)) bad();
+  const sides = o.k === 4 ? SIDES4 : SIDES2, nb = sides.length * 3 + 1;
+  if (!Array.isArray(o.f) || o.f.length !== nb * 3 || !o.f.every(v => int(v, -1e6, 1e6)) || !int(o.c, 0, nb - 2)) bad();
+  const from = unflat3(o.f), side = sides[(o.c / 3) | 0];
+  if (!validLast({ car: o.c, vx: o.x, vy: o.y, from }, side)) bad();
+  const m = { id: 'clip', target: 3, score: {}, turn: side, seq: 1, bodies: from, status: 'play', winner: null, last: null };
+  for (const sd of sides) m.score[sd] = 0;
+  if (o.k === 4) m.k = 4;
+  if (o.v === 2) { m.v = 2; m.o = o.o; m.dm = Array.isArray(o.D) ? o.D : zeros(nb - 1); }
+  if (!validMatch(m)) bad();
+  const names = {}, paint = {};
+  sides.forEach((sd, i) => { names[sd] = cleanName(o.N && o.N[i]).slice(0, 14); const p = '#' + (o.P && o.P[i]); paint[sd] = /^#[0-9a-f]{6}$/i.test(p) ? p : PAINTS[PAINT_DFLT[sd]][1]; });
+  // bots have longer names than people may type
+  sides.forEach((sd, i) => { const b = BOTS.find(x => x.name === (o.N && o.N[i])); if (b) names[sd] = b.name; });
+  let mods = null;
+  if (o.M != null) { if (o.k === 4 || !Array.isArray(o.M) || o.M.length !== 2 || !o.M.every(a => Array.isArray(a) && a.length === 3 && a.every(v => int(v, 0, 12)))) bad(); mods = {}; SIDES2.forEach((sd, i) => { const [pw, tb, wt] = o.M[i]; mods[sd] = { pw, tb, wt, sight: 0 }; }); }
+  const rx = (Array.isArray(o.R) ? o.R.slice(0, 10) : []).filter(r => Array.isArray(r) && int(r[0], 0, sides.length - 1) && int(r[1], 0, REACTS.length - 1) && int(r[2], 0, 2) && int(r[3], 0, 600)).map(r => ({ side: sides[r[0]], id: r[1], k: r[2], t: r[3] }));
+  return { m, side, names, paint, mods, rx, view: sides[int(o.w, 0, sides.length - 1) ? o.w : 0], input: { car: o.c, vx: o.x, vy: o.y, nitro: int(o.n, -1, 2000) ? o.n : -1, jump: o.J === 1 ? 1 : 0 } };
+}
+function clipSet(d) {                              // point the page at one shot
+  CLIP.d = d; G.mode = 'clip'; G.view = d.view; useMatch(d.m);
+  const S = makeSim(d.m.bodies, d.input, d.m.dm); S.quiet = true; while (!S.done) step(S);
+  const who = d.names[d.side], t = S.touch, quad = d.m.k === 4;
+  const own = !!S.goal && (quad ? !t || t === S.goal : !!t && t !== S.goal), scorer = !S.goal ? null : quad ? (own ? S.goal : t) : own ? t : S.goal, nm = scorer ? d.names[scorer] : '';
+  const nr = k => d.rx.filter(r => r.k === k).length, lead = Math.max(1000, nr(0) * 700 + 500), tail = Math.max(S.goal ? 1900 : 700, nr(2) ? (S.goal ? 700 : 350) + (nr(2) - 1) * 750 + 2000 : 0);
+  CLIP.cap = { lead, tail, own, goal: S.goal, net: S.goal ? (quad ? S.goal : other(S.goal)) : null, col: paintOf(scorer || d.side), secs: (lead + tail) / 1000 + S.tick / 60 + (d.input.jump ? 1.3 : 0),
+    big: own ? 'OWN GOAL!' : 'GOAL!', text: own ? (nm ? 'OWN GOAL BY ' + nm : 'OWN GOAL!') : S.goal ? (nm ? nm + ' SCORES!' : 'WHAT A GOAL!') : (who ? who + "'S SHOT" : 'WATCH THIS SHOT') };
+  $('clipCap').textContent = CLIP.cap.text; $('clipTop').style.setProperty('--c', CLIP.cap.col);
+}
+function clipPlay(end) {                           // one lap: line it up, shoot, celebrate; then again, unless someone is waiting for the end
+  const d = CLIP.d, C = CLIP.cap;
+  G.epoch++; rainReset('clip' + ++CLIP.lap, false); clearDecal(); hideFlash(); camReset();
+  G.match = JSON.parse(JSON.stringify(d.m)); G.sim = null; G.simRunning = false; G.disp = makeSim(d.m.bodies).b; G.parts = []; G.shake = 0; G.skid.fill(0); G.flame.fill(0);
+  G.shotCtx = { input: d.input, from: d.m.bodies, dm: d.m.dm, remote: true, human: false, seq: -1 };
+  G.phase = 'clip';
+  clipWipe(); const rx = (k, at) => d.rx.filter(r => r.k === k).forEach((r, i) => later(() => showReact(r.side, r.id), at(r, i)));
+  rx(0, (r, i) => 150 + i * 700);
+  const v = d.input, sp = Math.hypot(v.vx, v.vy) || 1, fin = () => { if (end) end(); else clipPlay(); };
+  G.cpuAim = { car: v.car, dx: v.vx / sp, dy: v.vy / sp, p: 0, target: Math.min(1, sp / TYPES[v.car % 3].vmax), t0: performance.now() + C.lead - 800 };
+  later(() => {
+    G.cpuAim = null; G.phase = 'roll'; rx(1, r => r.t * 100);
+    sfx('rev', Math.min(1, sp / TYPES[v.car % 3].vmax), d.m.bodies[v.car][0]);
+    runSim(makeSim(d.m.bodies, v, d.m.dm), 'shot', 1, () => {
+      rx(2, (r, i) => (C.goal ? 700 : 350) + i * 750);
+      if (!C.goal) { G.phase = 'settle'; later(fin, C.tail); return; }
+      G.phase = 'goal'; showFlash(C.big, '', C.col); sfx('goal'); G.shake += 5;
+      const b = G.sim.b[BI], k = SIDES4.indexOf(C.net), dir = [-Math.PI / 2, A_.kind === 'quad' ? 0 : Math.PI / 2, Math.PI / 2, Math.PI][k];
+      burst(b.x, b.y, 120, [C.col, '#ffffff', '#ffd23a', '#ff5fc8'], 3.2, 70, 2, 2.2, dir); for (const p of G.parts.slice(-120)) p.g = 0.05;
+      later(hideFlash, 1900); later(fin, C.tail);
+    });
+  }, C.lead);
+}
+function clipWipe() { $('bubL').hidden = $('bubR').hidden = true; for (const e of document.querySelectorAll('.rxp,.rxbig')) e.remove(); if (CLIP.rec) CLIP.rec.rx = []; }
+/* ---- the page a replay link opens, and the same page inside the share sheet ---- */
+function clipHost() { try { return window.parent !== window && window.parent.PLFC_SHARE || null; } catch (e) { return null; } }
+async function clipBoot(code) {
+  document.documentElement.classList.remove('wide');
+  let d = null; try { d = clipRead(await unpackMove(code)); } catch (e) {}
+  const host = clipHost();
+  if (!host) logEv('open', { d: IS_IOS ? 'phone' : 'other', via: 'replay link' });
+  CLIP.on = true;
+  $('clipWatch').hidden = !!host; $('clipMake').hidden = !host;
+  if (!d) { CLIP.d = { names: {}, paint: {}, mods: null }; $('stage').style.visibility = 'hidden'; $('clipFilm').hidden = $('clipLink').hidden = true; $('clipCap').textContent = "THAT REPLAY LINK DIDN'T WORK"; $('clipNote').textContent = 'It may have been cut off when it was copied.'; return; }
+  CLIP.d = d; G.mode = 'clip';
+  if (host) { CLIP.list = host.list; CLIP.at = host.list.length - 1; const r = host.rain(d.m.k === 4 ? 'quad' : 'duel'); if (r) { BGS[r.kind + ':rain'] = r.bg; RAIN.pg = r.pg; RAIN.pcells = r.cells; RAIN.kind = r.kind; } }
+  arenaReady = true; useMatch(d.m); arenaChanged(A_); clipSet(d); clipNav(); clipHint();
+  document.addEventListener('pointerdown', () => { auInit(); clipHint(); }, true);
+  document.addEventListener('pointerup', () => { auInit(); clipHint(); }, true);
+  clipPlay(); requestAnimationFrame(t => { lastT = t; frame(t); });
+}
+function clipHint() { if (!CLIP.rec && !CLIP.file) $('clipNote').textContent = clipHost() ? 'This is what they see, on repeat.' : store.sound && !AU.c ? '🔊 Tap for sound' : ''; }
+function clipNav() {
+  const n = CLIP.list.length; $('clipNav').hidden = !clipHost() || n < 2;
+  $('clipPos').textContent = CLIP.at === n - 1 ? 'LATEST SHOT' : 'SHOT ' + (CLIP.at + 1) + ' OF ' + n;
+  $('clipPrev').disabled = CLIP.at <= 0; $('clipNext').disabled = CLIP.at >= n - 1;
+}
+function clipGo(by) {
+  const x = CLIP.list[CLIP.at + by]; if (!x || CLIP.rec) return;
+  try { const d = clipRead(JSON.parse(x.key)); CLIP.at += by; clipSet(d); clipNav(); clipReady(); sfx('blip'); clipPlay(); } catch (e) {}
+}
+async function clipOpen() {                        // from the game: put the sheet up over whatever is going on
+  if (CLIP.open || !CLIP.list.length) return;
+  CLIP.open = true;
+  const list = CLIP.list.map((x, i) => { const o = Object.assign({}, x.o, { R: clipRx(i) }); return { o, key: JSON.stringify(o) }; });
+  window.PLFC_SHARE = { list, close: clipShut, rain: kind => BGS[kind + ':rain'] && RAIN.kind === kind ? { kind, bg: BGS[kind + ':rain'], pg: RAIN.pg, cells: RAIN.pcells } : null };
+  const code = await packMove(list[list.length - 1].o), f = document.createElement('iframe');
+  f.allow = 'web-share; autoplay; clipboard-write'; f.title = 'Share a shot replay'; f.src = location.pathname + '#r=' + code;
+  const box = $('clipSheet'); box.textContent = ''; box.appendChild(f); box.hidden = false; logScr('clip');
+}
+function clipShut() { CLIP.open = false; $('clipSheet').hidden = true; $('clipSheet').textContent = ''; window.focus(); auFocus(true); logScr($('scrOver').hidden ? 'pitch' : 'over'); }
+/* the link is made ahead of the tap, because a phone only opens its share sheet straight from one */
+function clipReady() { CLIP.url = ''; const d = CLIP.d; packMove(CLIP.list[CLIP.at].o).then(c => { if (CLIP.d === d) CLIP.url = location.origin + location.pathname + '#r=' + c; }).catch(() => {}); }
+function clipSendLink() {
+  const url = CLIP.url || location.href; logEv('share', { via: 'replay link' });
+  const copy = () => { try { navigator.clipboard.writeText(url).then(() => toast('LINK COPIED. PASTE IT ANYWHERE.'), () => window.prompt('Copy this link:', url)); } catch (e) { window.prompt('Copy this link:', url); } };
+  if (navigator.share) navigator.share({ title: 'Parking Lot FC', text: CLIP.cap.text + ' Watch the replay:', url }).catch(e => { if (!e || e.name !== 'AbortError') copy(); }); else copy();
+}
+/* ---- filming ---- */
+const REC_W = 1080, REC_H = 1920;                  // tall, the shape phones and social apps want
+function recType() {
+  const ok = t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } };
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+  return ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D0028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4;codecs=avc1.640028,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(ok) || null;
+}
+function clipFrameArt() {                          // everything around the pitch, drawn once
+  const c = mk(REC_W, REC_H), x = c.getContext('2d'), F = '"Press Start 2P", monospace', g = x.createLinearGradient(0, 0, 0, REC_H);
+  g.addColorStop(0, '#2a1746'); g.addColorStop(0.5, '#0d0a1c'); g.addColorStop(1, '#1d1238'); x.fillStyle = g; x.fillRect(0, 0, REC_W, REC_H);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  const line = (t, y, size, col, glow) => { x.font = size + 'px ' + F; const w = x.measureText(t).width; if (w > 960) x.font = Math.floor(size * 960 / w) + 'px ' + F; x.shadowColor = glow || 'transparent'; x.shadowBlur = glow ? 28 : 0; if (!glow) { x.fillStyle = '#000'; x.fillText(t, REC_W / 2 + 5, y + 5); } x.fillStyle = col; x.fillText(t, REC_W / 2, y); if (glow) x.fillText(t, REC_W / 2, y); x.shadowBlur = 0; };
+  line('PARKING LOT F.C.', 96, 46, '#ffe6f5', '#ff4fb8');
+  line(CLIP.cap.text, 182, 52, CLIP.cap.col);
+  line('PLAY FREE', 1756, 34, '#ffb340'); line('jasonflick.me/parking-lot-fc', 1822, 30, '#ffffff');
+  const s = Math.min(960 / W, 1440 / H), w = W * s, h = H * s, r = { x: (REC_W - w) / 2, y: 250 + (1440 - h) / 2, w, h };
+  x.fillStyle = '#3d3266'; x.fillRect(r.x - 8, r.y - 8, w + 16, h + 16);
+  return { c, r };
+}
+function clipDraw() {
+  const R = CLIP.rec, x = R.x, r = R.art.r, C = CLIP.cap;
+  x.drawImage(R.art.c, 0, 0); x.imageSmoothingEnabled = rainOn(); x.drawImage(cv, r.x, r.y, r.w, r.h);
+  if (G.phase === 'goal' && !$('flash').hidden) { x.font = (C.own ? 88 : 124) + 'px "Press Start 2P", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; const y = r.y + r.h * 0.42; x.fillStyle = '#000'; x.fillText(C.big, REC_W / 2 + 10, y + 10); x.fillStyle = C.col; x.fillText(C.big, REC_W / 2, y); }
+  clipDrawRx(R, x, r);
+  if (R.t0) $('clipFilm').textContent = '🔴 FILMING ' + Math.min(99, Math.round((performance.now() - R.t0) / 10 / C.secs)) + '%';
+}
+function clipDrawRx(R, x, r) {                     // the reactions, as they look on the page: words in a box, one big emoji, a spray of small ones
+  const now = performance.now(), F = '"Press Start 2P", monospace', E = 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif', last = {}, cx = REC_W / 2;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff';
+  for (const q of R.rx) { last[q.mine] = q; const t = (now - q.t0) / 1000; if (t > 1.7) continue;
+    const y = r.y + r.h * (q.mine ? 0.6 : 0.32);
+    for (const [a, d, rot, sz] of q.bits) { const u = Math.min(1, t / 1.5), e = 1 - (1 - u) * (1 - u), an = (q.mine ? -Math.PI / 2 : Math.PI / 2) + a; x.save(); x.globalAlpha = u > 0.7 ? Math.max(0, (1 - u) / 0.3) : Math.min(1, u * 7); x.translate(cx + Math.cos(an) * d * 440 * e, y + Math.sin(an) * d * 440 * e); x.rotate(rot * e); x.font = Math.round(62 * sz) + E; x.fillText(q.em, 0, 0); x.restore(); }
+    if (t < 1.5) { x.save(); x.globalAlpha = t > 1.2 ? (1.5 - t) / 0.3 : 1; const s = t < 0.27 ? t / 0.27 * 1.25 : t < 0.45 ? 1.25 - (t - 0.27) / 0.18 * 0.25 : 1; x.translate(cx, r.y + r.h * (q.mine ? 0.57 : 0.29)); x.scale(s, s); x.font = 176 + E; x.fillText(q.em, 0, 0); x.restore(); } }
+  for (const q of Object.values(last)) { if (now - q.t0 > 2800) continue;
+    const y = r.y + r.h * (q.mine ? 0.86 : 0.15); let size = 30; const a = q.nm + ': '; x.font = size + 'px ' + F; let w = x.measureText(a + q.words).width; if (w > 780) { size = Math.floor(size * 780 / w); x.font = size + 'px ' + F; w = x.measureText(a + q.words).width; }
+    const bw = w + 130, bx = cx - bw / 2; x.fillStyle = '#000'; x.fillRect(bx + 10, y - 36, bw, 92); x.fillStyle = q.col; x.fillRect(bx, y - 46, bw, 92); x.fillStyle = '#0d0a1c'; x.fillRect(bx + 6, y - 40, bw - 12, 80);
+    x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = 46 + E; x.fillText(q.em, bx + 24, y + 2); x.font = size + 'px ' + F; x.fillStyle = q.col; x.fillText(a, bx + 96, y + 2); const aw = x.measureText(a).width; x.fillStyle = q.tone; x.fillText(q.words, bx + 96 + aw, y + 2); x.textAlign = 'center'; }
+}
+async function clipFilm() {
+  if (CLIP.rec) return;
+  const type = recType(); if (!type) { $('clipNote').textContent = "This browser can't make videos. Send the link instead."; return; }
+  const mute = !store.sound, c = document.createElement('canvas'), btn = $('clipFilm'); c.id = 'clipRec'; c.width = REC_W; c.height = REC_H;
+  store.sound = true; auInit(); if (AU.c) AU.m.gain.value = 0.85;                      // the video always has sound, even if this phone is muted
+  if (mute && AU.c) try { AU.comp.disconnect(AU.c.destination); } catch (e) {}
+  btn.disabled = true; $('clipLink').disabled = true; $('clipNav').hidden = true; $('clipNote').textContent = 'Filming one full replay. Keep this page open.';
+  const R = { rx: [], x: c.getContext('2d'), art: null, t0: 0, mr: null, dead: false }; let dest = null, blob = null;
+  const away = () => { if (document.hidden) { R.dead = true; if (R.stop) R.stop(); } };
+  try {
+    try { await Promise.race([document.fonts.load('40px "Press Start 2P"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+    R.art = clipFrameArt(); clipWipe(); $('stage').classList.add('filming'); $('stage').appendChild(c); CLIP.rec = R; clipDraw();
+    const st = c.captureStream(30);
+    if (AU.c && AU.comp) { dest = AU.c.createMediaStreamDestination(); AU.comp.connect(dest); for (const t of dest.stream.getAudioTracks()) st.addTrack(t); }
+    document.addEventListener('visibilitychange', away);
+    blob = await new Promise((res, rej) => {
+      const mr = R.mr = new MediaRecorder(st, { mimeType: type, videoBitsPerSecond: 10e6, audioBitsPerSecond: 128e3 }), parts = [];
+      mr.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+      mr.onerror = e => rej(e.error || new Error('recorder'));
+      mr.onstop = () => res(new Blob(parts, { type: (mr.mimeType || type).split(';')[0] }));
+      R.stop = () => { if (mr.state !== 'inactive') mr.stop(); };
+      let going = false; const go = () => { if (going) return; going = true; R.t0 = performance.now(); clipPlay(() => R.stop()); };
+      mr.onstart = go; setTimeout(go, 800); mr.start();
+    });
+    if (R.dead) throw new Error('away');
+    if (!blob.size) throw new Error('empty');
+    if (blob.type === 'video/mp4') { const b = blob; try { blob = new Blob([flatMp4(await b.arrayBuffer())], { type: 'video/mp4' }); } catch (e) { logErr('mp4: ' + e.message); blob = b; } }
+  } catch (e) { blob = null; if (!R.dead) logErr('film: ' + (e && e.message)); }
+  document.removeEventListener('visibilitychange', away);
+  CLIP.rec = null; c.remove(); $('stage').classList.remove('filming'); clipWipe(); if (dest) try { AU.comp.disconnect(dest); } catch (e) {}
+  if (mute) { store.sound = false; if (AU.c) { AU.m.gain.value = 0; try { AU.comp.connect(AU.c.destination); } catch (e) {} } }
+  btn.disabled = false; btn.textContent = '🎬 MAKE A VIDEO'; $('clipLink').disabled = false; clipNav();
+  if (!blob) { clipPlay(); $('clipNote').textContent = R.dead ? 'Filming stopped because the page was hidden. Try again.' : "The video didn't work here. Send the link instead."; return; }
+  logEv('share', { via: 'video' }); clipShow(blob);
+}
+function clipShow(blob) {                          // the finished video, playing, with the ways to get it out
+  const mp4 = blob.type === 'video/mp4', f = CLIP.file = new File([blob], 'parking-lot-fc-' + (CLIP.cap.goal ? 'goal' : 'shot') + (mp4 ? '.mp4' : '.webm'), { type: blob.type });
+  const v = document.createElement('video'); v.id = 'clipVid'; v.muted = true; v.loop = true; v.autoplay = true; v.controls = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.src = URL.createObjectURL(f);
+  G.epoch++; G.simRunning = false; hideFlash(); clipWipe(); audioFrame(); CLIP.hold = true; if (AU.c) AU.c.suspend().catch(() => {});
+  $('stage').classList.add('filmed'); $('stage').appendChild(v); v.play().catch(() => {});
+  let can = false; try { can = !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) {}
+  $('clipShare').hidden = !can; $('clipSave').hidden = can && IS_IOS; $('clipSave').className = can ? 'btn alt' : 'btn';
+  $('clipMake').hidden = true; $('clipDone').hidden = false; $('clipNav').hidden = true;
+  $('clipNote').textContent = can && IS_IOS ? 'Pick Save Video to keep it in Photos, or pick an app to post it.' : mp4 ? 'Your video is ready.' : 'Your video is ready. This browser makes .webm, not MP4.';
+}
+function clipUnshow() {
+  const v = $('clipVid'); if (v) { v.pause(); URL.revokeObjectURL(v.src); v.remove(); }
+  $('stage').classList.remove('filmed'); CLIP.file = null; CLIP.hold = false; if (AU.c) AU.c.resume().catch(() => {});
+  $('clipDone').hidden = true; $('clipMake').hidden = false; clipNav(); clipHint(); clipPlay();
+}
+/* Phones record MP4 in "fragments", as for streaming. Photos and some social apps show those with no length, or freeze (Safari can also leave a
+   nonsense length on one frame). This rewrites the file as an ordinary MP4: same pictures and sound, one index at the front. */
+function flatMp4(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), u32 = p => dv.getUint32(p), tag = p => String.fromCharCode(u8[p], u8[p + 1], u8[p + 2], u8[p + 3]);
+  const kids = (a, z) => { const o = []; while (a + 8 <= z) { let n = u32(a), h = 8; if (n === 1) { n = u32(a + 8) * 4294967296 + u32(a + 12); h = 16; } else if (n === 0) n = z - a; if (n < h || a + n > z) break; o.push({ t: tag(a + 4), a, b: a + h, z: a + n }); a += n; } return o; };
+  const find = (p, t) => kids(p.b, p.z).find(x => x.t === t), raw = x => u8.slice(x.a, x.z);
+  const top = kids(0, buf.byteLength), moov = top.find(x => x.t === 'moov'), moofs = top.filter(x => x.t === 'moof');
+  if (!moov) throw new Error('no moov'); if (!moofs.length) return buf;                       // already an ordinary file
+  const mvhd = find(moov, 'mvhd'), T = {}, order = [], mvts = u32(mvhd.b + (u8[mvhd.b] ? 20 : 12));
+  for (const k of kids(moov.b, moov.z)) if (k.t === 'trak') {
+    const tk = find(k, 'tkhd'), md = find(k, 'mdia'), mh = find(md, 'mdhd'), mi = find(md, 'minf'), id = u32(tk.b + (u8[tk.b] ? 20 : 12)), ed = find(k, 'edts'), el = ed && find(ed, 'elst');
+    let mt = 0; if (el) { const v = u8[el.b], n = u32(el.b + 4); for (let i = 0; i < n; i++) { const p = el.b + 8 + i * (v ? 20 : 12), q = v ? dv.getInt32(p + 8) * 4294967296 + u32(p + 12) : dv.getInt32(p + 4); if (q >= 0) { mt = q; break; } } }
+    order.push(T[id] = { id, tk, mh, md, mi, mt, ts: u32(mh.b + (u8[mh.b] ? 20 : 12)), hdlr: find(md, 'hdlr'), sm: [], ch: [], fr: [], def: [0, 0, 0] });
+  }
+  const mvex = find(moov, 'mvex'); if (mvex) for (const x of kids(mvex.b, mvex.z)) if (x.t === 'trex' && T[u32(x.b + 4)]) T[u32(x.b + 4)].def = [u32(x.b + 12), u32(x.b + 16), u32(x.b + 20)];
+  const chunks = [];
+  for (const mf of moofs) { let prev = mf.a;
+    for (const tf of kids(mf.b, mf.z)) if (tf.t === 'traf') {
+      const th = find(tf, 'tfhd'), fl = u32(th.b) & 0xffffff, t = T[u32(th.b + 4)]; if (!t) continue;
+      let p = th.b + 8, base = fl & 0x20000 ? mf.a : prev, [dd, ds, df] = t.def;
+      if (fl & 1) { base = u32(p) * 4294967296 + u32(p + 4); p += 8; } if (fl & 2) p += 4; if (fl & 8) { dd = u32(p); p += 4; } if (fl & 16) { ds = u32(p); p += 4; } if (fl & 32) df = u32(p);
+      const td = find(tf, 'tfdt'); t.fr.push({ i: t.sm.length, at: td ? (u8[td.b] ? u32(td.b + 4) * 4294967296 + u32(td.b + 8) : u32(td.b + 4)) : -1 });
+      let at = base;
+      for (const tr of kids(tf.b, tf.z)) if (tr.t === 'trun') {
+        const f = u32(tr.b) & 0xffffff, v = u8[tr.b], n = u32(tr.b + 4); let q = tr.b + 8, first = null;
+        if (f & 1) { at = base + dv.getInt32(q); q += 4; } if (f & 4) { first = u32(q); q += 4; }
+        const c = { t, a: at, n, len: 0, off: 0 };
+        for (let i = 0; i < n; i++) { const s = { d: dd, s: ds, k: i === 0 && first != null ? first : df, c: 0 };
+          if (f & 0x100) { s.d = u32(q); q += 4; } if (f & 0x200) { s.s = u32(q); q += 4; } if (f & 0x400) { s.k = u32(q); q += 4; } if (f & 0x800) { s.c = v ? dv.getInt32(q) : u32(q); q += 4; }
+          t.sm.push(s); c.len += s.s; }
+        at += c.len; if (at > buf.byteLength) throw new Error('range'); if (n) { chunks.push(c); t.ch.push(c); }
+      }
+      prev = at;
+    } }
+  const live = order.filter(t => t.sm.length); if (!live.length) throw new Error('no samples');
+  for (const t of live) {                          // lengths: mend the nonsense ones, and keep each piece starting when it said it would
+    const lim = t.ts * 10, good = t.sm.map(s => s.d).filter(d => d > 0 && d < lim).sort((a, b) => a - b), typ = good[good.length >> 1] || Math.round(t.ts / 30);
+    for (let i = 0; i < t.fr.length; i++) { const z = i + 1 < t.fr.length ? t.fr[i + 1].i : t.sm.length; let sum = 0;
+      for (let j = t.fr[i].i; j < z; j++) { const s = t.sm[j], next = i + 1 < t.fr.length && t.fr[i].at >= 0 ? t.fr[i + 1].at - t.fr[i].at - sum : -1; if (j === z - 1 && next > 0 && next < lim) s.d = next; else if (s.d >= lim) s.d = typ; sum += s.d; } }
+    t.dur = 0; t.end = 0; for (const s of t.sm) { t.end = Math.max(t.end, t.dur + s.c + s.d); t.dur += s.d; }       // end: when the last picture shown is over (frames can be stored out of order)
+    t.t0 = t.fr[0].at > 0 && t.fr[0].at < lim ? t.fr[0].at / t.ts : 0;
+  }
+  const t0 = Math.min(...live.map(t => t.t0));
+  const cat = l => { const o = new Uint8Array(l.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of l) { o.set(x, p); p += x.length; } return o; };
+  const w32 = a => { const o = new Uint8Array(a.length * 4), d = new DataView(o.buffer); a.forEach((v, i) => d.setUint32(i * 4, v >>> 0)); return o; };
+  const box = (t, ...l) => { const b = cat(l), o = new Uint8Array(b.length + 8); new DataView(o.buffer).setUint32(0, o.length); for (let i = 0; i < 4; i++) o[4 + i] = t.charCodeAt(i); o.set(b, 8); return o; };
+  const runs = l => { const o = []; for (const v of l) { if (o.length && o[o.length - 1] === v) o[o.length - 2]++; else o.push(1, v); } return o; };
+  const setDur = (r, p0, p1, v) => { const d = new DataView(r.buffer); if (r[8]) { d.setUint32(p1, 0); d.setUint32(p1 + 4, v); } else d.setUint32(p0, v); return r; };
+  const len = t => Math.round(Math.max(1, t.end - t.mt) / t.ts * mvts), gap = t => Math.round((t.t0 - t0) * mvts);
+  const build = off => { for (const c of chunks) { c.off = off; off += c.len; }
+    return box('moov', setDur(raw(mvhd), 24, 32, Math.max(...live.map(t => gap(t) + len(t)))), ...live.map(t => {
+      const stbl = find(t.mi, 'stbl'), sc = []; t.ch.forEach((c, i) => { if (!i || c.n !== t.ch[i - 1].n) sc.push(i + 1, c.n, 1); });
+      const cts = t.sm.some(s => s.c), key = []; t.sm.forEach((s, i) => { if (!(s.k & 0x10000)) key.push(i + 1); }); const st = runs(t.sm.map(s => s.d)), ct = cts ? runs(t.sm.map(s => s.c)) : [], el = gap(t) > 0 ? [gap(t), 0xffffffff, 0x10000] : [];
+      return box('trak', setDur(raw(t.tk), 28, 36, gap(t) + len(t)), box('edts', box('elst', w32([0, el.length ? 2 : 1, ...el, len(t), t.mt, 0x10000]))),
+        box('mdia', setDur(raw(t.mh), 24, 32, t.dur), raw(t.hdlr), box('minf', ...kids(t.mi.b, t.mi.z).filter(x => x.t !== 'stbl').map(raw), box('stbl', raw(find(stbl, 'stsd')), box('stts', w32([0, st.length / 2, ...st])),
+          ...(cts ? [box('ctts', w32([0x1000000, ct.length / 2, ...ct]))] : []), ...(key.length < t.sm.length ? [box('stss', w32([0, key.length, ...key]))] : []),
+          box('stsc', w32([0, sc.length / 3, ...sc])), box('stsz', w32([0, 0, t.sm.length, ...t.sm.map(s => s.s)])), box('stco', w32([0, t.ch.length, ...t.ch.map(c => c.off)]))))));
+    })); };
+  const ftyp = box('ftyp', new TextEncoder().encode('isom'), w32([512]), new TextEncoder().encode('isomiso2avc1mp41')), head = ftyp.length + build(0).length + 8;
+  return cat([ftyp, build(head), box('mdat', ...chunks.map(c => u8.subarray(c.a, c.a + c.len)))]).buffer;
+}
+$('filmBtn').addEventListener('click', () => { if (turboReady()) return; auInit(); sfx('blip'); $('filmBtn').classList.remove('fresh'); clipOpen(); });
+$('ovFilm').addEventListener('click', () => { sfx('blip'); clipOpen(); });
+$('clipPrev').addEventListener('click', () => clipGo(-1));
+$('clipNext').addEventListener('click', () => clipGo(1));
+$('clipPlayGame').addEventListener('click', () => { location.href = location.pathname; });
+$('clipFilm').addEventListener('click', clipFilm);
+$('clipLink').addEventListener('click', clipSendLink);
+$('clipClose').addEventListener('click', () => { const h = clipHost(); if (CLIP.rec) { CLIP.rec.dead = true; if (CLIP.rec.stop) CLIP.rec.stop(); } if (h) h.close(); });
+$('clipShare').addEventListener('click', () => { if (CLIP.file) navigator.share({ files: [CLIP.file] }).catch(e => { if (e && e.name !== 'AbortError') { $('clipSave').hidden = false; $('clipNote').textContent = 'Sharing was blocked here. Download it instead.'; } }); });
+$('clipSave').addEventListener('click', () => { if (!CLIP.file) return; const a = document.createElement('a'); a.href = $('clipVid').src; a.download = CLIP.file.name; document.body.appendChild(a); a.click(); a.remove(); });
+$('clipBack').addEventListener('click', clipUnshow);
+
 /* ================= sizing + loop ================= */
 function fit() {
   const r = $('stage').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -5721,6 +6054,7 @@ if (window.ResizeObserver) new ResizeObserver(fit).observe($('stage'));
 let lastT = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (CLIP.hold) { lastT = now; return; }                 // looking at a finished video
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; G.frame++;
   if (G.sim && G.simRunning) {
     G.acc += dt * hopRate(G.sim, dt); let n = 0;
@@ -5742,13 +6076,16 @@ function frame(now) {
   updateCam(dt);
   updateFx(dt);
   audioFrame();
-  render();
+  if (!CLIP.open) render();                                // the share sheet covers the board
+  if (CLIP.rec) clipDraw();
 }
 
 /* ================= boot ================= */
 let booted = false;
 function boot(data) {
   if (booted) return; booted = true;
+  const rh = HOSTED && /^#r=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  if (rh) { clipBoot(rh[1]); return; }
   const q = new URLSearchParams(location.search), me = HOSTED ? q.get('me') : null, xc = me || (HOSTED && isStandalone() ? q.get('x') : null);      // my own link, or the Home Screen app opened with a transfer code
   const known = store.games && Object.keys(store.games).length > 0;
   // an app that is already somebody stays that person: its start address may carry the old code for good
