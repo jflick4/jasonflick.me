@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
       // Upwords: the offline build of github.com/jflick4/upwords (pnpm build:site); online play links to the Replit app.
       { source: "/upwords", destination: "/upwords/index.html" },
       { source: "/simulation-clock", destination: "/simulation-clock/index.html" },
+      { source: "/midnight-lot", destination: "/midnight-lot/index.html" },
       { source: "/window-watch", destination: "/window-watch/index.html" },
       { source: "/window-watch/glasses", destination: "/window-watch/glasses.html" },
     ];

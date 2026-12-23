@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Midnight Lot</title>
+<meta name="description" content="You have one noodle cart and an empty parking lot. Build the best night market in the city. Free, in your browser.">
+<meta name="theme-color" content="#0d1f28">
+<link rel="canonical" href="https://www.jasonflick.me/midnight-lot">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.jasonflick.me/midnight-lot">
+<meta property="og:title" content="Midnight Lot">
+<meta property="og:description" content="One noodle cart, one empty parking lot. Build the best night market in the city.">
+<meta property="og:image" content="https://www.jasonflick.me/midnight-lot/img/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/jpeg" href="/midnight-lot/img/t_noodle.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Midnight Lot">
+<link rel="preload" as="font" type="font/ttf" href="/midnight-lot/vendor/LilitaOne-Regular.ttf" crossorigin>
+<link rel="modulepreload" href="/midnight-lot/vendor/three.module.min.js">
+<link rel="stylesheet" href="/midnight-lot/game.css">
+</head>
+<body class="title">
+<canvas id="c" aria-label="Your night market, in 3D. Drag to look around."></canvas>
+<div id="fx" aria-hidden="true"></div>
+
+<header id="hud">
+  <div class="chip cash"><strong id="cash">$0</strong><span id="rate">+$0 a second</span></div>
+  <div class="chip sky" id="sky"><strong id="skyName">Clear night</strong><span id="skyTip"></span><i aria-hidden="true"><b id="nightBar"></b></i></div>
+</header>
+<button id="mute" class="round" aria-label="Sound" aria-pressed="true"></button>
+
+<div id="stage">
+  <button id="serve" class="big">Serve a bowl <span id="tapPay">+$3</span></button>
+</div>
+
+<aside id="panel" aria-label="Your market">
+  <div id="body"></div>
+  <nav id="nav" aria-label="Game screens">
+    <button data-tab="lot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1.5-5h13L20 10M4 10h16M4 10a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 10M6 13v7h12v-7"/></svg>Lot</button>
+    <button data-tab="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9"/></svg>Lab</button>
+    <button data-tab="raid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c3-2 15-2 18 0-1 6-4 8-6 7-1.5-.8-2-2-3-2s-1.5 1.2-3 2c-2 1-5-1-6-7zM8 11.5h.01M16 11.5h.01"/></svg>Raid</button>
+    <button data-tab="move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>Move</button>
+  </nav>
+</aside>
+
+<section id="raidUi" hidden>
+  <div class="raidTop"><div class="chip"><strong id="raidTime">1:00</strong></div><div class="chip raidMsg" id="raidMsg" role="status"></div><button id="raidQuit" class="plain">Give up</button></div>
+  <button id="run" class="big tom">Hold to run</button>
+</section>
+
+<section id="splash">
+  <h1>Midnight Lot</h1>
+  <p>You have one noodle cart and an empty parking lot. Build the best night market in the city.</p>
+  <button id="play" class="big" disabled>Loading</button>
+  <p id="parked" hidden>Park the car before you play.</p>
+  <a href="/experiment/midnight-lot">jasonflick.me</a>
+</section>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle" hidden><div class="card"><h2 id="mTitle"></h2><div id="mBody"></div><div class="row" id="mBtns"></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#0d1f28;color:#fff3dc;margin:0;padding:24px;text-align:center">Midnight Lot needs JavaScript to run.</p></noscript>
+<script type="module" src="/midnight-lot/js/main.js"></script>
+</body>
+</html>
