@@ -3930,7 +3930,7 @@ function renderModes(el, R, onPick, opts = {}) {
   P.pick = k => {
     sfx('blip'); const from = P.show;
     if (k !== P.cur || custom || P.auto) { P.cur = P.want = k; P.wantTil = performance.now() + 4000; onPick(k); }
-    if (k === from) reelHit(P); else reelGo(P, k, true);
+    if (k === from && !P.busy) reelHit(P); else reelGo(P, k, true);          // tapped mid-slide: spin round and settle on it
   };
   P.hint.textContent = P.auto ? '👆 TAP ONE' : ''; P.reel.classList.toggle('tap', P.auto);
   for (const d of P.trk.children) slidePic(d);
