@@ -56,7 +56,7 @@
   const prize = (share, v = S.vs) => { if (!v || !v.pot || !(v.prize || v.wins.some(n => n + 1 >= DATA.VERSUS.wins[v.names.length]) && S.mode === 'versus')) return ''; const b = DATA.bonus(share); return b > 1 ? `Win it all here and the pot ${b === 2 ? 'doubles' : 'grows by 25%'} to ${num(Math.round(v.pot * b))}.` : 'Too late to grow the pot.'; };
   function turning() {
     const T = S.turn; if (!T || S.drove || S.screen !== 'battle' || S.ff !== null || sim.over || sim.t < Math.min(T.t, T.end - .4)) return; S.turn = null; const id = T.t + ':' + T.share; if (S.turned === id) return;
-    $('turning').innerHTML = `<b>${S.turned === null ? 'Turning point' : 'It turned again'}</b><span>${Math.round(T.share * 100)}% of the way in. ${prize(T.share)}</span>`; S.turned = id; $('turning').className = 'on'; dramaT = 3.2; SFX.play('turn'); if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (e) { }
+    $('turning').innerHTML = `<b>${S.turned === null ? 'Turning point' : 'It turned again'}</b><span>${Math.round(T.share * 100)}% of the way in. ${prize(T.share)}</span>`; S.turned = id; $('turning').className = 'on'; dramaT = 2.7; SFX.play('turn'); if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (e) { }
   }
 
   // ---- armies
@@ -322,7 +322,7 @@
     if (MENU.has(S.screen)) { if (!calm) view.look.yaw += dt * .09; if (sim.over) { demoT += dt; if (demoT > 4) demo(); } }
     if (S.ff !== null) { const t0 = performance.now(); while (sim.n < S.ff && !sim.over && performance.now() - t0 < 28) { sim.step(); sim.events.length = 0; } acc = 0; if (sim.n >= S.ff || sim.over) S.ff = null; } // catching up after a rewind
     let sp = (S.paused && S.screen === 'battle') || S.hold || S.ff !== null ? 0 : S.slow ? .22 : 1; if (overT) { overT += dt; if (overT < 1.4) sp = Math.min(sp, .3); if (overT > 2.1 && !endShown && S.screen === 'battle') finish(); }
-    if (dramaT > 0) { dramaT -= dt; if (dramaT > 2 && !S.drive) sp = Math.min(sp, .3); if (dramaT <= 0 || S.screen !== 'battle') { dramaT = 0; $('turning').className = ''; } }
+    if (dramaT > 0) { dramaT -= dt; if (dramaT > 1.5 && !S.drive) sp = Math.min(sp, .3); if (dramaT <= 0 || S.screen !== 'battle') { dramaT = 0; $('turning').className = ''; } }
     acc += dt * sp; let n = 0; while (acc >= DT && n++ < 4) { sim.step(); acc -= DT; } if (acc > DT) acc = 0; turning(); events(); steer(dt);
     const s = S.sel; view.sel.visible = !!s && s.alive && !S.drive; if (s) { view.sel.position.set(s.x[6], .06, s.x[8]); view.sel.scale.setScalar(s.s); if (!s.alive && S.screen === 'battle') S.sel = null; } if (S.screen !== 'setup') view.ghost.visible = false;
     view.frame(sim, acc / DT, dt * Math.max(sp, .0001)); moveBubbles(dt * Math.max(.35, sp)); if ((tick++ & 3) === 0 && (S.screen === 'battle' || S.screen === 'over')) hud();
