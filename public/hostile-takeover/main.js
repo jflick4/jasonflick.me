@@ -16,7 +16,7 @@
   function build(running) {
     if (view.mapId !== S.map) view.setMap(S.map); sim = new Sim(S.map, running && S.clash ? S.clash.seed : (Math.random() * 1e9) | 0); if (S.mode === 'campaign') sim.win = LEVELS[S.level].win || null;
     const all = running && S.clash ? S.clash.armies[0].concat(S.clash.armies[1]) : S.mode === 'campaign' ? S.army.concat(enemyArmy(LEVELS[S.level])) : S.army; for (const a of all) { const u = sim.add(...a); u.src = a; }
-    view.half.visible = !running && S.mode !== 'demo'; S.sel = null; release(); if (running) sim.start(); acc = 0; $('team0').textContent = S.vs ? S.vs.names[0] : 'Synergy Inc.'; $('team1').textContent = S.vs ? S.vs.names[1] : S.mode === 'campaign' && LEVELS[S.level].boss ? 'Craig' : 'Disrupt LLC'; $('b-edit').style.display = S.clash ? 'none' : ''; $('r-edit').style.display = $('r-again').style.display = S.clash ? 'none' : ''; bubbles.forEach(b => b.t = 0);
+    view.half.visible = !running && S.mode !== 'demo'; S.sel = null; release(); if (running && S.clash) S.rec = new Recorder(sim); if (running) sim.start(); acc = 0; $('team0').textContent = S.vs ? S.vs.names[0] : 'Synergy Inc.'; $('team1').textContent = S.vs ? S.vs.names[1] : S.mode === 'campaign' && LEVELS[S.level].boss ? 'Craig' : 'Disrupt LLC'; $('b-edit').style.display = S.clash ? 'none' : ''; $('r-edit').style.display = $('r-again').style.display = S.clash ? 'none' : ''; $('r-review').style.display = S.clash ? '' : 'none'; bubbles.forEach(b => b.t = 0);
   }
   function home() { Versus.leave(); S.clash = S.vs = null; body.classList.remove('locked'); if (location.hash) history.replaceState(null, '', location.pathname); S.mode = 'demo'; go('title'); demo(); }
   function demo() { S.map = pickOne(['openplan', 'party', 'boardroom']); S.army = randomArmy(3200, 0).concat(randomArmy(3200, 1)); S.clash = null; build(true); demoT = 0; Object.assign(view.look, { x: 0, y: 0, z: 0, dist: innerWidth < innerHeight ? 21 : 19, pitch: .42 }); }
@@ -128,7 +128,7 @@
   let played = '', wantReady = false;
   const vkey = v => v.code + ':' + v.game + ':' + v.round;
   function lobby(code) {
-    Versus.leave(); S.vs = null; go('versus'); $('versus').className = code ? 'invited' : ''; $('v-error').textContent = ''; $('v-name').value = Versus.name; $('v-code').value = code || ''; $('v-join').textContent = code ? 'Join the match' : 'Join'; if (code) $('v-start').firstElementChild.textContent = 'You have been challenged. Put in your name and join. You each hire in secret, then watch the same fight. First to three rounds wins.';
+    Versus.leave(); S.vs = null; go('versus'); $('versus').className = code ? 'invited' : ''; $('v-error').textContent = ''; $('v-last').style.display = !code && store.get('review', null) ? '' : 'none'; $('v-name').value = Versus.name; $('v-code').value = code || ''; $('v-join').textContent = code ? 'Join the match' : 'Join'; if (code) $('v-start').firstElementChild.textContent = 'You have been challenged. Put in your name and join. You each hire in secret, then watch the same fight. First to three rounds wins.';
   }
   async function enter(op) {
     const n = $('v-name').value.trim(); if (n.length < 3) { $('v-error').textContent = 'Put your name in first, three letters or more.'; $('v-name').focus(); return; } Versus.name = n; $('v-error').textContent = ''; $('v-host').disabled = $('v-join').disabled = true; played = ''; wantReady = false;
@@ -160,9 +160,18 @@
     (async () => { for (let i = 0; i < 8; i++) try { await Versus.send('result', { game: v.game, round: v.round, win: w }); return; } catch (e) { await new Promise(f => setTimeout(f, 1500)); } })();
     $('rhead').textContent = w === 2 ? 'Nobody wins that one' : over ? (mine ? `You beat ${other()}` : `${other()} beat you`) : mine ? 'You win the round' : `${other()} wins the round`;
     $('rtext').textContent = `${over ? 'Final score' : 'Match score'}: ${v.names[0]} ${n[0]}, ${v.names[1]} ${n[1]}.` + (over ? '' : ' Next round has a bigger budget.'); $('r-next').textContent = over ? 'Rematch' : 'Next round'; S.after = { v, n, over };
+    const key = v.code + ':' + v.game, old = store.get('review', null), rounds = old && old.key === key ? old.rounds.filter(R => R.round !== v.round) : [], R = Report.summarise(S.rec, { round: v.round, map: S.map, budget: v.budget, names: v.names, armies: S.clash.armies, seed: S.clash.seed });
+    rounds.push(R); S.review = { key, rounds, me: v.me, wins: n, over }; store.set('review', S.review); Review.replay(R, saved); if (R.why[0] && !over) $('rtext').textContent += ' ' + R.why[0]; if (over) review(false);
   }
+  // ---- the performance review: one round, or the whole match once it is over
+  function saved(R) { const d = S.review; if (d && d.rounds.includes(R)) store.set('review', d); Review.fill(R); }
+  function review(one) {
+    const d = S.review, live = S.screen === 'over'; go('review'); $('rv-status').textContent = ''; $('rv-next').style.display = live ? '' : 'none'; $('rv-next').textContent = S.after && S.after.over ? 'Rematch' : 'Next round'; $('rv-back').textContent = one ? 'Back' : 'Done'; S.revOne = one;
+    Review.open({ rounds: one ? d.rounds.slice(-1) : d.rounds, one, me: d.me, wins: one ? null : d.wins, pics, saved });
+  }
+  on('r-review', () => review(true)); on('rv-next', () => vsNext()); on('rv-back', () => S.revOne ? go('over') : S.vs ? home() : lobby()); on('v-last', () => { S.review = store.get('review', null); if (S.review) review(false); });
   async function vsNext() {
-    const { v, n, over } = S.after; if (over) { $('r-next').disabled = true; try { for (let i = 0; i < 20 && S.vs; i++) { const s = await Versus.send('rematch'); if (!s) return; if (s.game > v.game) return hiring(s); $('rtext').textContent = `Waiting for ${other()} to finish watching.`; await new Promise(f => setTimeout(f, 1500)); } } catch (e) { toast(e.message); } finally { $('r-next').disabled = false; } return; }
+    const { v, n, over } = S.after; if (over) { $('r-next').disabled = $('rv-next').disabled = true; try { for (let i = 0; i < 20 && S.vs; i++) { const s = await Versus.send('rematch'); if (!s) return; if (s.game > v.game) return hiring(s); $('rtext').textContent = $('rv-status').textContent = `Waiting for ${other()} to finish watching.`; await new Promise(f => setTimeout(f, 1500)); } } catch (e) { toast(e.message); } finally { $('r-next').disabled = $('rv-next').disabled = false; $('rv-status').textContent = ''; } return; }
     const rd = DATA.VERSUS.rounds, [map, b] = rd[Math.min(v.round + 1, rd.length - 1)]; hiring({ ...v, round: v.round + 1, wins: n, map, budget: b, ready: [false, false], voted: [false, false], clash: null });
   }
   on('v-host', () => enter('host')); on('v-join', () => enter('join')); on('b-unready', () => { wantReady = false; body.classList.remove('locked'); Versus.send('unready', { game: S.vs.game, round: S.vs.round }).catch(() => { }); });
@@ -239,6 +248,7 @@
   let last = performance.now(), slowN = 0, frames = 0, tick = 0;
   function loop(t) { if (!window.__manual) requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; frameStep(Math.min(.05, Math.max(0, raw))); quality(raw); }
   function frameStep(dt) {
+    if (S.screen === 'review') return; // the page covers the office, so save the battery
     if (S.screen === 'title' || S.screen === 'levels' || S.screen === 'versus') { if (!calm) view.look.yaw += dt * .09; if (sim.over) { demoT += dt; if (demoT > 4) demo(); } }
     let sp = S.paused && S.screen === 'battle' ? 0 : S.slow ? .22 : 1; if (overT) { overT += dt; if (overT < 1.4) sp = Math.min(sp, .3); if (overT > 2.1 && !endShown && S.screen === 'battle') finish(); }
     acc += dt * sp; let n = 0; while (acc >= DT && n++ < 4) { sim.step(); acc -= DT; } if (acc > DT) acc = 0; events(); steer(dt);

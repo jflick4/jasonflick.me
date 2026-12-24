@@ -39,6 +39,7 @@
     <p>Each of you hires in secret on the same budget, then you both watch the same fight. First to three rounds wins.</p>
     <label for="v-name">Your name</label><input id="v-name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false">
     <button id="v-host" class="main">Start a match</button>
+    <button id="v-last">Read your last review</button>
     <label for="v-code">Or join with a code</label><div class="row"><input id="v-code" maxlength="5" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcde"><button id="v-join" class="main alt">Join</button></div>
   </div>
   <div id="v-wait">
@@ -93,18 +94,21 @@
 
 <div id="result" role="dialog" aria-labelledby="rhead">
   <h2 id="rhead"></h2><p id="rtext"></p><dl id="rstats"></dl>
-  <div class="row"><button id="r-next" class="main"></button><button id="r-again">Replay</button><button id="r-edit">Change team</button></div>
+  <div class="row"><button id="r-next" class="main"></button><button id="r-review">Round review</button><button id="r-again">Replay</button><button id="r-edit">Change team</button></div>
 </div>
+<section id="review" aria-label="Performance review"><div id="rv-page"></div><footer><p id="rv-status" role="status"></p><button id="rv-next" class="main"></button><button id="rv-back">Done</button></footer></section>
 <div id="locked" role="dialog" aria-label="Team locked in"><h2>Locked in</h2><p id="lockedtext"></p><button id="b-unready">Change my team</button></div>
 <div id="toast" role="status"></div>
 
 <script src="three.min.js"></script>
 <script src="units.js"></script>
 <script src="sim.js"></script>
+<script src="report.js"></script>
 <script src="models.js"></script>
 <script src="view.js"></script>
 <script src="audio.js"></script>
 <script src="versus.js"></script>
+<script src="review.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

@@ -25,7 +25,8 @@
       for (const [k, x, z] of this.map.props) this.addProp(k, x, z);
     }
     rnd() { let t = this.seed += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
-    emit(type, a, b, c) { if (this.events.length < 400) this.events.push([type, a, b, c]); }
+    // rec is an optional Recorder (report.js). It only ever reads, so a recorded battle plays out exactly like an unrecorded one.
+    emit(type, a, b, c) { if (this.rec) this.rec.event(type, a, b, c); if (this.events.length < 400) this.events.push([type, a, b, c]); }
     addProp(k, x, z, y = .4) {
       const r = { swivel: .42, plant: .35, bin: .26, carton: .32, gift: .3, chair: .42 }[k];
       const p = { k, r, x: [x, y, z], p: [x, y, z], o: [x, y, z], q: [0, 0, 0, 1], w: [0, 0, 0], yaw: this.rnd() * 6.28 };
@@ -83,7 +84,7 @@
       if (!v.alive || this.over) return;
       if (v.mark > 0) amt *= 1.6;
       if (v.g) { const id = src ? src.T.id : ''; v.g.log[id] = (v.g.log[id] || 0) + amt; if (v.g.patch === id) amt *= .42; if (v.shield > 0) amt *= .5; if (!v.g.undone && v.hp - amt < v.max * .3) { this.undo(v); return; } }
-      const real = Math.min(amt, v.hp); v.hp -= amt; if (src) src.dealt += real;
+      const real = Math.min(amt, v.hp); if (this.rec) this.rec.hurt(v, real, src); v.hp -= amt; if (src) src.dealt += real;
       if (v.sleep > 0) { v.sleep = 0; }
       if (v.hp <= 0) this.ko(v, src, how); 
     }
@@ -127,6 +128,7 @@
       for (let it = 0; it < 4; it++) for (const u of units) if (!u.asleep) { this.solve(u); if (it & 1) this.collideWorld(u); }
       for (const u of units) if (!u.asleep) { if (u.atk === 2 && u.alive) this.strikeContact(u); this.after(u); }
       this.stepShots(); if (this.drones.length) this.stepDrones(); this.stepProps(); this.stepZones();
+      if (this.rec && this.running && !this.over) this.rec.tick();
       if (this.running && !this.over) this.judge();
     }
     judge() {
@@ -503,7 +505,7 @@
           const k = i * 3, R = (RAD[i] + .08) * v.s + p.r, dx = X[k] - x[0], dy = X[k + 1] - x[1], dz = X[k + 2] - x[2];
           if (dx * dx + dy * dy + dz * dz > R * R) continue;
           if (v.shield > 0 && !p.heal) { p.v[0] *= -1; p.v[2] *= -1; p.v[1] = Math.abs(p.v[1]) * .4 + 1.5; p.team = v.team; p.src = v; p.hit = null; p.life = 3; this.emit('block', x.slice(), v); return false; }
-          if (p.heal) { v.hp = Math.min(v.max, v.hp + T.heal); v.bugs = 0; this.emit('fx', v, 'heal'); p.src.dealt += T.heal * .5; return true; }
+          if (p.heal) { if (this.rec) this.rec.heal(Math.min(v.max - v.hp, T.heal), p.src); v.hp = Math.min(v.max, v.hp + T.heal); v.bugs = 0; this.emit('fx', v, 'heal'); p.src.dealt += T.heal * .5; return true; }
           const h = hypot(p.v[0], p.v[2]) || 1, vx = p.v[0] / h, vz = p.v[2] / h;
           if (p.S.boom) { this.boom(x[0], x[1], x[2], p.S.boom, T.dmg, T.knock, p.team, p.src); return true; }
           if (v.T.perk === 'shield' && !v.down && !v.stun && !v.freeze && !v.sleep && sin(v.yaw) * vx + cos(v.yaw) * vz < -.3 && this.rnd() < .72) { this.emit('block', x.slice(), v); this.push(v, vx * T.knock * .4, 0, vz * T.knock * .4); if (p.S.fx === 'bugs') this.splat(p); return true; }
@@ -576,5 +578,6 @@
     }
     return t0;
   }
+  root.TRIG = { sin, cos };
   root.Sim = Sim; root.PART = { HEAD, CHEST, HIP, HL, HR, FL, FR, TIP }; root.DT = DT;
 })(typeof window !== 'undefined' ? window : globalThis);
