@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hostile Takeover</title>
+<meta name="robots" content="noindex,nofollow">
+<base href="/hostile-takeover/">
+<meta name="description" content="A wobbly office battle simulator. Hire your people, then watch the meeting get out of hand.">
+<meta name="theme-color" content="#f3c98b">
+<link rel="icon" href="icon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="title">
+<canvas id="view" aria-label="Battle arena"></canvas>
+<div id="bubbles" aria-hidden="true"></div>
+
+<section id="title">
+  <h1>Hostile<br>Takeover</h1>
+  <p>A wobbly office battle simulator. Hire your people, then watch the meeting get out of hand.</p>
+  <div class="row">
+    <button id="b-campaign" class="main">Campaign</button>
+    <button id="b-sandbox" class="main alt">Sandbox</button>
+  </div>
+  <small id="loading">Badging in…</small>
+</section>
+
+<section id="levels">
+  <header><button class="back" data-go="title">Back</button><h2>Campaign</h2></header>
+  <ol id="levellist"></ol>
+</section>
+
+<div id="setup">
+  <header id="setuptop">
+    <button class="back" id="b-exit">Exit</button>
+    <div id="brief"><b id="lname"></b><span id="ltext"></span></div>
+    <div id="budget"><b id="money"></b><span id="moneynote"></span></div>
+  </header>
+  <div id="tools">
+    <button id="t-map" class="sand">Map</button>
+    <button id="t-shuffle" class="sand">Shuffle</button>
+    <button id="t-squad" aria-pressed="false">Squad x5</button>
+    <button id="t-erase" aria-pressed="false">Fire</button>
+    <button id="t-undo">Undo</button>
+    <button id="t-clear">Clear</button>
+  </div>
+  <div id="hire">
+    <p id="unitinfo"></p>
+    <div id="cards"></div>
+    <div id="hirebar"><nav id="tabs"></nav><button id="b-start" class="main">Start</button></div>
+  </div>
+</div>
+
+<div id="battle">
+  <header id="score">
+    <div class="side blue"><b id="n0"></b><span>Synergy Inc.</span></div>
+    <div id="mid"></div>
+    <div class="side red"><span>Disrupt LLC</span><b id="n1"></b></div>
+    <div id="bar"><i></i></div>
+  </header>
+  <ul id="feed"></ul>
+  <div id="who"><div><b id="wname"></b><span id="wtext"></span><div id="whp"><i></i></div></div><button id="b-control" class="main">Take control</button><button id="b-unpick" aria-label="Deselect">Close</button></div>
+  <div id="bctl">
+    <button id="b-edit">Back to hiring</button>
+    <button id="b-pause" aria-pressed="false">Pause</button>
+    <button id="b-slow" aria-pressed="false">Slow-mo</button>
+    <button id="b-sound" aria-pressed="true">Sound</button>
+  </div>
+  <div id="pad"><div id="stick"><i></i></div><button id="b-hit">Attack</button><button id="b-leave">Let go</button></div>
+</div>
+
+<div id="result" role="dialog" aria-labelledby="rhead">
+  <h2 id="rhead"></h2><p id="rtext"></p><dl id="rstats"></dl>
+  <div class="row"><button id="r-next" class="main"></button><button id="r-again">Replay</button><button id="r-edit">Change team</button></div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="three.min.js"></script>
+<script src="units.js"></script>
+<script src="sim.js"></script>
+<script src="models.js"></script>
+<script src="view.js"></script>
+<script src="audio.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
