@@ -1,11 +1,12 @@
 // Hostile Takeover: screens, touch and mouse input, army building, camera, and the game loop.
 (function () {
   const $ = id => document.getElementById(id), { UNITS, DEPTS, MAPS, LEVELS, FEED, byId } = DATA, body = document.body;
+  const num = n => n.toLocaleString('en-US');
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, money = n => '$' + n.toLocaleString('en-US'), MAXU = 130;
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ht-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('ht-' + k, JSON.stringify(v)); } catch (e) { } } };
   let view; try { view = new View($('view')); } catch (e) { $('loading').textContent = 'This game needs WebGL, and this browser did not provide it.'; throw e; }
 
-  const S = { size: 2, stake: 0, room: null, drove: false, asked: false, doubled: '', hold: false, filed: false, ff: null, screen: 'title', mode: 'demo', side: 0, clash: null, vs: null, seed: 0, level: 0, map: 'openplan', army: [], undo: [], pick: 'intern', dept: 'bullpen', erase: false, squad: false, speed: 1, paused: false, slow: false, sel: null, drive: false, done: store.get('done', []) };
+  const S = { size: 2, stake: 0, room: null, drove: false, turn: null, turned: null, asked: false, doubled: '', hold: false, filed: false, ff: null, screen: 'title', mode: 'demo', side: 0, clash: null, vs: null, seed: 0, level: 0, map: 'openplan', army: [], undo: [], pick: 'intern', dept: 'bullpen', erase: false, squad: false, speed: 1, paused: false, slow: false, sel: null, drive: false, done: store.get('done', []) };
   const MENU = new Set(['title', 'levels', 'versus', 'records', 'cup']); // the office carries on quietly behind these
   let sim, acc = 0, demoT = 0, overT = 0, endShown = false, pics = {};
   const enemyArmy = L => { const out = []; for (const [id, x, z, n, sp] of L.foe) { const per = 8, rows = Math.ceil(n / per); for (let i = 0; i < n; i++) { const r = Math.floor(i / per), c = r === rows - 1 ? n - r * per : per; out.push([id, 1, x + ((i % per) - (c - 1) / 2) * sp, z - r * 1.7]); } } return out; };
@@ -15,8 +16,8 @@
   // ---- screens
   function go(s) { S.screen = s; Versus.fast = s === 'battle' && !!S.clash; body.dataset.screen = s; if (s === 'setup') requestAnimationFrame(() => body.style.setProperty('--hire', $('hire').offsetHeight + 'px')); }
   function build(running) {
-    if (view.mapId !== S.map) view.setMap(S.map); sim = new Sim(S.map, running && S.clash ? S.clash.seed : (Math.random() * 1e9) | 0, seats()); view.split(seats(), S.vs ? S.vs.round : 0); if (running && S.clash) sim.deals = S.clash.mergers; if (S.mode === 'campaign') sim.win = LEVELS[S.level].win || null;
-    const all = running && S.clash ? S.clash.armies.flat() : S.mode === 'campaign' ? S.army.concat(enemyArmy(LEVELS[S.level])) : S.army; for (const a of all) { const u = sim.add(...a); u.src = a; }
+    if (view.mapId !== S.map) view.setMap(S.map); S.seed = running && S.clash ? S.clash.seed : (Math.random() * 1e9) | 0; sim = new Sim(S.map, S.seed, seats()); view.split(seats(), S.vs ? S.vs.round : 0); if (running && S.clash) sim.deals = S.clash.mergers; if (S.mode === 'campaign') sim.win = LEVELS[S.level].win || null;
+    const all = running && S.clash ? S.clash.armies.flat() : S.mode === 'campaign' ? S.army.concat(enemyArmy(LEVELS[S.level])) : S.army; S.cast = all; for (const a of all) { const u = sim.add(...a); u.src = a; }
     view.half.visible = !running && S.mode !== 'demo'; S.sel = null; release(); if (running && S.clash) S.rec = new Recorder(sim); if (running) sim.start(); acc = 0; $('team0').textContent = S.vs ? S.vs.names[0] : 'Synergy Inc.'; $('score').classList.toggle('many', seats() > 2); if (seats() > 2) $('many').innerHTML = S.vs.names.map((n, t) => `<div class="c${t}"><b></b><span></span><i></i></div>`).join(''), [...$('many').children].forEach((c, t) => { c.children[1].textContent = S.vs.names[t]; });
     $('b-merge').style.display = S.clash && S.mode === 'versus' ? '' : 'none'; $('team1').textContent = S.vs ? S.vs.names[1] : S.mode === 'campaign' && LEVELS[S.level].boss ? 'Craig' : 'Disrupt LLC'; $('b-edit').style.display = S.clash && S.mode !== 'replay' ? 'none' : ''; $('b-edit').textContent = S.mode === 'replay' ? 'Back to the bracket' : 'Back to hiring'; $('r-edit').style.display = $('r-again').style.display = S.clash ? 'none' : ''; $('r-review').style.display = S.clash ? '' : 'none'; bubbles.forEach(b => b.t = 0);
   }
@@ -38,8 +39,24 @@
   function fight() {
     if (S.mode === 'versus' && !S.clash) return lockIn(); if (S.mode === 'cup') return Cup.next();
     if (!S.clash && !S.army.some(a => a[1] === 0)) return toast('Hire somebody first'); if (S.mode === 'sandbox' && !S.army.some(a => a[1] === 1)) return toast('The red side is empty');
-    save(); S.paused = S.slow = S.hold = S.drove = false; S.filed = S.mode === 'replay'; S.ff = null; filing = null; press('b-pause', 0); press('b-slow', 0); build(true); go('battle'); battleCam(); $('feed').innerHTML = ''; endShown = false; overT = 0; SFX.play('go');
+    save(); S.paused = S.slow = S.hold = S.drove = false; S.filed = S.mode === 'replay'; S.ff = null; filing = null; press('b-pause', 0); press('b-slow', 0); build(true); foresee(true); go('battle'); battleCam(); $('feed').innerHTML = ''; endShown = false; overT = 0; SFX.play('go');
     for (const t of [0, 1]) { const l = sim.units.filter(u => u.team === t); if (l.length) say(pickOne(l), true); }
+  }
+
+  // ---- the turning point. A second copy of the fight is played ahead in a worker, so the alert can go up at the very
+  // moment that decides it, and it is the same moment the review shows and the server pays by. A merger, or somebody
+  // taking control, changes the future: the first asks again, the second switches the alert off for that fight.
+  let seer = null, asks = 0, dramaT = 0;
+  function foresee(fresh) {
+    if (fresh) S.turned = null; S.turn = null; dramaT = 0; $('turning').className = ''; const key = ++asks, two = [0, 1].map(t => S.cast.filter(a => a[1] === t));
+    const o = { map: S.map, seed: S.seed, cast: S.cast, armies: S.clash ? S.clash.armies : two, deals: S.clash ? S.clash.mergers : [], win: sim.win };
+    try { if (!seer) { seer = new Worker('whatif.js'); seer.onerror = () => { seer = null; }; seer.onmessage = e => { if (e.data.key === asks) S.turn = e.data.turn; }; } seer.postMessage({ key, outlook: o }); } catch (e) { }
+  }
+  // Is the pot riding on this round, and what is it worth if it is?
+  const prize = (share, v = S.vs) => { if (!v || !v.pot || !(v.prize || v.wins.some(n => n + 1 >= DATA.VERSUS.wins[v.names.length]) && S.mode === 'versus')) return ''; const b = DATA.bonus(share); return b > 1 ? `Win it all here and the pot ${b === 2 ? 'doubles' : 'grows by 25%'} to ${num(Math.round(v.pot * b))}.` : 'Too late to grow the pot.'; };
+  function turning() {
+    const T = S.turn; if (!T || S.drove || S.screen !== 'battle' || S.ff !== null || sim.over || sim.t < Math.min(T.t, T.end - .4)) return; S.turn = null; const id = T.t + ':' + T.share; if (S.turned === id) return;
+    $('turning').innerHTML = `<b>${S.turned === null ? 'Turning point' : 'It turned again'}</b><span>${Math.round(T.share * 100)}% of the way in. ${prize(T.share)}</span>`; S.turned = id; $('turning').className = 'on'; dramaT = 3.2; SFX.play('turn'); if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (e) { }
   }
 
   // ---- armies
@@ -136,7 +153,6 @@
   // ---- versus: two phones, one code. The server keeps armies secret until both are in; each phone then runs the same battle.
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1], rest = (v, f) => list(v.names.filter((n, t) => t !== v.me && f(t)));
   const other = () => S.vs.names.length > 2 ? 'the others' : S.vs.names[1 - S.side] || 'your opponent', they = () => S.vs.names.length > 2 ? 'are' : 'is';
-  const num = n => n.toLocaleString('en-US');
   const vsLine = () => { const v = S.vs, hot = v.round ? [] : v.names.filter((n, t) => t !== v.me && v.form && v.form[t][2] > 1).map(n => `${n} has won ${v.form[v.names.indexOf(n)][2]} in a row. `), s = (v.pot ? `${num(v.pot)} options in the pot. ` : v.stake ? 'Somebody could not cover the stake, so this one is for fun. ' : '') + hot.join('') + v.names.map((n, t) => `${n} ${v.wins[t]}`).join(', ') + '. ', gone = rest(v, t => v.away[t]), busy = rest(v, t => !v.ready[t] && !v.away[t]); return s + (busy ? `${busy} ${/ and /.test(busy) ? 'are' : 'is'} hiring.` : gone ? `${gone} stepped out.` : `${other().replace(/^t/, 'T')} ${they()} ready.`); };
   const waitLine = v => { const w = rest(v, t => !v.ready[t]); return w ? `Waiting for ${w}.` + (rest(v, t => !v.ready[t] && v.away[t]) && v.names.length > 2 ? ' Anyone who has left gets skipped shortly.' : rest(v, t => v.away[t]) ? ' They have stepped out. Your team is saved.' : '') : 'Here we go.'; };
   let played = '', wantReady = false;
@@ -187,8 +203,8 @@
   const order = l => l.slice().sort((a, b) => a.t - b.t || a.by - b.by);
   function sync(v) {
     if (!S.clash || vkey(v) !== played) return; S.vs.merged = v.merged; const now = order(v.mergers), had = S.clash.mergers, id = d => d.t + ':' + d.by, changed = now.filter(d => !had.some(h => id(h) === id(d))).concat(had.filter(d => !now.some(h => id(h) === id(d)))); if (!changed.length) return;
-    S.clash.mergers = sim.deals = now; const t = Math.min(...changed.map(d => d.t)); if (sim.n <= t && !sim.over) return;
-    filing = null; S.filed = endShown = false; overT = 0; build(true); S.ff = t; view.wipe && view.wipe(); $('feed').innerHTML = ''; $('trick').textContent = 'Hold on. Somebody signed something.'; $('trick').className = 'on tm';
+    S.clash.mergers = sim.deals = now; const t = Math.min(...changed.map(d => d.t)); if (sim.n <= t && !sim.over) return foresee();
+    filing = null; S.filed = endShown = false; overT = 0; build(true); S.ff = t; foresee(); view.wipe && view.wipe(); $('feed').innerHTML = ''; $('trick').textContent = 'Hold on. Somebody signed something.'; $('trick').className = 'on tm';
   }
   async function merge() {
     if (S.hold || !sim || sim.over || S.ff !== null || !S.clash) return; const v = S.vs, key = played; S.hold = true; $('b-merge').disabled = true; $('b-merge').textContent = 'Signing…';
@@ -214,8 +230,8 @@
     Trophies.check('round', { R, me: v.me, win: mine }); if (over) { Trophies.check('match', { win: mine, me: v.me, wins: n, rounds, pot: v.pot, doubled: S.doubled === key }); S.asked = false; review(false); settled(v, mine); }
   }
   // Say what the match did to your balance, once the server has settled up.
-  async function settled(v, mine) { const key = vkey(v); for (let i = 0; i < 6; i++) { const m = await Trophies.refresh(); if (S.screen !== 'review' || !S.after || vkey(S.after.v) !== key) return; if (m && (!m.riding || !v.pot)) { $('rv-purse').textContent = (v.pot ? (mine ? `You won ${num(v.pot - v.stake)} options. ` : `You lost ${num(v.stake)} options. `) + `Balance: ${num(m.bal)}. ` : '') + (Math.abs(m.streak) > 1 ? Trophies.streak(m.streak) + '.' : ''); return; } await new Promise(f => setTimeout(f, 1500)); } }
-  function purse() { const m = Trophies.me; $('v-purse').textContent = m ? `You have ${num(m.bal)} options. They are pretend, and the winner takes the pot.` : 'Pretend stock options. The winner takes the pot.'; for (const b of $('v-stake').children) b.disabled = !!m && +b.dataset.v > m.bal; if (m && S.stake > m.bal) { S.stake = 0; for (const b of $('v-stake').children) b.setAttribute('aria-pressed', b.dataset.v === '0'); } }
+  async function settled(v, mine) { const key = vkey(v); for (let i = 0; i < 6; i++) { const m = await Trophies.refresh(); if (S.screen !== 'review' || !S.after || vkey(S.after.v) !== key) return; if (m && (!m.riding || !v.pot)) { const bonus = Versus.st && Versus.st.game === v.game && Versus.st.bonus || 1, T = S.review.rounds.at(-1).turn, early = bonus > 1 ? `The last round turned ${T ? Math.round(T.t / S.review.rounds.at(-1).t * 100) + '% of the way in' : 'early'}, so the pot ${bonus === 2 ? 'doubled' : 'grew by 25%'}. ` : ''; $('rv-purse').textContent = (v.pot ? (mine ? `You won ${num(Math.round(v.pot * bonus) - v.stake)} options. ${early}` : `You lost ${num(v.stake)} options. `) + `Balance: ${num(m.bal)}. ` : '') + (Math.abs(m.streak) > 1 ? Trophies.streak(m.streak) + '.' : ''); return; } await new Promise(f => setTimeout(f, 1500)); } }
+  function purse() { const m = Trophies.me; $('v-purse').textContent = m ? `You have ${num(m.bal)} options. They are pretend. The winner takes the pot, doubled if the last round turns before halfway, or 25% bigger before three quarters.` : 'Pretend stock options. The winner takes the pot.'; for (const b of $('v-stake').children) b.disabled = !!m && +b.dataset.v > m.bal; if (m && S.stake > m.bal) { S.stake = 0; for (const b of $('v-stake').children) b.setAttribute('aria-pressed', b.dataset.v === '0'); } }
   // ---- the performance review: one round, or the whole match once it is over
   function saved(R) { const d = S.review; if (d && d.rounds.includes(R)) store.set('review', d); Review.fill(R); }
   function review(one) {
@@ -306,7 +322,8 @@
     if (MENU.has(S.screen)) { if (!calm) view.look.yaw += dt * .09; if (sim.over) { demoT += dt; if (demoT > 4) demo(); } }
     if (S.ff !== null) { const t0 = performance.now(); while (sim.n < S.ff && !sim.over && performance.now() - t0 < 28) { sim.step(); sim.events.length = 0; } acc = 0; if (sim.n >= S.ff || sim.over) S.ff = null; } // catching up after a rewind
     let sp = (S.paused && S.screen === 'battle') || S.hold || S.ff !== null ? 0 : S.slow ? .22 : 1; if (overT) { overT += dt; if (overT < 1.4) sp = Math.min(sp, .3); if (overT > 2.1 && !endShown && S.screen === 'battle') finish(); }
-    acc += dt * sp; let n = 0; while (acc >= DT && n++ < 4) { sim.step(); acc -= DT; } if (acc > DT) acc = 0; events(); steer(dt);
+    if (dramaT > 0) { dramaT -= dt; if (dramaT > 2 && !S.drive) sp = Math.min(sp, .3); if (dramaT <= 0 || S.screen !== 'battle') { dramaT = 0; $('turning').className = ''; } }
+    acc += dt * sp; let n = 0; while (acc >= DT && n++ < 4) { sim.step(); acc -= DT; } if (acc > DT) acc = 0; turning(); events(); steer(dt);
     const s = S.sel; view.sel.visible = !!s && s.alive && !S.drive; if (s) { view.sel.position.set(s.x[6], .06, s.x[8]); view.sel.scale.setScalar(s.s); if (!s.alive && S.screen === 'battle') S.sel = null; } if (S.screen !== 'setup') view.ghost.visible = false;
     view.frame(sim, acc / DT, dt * Math.max(sp, .0001)); moveBubbles(dt * Math.max(.35, sp)); if ((tick++ & 3) === 0 && (S.screen === 'battle' || S.screen === 'over')) hud();
   }
@@ -318,7 +335,7 @@
   // What trophies.js and cup.js may use.
   const app = { S, store, go, toast, share, money: () => { if (S.screen === 'versus') purse(); },
     setRoom(r) { S.mode = 'cup'; S.side = 0; S.vs = S.clash = null; S.room = r; S.map = r.map; S.undo = []; S.erase = S.squad = false; S.army = r.army.map(a => a.slice()); $('setup').className = 'versus'; enterSetup(); },
-    replay(o) { S.mode = 'replay'; S.side = o.side; S.map = o.map; S.vs = { code: o.code, game: 0, round: o.round, names: o.names, wins: [0, 0], me: o.side, budget: o.budget, merged: [true, true], stake: 0, pot: 0 }; S.clash = { seed: o.seed, armies: o.armies, mergers: [] }; fight(); },
+    replay(o) { S.mode = 'replay'; S.side = o.side; S.map = o.map; S.vs = { code: o.code, game: 0, round: o.round, names: o.names, wins: [0, 0], me: o.side, budget: o.budget, merged: [true, true], stake: 0, pot: o.pot || 0, prize: !!o.pot }; S.clash = { seed: o.seed, armies: o.armies, mergers: [] }; fight(); },
     leaveFight() { S.vs = S.clash = null; S.side = 0; S.mode = 'demo'; S.sel = null; release(); demo(); } };
   function boot() {
     Trophies.init(app); Cup.init(app);

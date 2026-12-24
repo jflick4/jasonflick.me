@@ -7,6 +7,7 @@
   const seen = () => app.store.get('cupseen', {})[v.code] || [], see = k => { const all = app.store.get('cupseen', {}); all[v.code] = [...new Set([...(all[v.code] || []), ...[].concat(k)])]; app.store.set('cupseen', all); };
   const mineList = () => app.store.get('cups', []), remember = c => app.store.set('cups', [c, ...mineList().filter(x => x !== c)].slice(0, 12));
   const wins = m => [0, 1].map(t => m.f.filter(x => x.w === t).length), last = () => v.size - 2, fail = m => { const e = $('cup-error'); if (e) e.textContent = m; };
+  const paid = () => Math.round(v.pot * v.bonus), grew = () => v.bonus > 1 ? ` The final turned early, so the pot ${v.bonus === 2 ? 'doubled' : 'grew by 25%'}.` : '';
   const chips = (key, opts) => `<div class="chips" data-key="${key}">${opts.map(([x, t]) => `<button data-v="${x}" aria-pressed="${pick[key] === x}">${t}</button>`).join('')}</div>`;
 
   // ---- the front page: start one, join one, look in on your own
@@ -41,7 +42,7 @@ ${v.host && here.length ? `<button id="cup-start" class="${inn ? 'main' : ''}">S
   const feeds = k => k < v.size / 2 ? null : [(k - v.size / 2) * 2, (k - v.size / 2) * 2 + 1], known = (k, s) => { const f = feeds(k); return !f || f.every(x => s.includes(x) && known(x, s)); };
   function bracket() {
     const s = seen(), out = [], stage = k => { const h = v.size / 2; return k === last() ? 'Final' : k < h ? (v.size === 8 ? 'Quarter-finals' : 'Semi-finals') : 'Semi-finals'; }; let head = '';
-    if (v.done !== null && s.includes(last())) out.push(`<div class="card champ"><p>Champion</p><h1>${esc(v.names[v.done])}</h1><p>${v.done === v.me ? `That is you.${v.pot ? ` ${num(v.pot)} options, straight to your account.` : ''}` : v.bots[v.done] ? `The house wins.${v.pot ? ' Everyone gets their entry back.' : ''}` : v.pot ? `Takes home ${num(v.pot)} options.` : 'Free coffee for a week.'}</p></div>`);
+    if (v.done !== null && s.includes(last())) out.push(`<div class="card champ"><p>Champion</p><h1>${esc(v.names[v.done])}</h1><p>${v.done === v.me ? `That is you.${v.pot ? ` ${num(paid())} options, straight to your account.${grew()}` : ''}` : v.bots[v.done] ? `The house wins.${v.pot ? ' Everyone gets their entry back.' : ''}` : v.pot ? `Takes home ${num(paid())} options.${grew()}` : 'Free coffee for a week.'}</p></div>`);
     for (let k = 0; k <= last(); k++) {
       if (stage(k) !== head) { head = stage(k); out.push(`<h3>${head}</h3>`); } const m = v.matches[k], open = known(k, s), done = s.includes(k), [a, b] = m ? [m.a, m.b] : k < v.size / 2 ? [v.order[k * 2], v.order[k * 2 + 1]] : [-1, -1], nm = t => `<b class="${done && m ? (m.w === t ? 'won' : 'lost') : ''}${t === v.me ? ' me' : ''}">${esc(v.names[t])}</b>`;
       out.push(`<div class="card match">${!open ? '<p class="who">Waiting on the matches above</p>' : `<p class="who">${a < 0 ? 'Being played…' : `${nm(a)} <i>${done && m ? wins(m).join(' to ') : 'against'}</i> ${nm(b)}`}</p>${m ? `<div class="row"><button class="${done ? '' : 'main'}" data-watch="${k}">${done ? 'Watch again' : 'Watch'}</button>${done ? '' : `<button data-show="${k}">Just the result</button>`}</div>` : a < 0 ? '' : '<p>Being played…</p>'}`}</div>`);
@@ -59,7 +60,7 @@ ${v.host && here.length ? `<button id="cup-start" class="${inn ? 'main' : ''}">S
 
   // ---- watching a match back, room by room
   function watch(k) { reel = { k, r: 0 }; play(); }
-  function play() { const m = v.matches[reel.k], [map, budget] = VERSUS.rounds[reel.r], A = v.teams[m.a][reel.r], B = flip(map, v.teams[m.b][reel.r]); app.replay({ map, budget, seed: v.seeds[reel.k * CUP.rooms + reel.r], armies: [A, B], names: [v.names[m.a], v.names[m.b]], round: reel.r, side: m.b === v.me ? 1 : 0, code: v.code + reel.k }); }
+  function play() { const m = v.matches[reel.k], [map, budget] = VERSUS.rounds[reel.r], A = v.teams[m.a][reel.r], B = flip(map, v.teams[m.b][reel.r]); app.replay({ map, budget, seed: v.seeds[reel.k * CUP.rooms + reel.r], armies: [A, B], names: [v.names[m.a], v.names[m.b]], round: reel.r, side: m.b === v.me ? 1 : 0, code: v.code + reel.k, pot: reel.k === last() && [0, 1].some(t => m.f.slice(0, reel.r).filter(x => x.w === t).length + 1 >= CUP.need) ? v.pot : 0 }); }
   function finished(sim) {
     const m = v.matches[reel.k], f = m.f[reel.r], names = [v.names[m.a], v.names[m.b]], done = reel.r === m.f.length - 1, score = [0, 1].map(t => m.f.slice(0, reel.r + 1).filter(x => x.w === t).length), odd = (sim.over.winner === 'draw' ? DRAW : sim.over.winner) !== f.w;
     $('rhead').textContent = done ? `${v.names[m.w]} goes through` : f.w === DRAW ? 'Nobody wins that one' : `${names[f.w]} takes the ${MAPS[VERSUS.rounds[reel.r][0]].name.toLowerCase()}`; if (done && reel.k === last()) $('rhead').textContent = `${v.names[m.w]} wins the tournament`;

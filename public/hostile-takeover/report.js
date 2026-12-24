@@ -61,7 +61,13 @@
     const t0 = bi * .5, t1 = Math.min(R.t, t0 + 4), m = {}; for (const k of rec.kos) if (k.t >= t0 && k.t <= t1 + .01) { const o = rec.u.get(k.u); if (o.team !== w && o.team < 4) { const q = m[o.team] = m[o.team] || {}; q[o.id] = (q[o.id] || 0) + 1; } }
     const worth = q => Object.entries(q).reduce((n, [id, c]) => n + c * byId[id].cost, 0), hit = Object.entries(m).sort((a, b) => worth(b[1]) - worth(a[1]))[0];
     let ahead = 0, lead = -1; for (let i = 0; i <= bi; i++) if (g(i) < -.05) { ahead++; lead = L[i].indexOf(best(i)); }
-    return { t: +(t0 + 2).toFixed(1), ahead: ahead > 2 ? lead : null, team: hit ? +hit[0] : null, lost: hit ? Object.entries(hit[1]).sort((a, b) => b[1] * byId[b[0]].cost - a[1] * byId[a[0]].cost).slice(0, 3).map(([id, n]) => count(n, id)) : [] };
+    return { t: +Math.min(R.t, t0 + 2).toFixed(1), ahead: ahead > 2 ? lead : null, team: hit ? +hit[0] : null, lost: hit ? Object.entries(hit[1]).sort((a, b) => b[1] * byId[b[0]].cost - a[1] * byId[a[0]].cost).slice(0, 3).map(([id, n]) => count(n, id)) : [] };
+  }
+  // Play a battle to its end without showing it, to know when it turns. The same battle always turns at the same moment,
+  // so phones can announce it as it happens and the server can pay by it. share: how far into the fight, 0 to 1.
+  function outlook({ map, seed, armies, cast = armies.flat(), deals = [], win = null }) {
+    const s = new root.Sim(map, seed, armies.length); for (const a of cast) s.add(...a); s.deals = deals; s.win = win; const rec = new Recorder(s); s.start(); let n = 0; while (!s.over && n++ < 9100) { s.step(); s.events.length = 0; }
+    if (!s.over || s.over.winner === 'draw' || s.over.winner >= armies.length) return null; const w = s.over.winner, R = summarise(rec, { round: 0, map, budget: 0, names: armies.map(() => ''), armies, seed, deals }); return R.turn && { w, t: R.turn.t, end: R.t, share: R.turn.t / R.t };
   }
   const join = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
@@ -153,5 +159,5 @@
     const foes = Object.values(foe).sort((a, b) => b.d - a.d), f = foes.find(x => HINTS[x.id]); if (f) tips.push(`${byId[f.id].secret ? 'Merger ' + byId[f.id].name : belongs(N, f.R.mergers, f.f, f.id, 2)} hurt you ${f === foes[0] ? 'the most' : 'a lot'}. ${HINTS[f.id]}`);
     return { best, worst: worst === best ? null : worst, avg, tips: tips.slice(0, 4) };
   }
-  root.Recorder = Recorder; root.Report = { belongs, owner, summarise, whatIf, notes, some, count, a1, money, pct, secs, join };
+  root.Recorder = Recorder; root.Report = { outlook, belongs, owner, summarise, whatIf, notes, some, count, a1, money, pct, secs, join };
 })(typeof window !== 'undefined' ? window : globalThis);

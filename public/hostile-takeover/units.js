@@ -177,9 +177,11 @@
   // Tournament teams are all set up on the near side. The away team is turned to face them, and anyone who lands in the furniture steps back.
   const flip = (map, army) => { const m = MAPS[map]; return army.map(([id, , x, z]) => { const s = byId[id].scale; let q = -z; for (let i = 0; i < 40 && q > 1 - m.d / 2 && m.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + .3 * s && Math.abs(q - b.z) < b.d / 2 + .3 * s); i++) q -= .4; return [id, 1, x, Math.round(q * 100) / 100]; }); };
   // Pretend money. It cannot be bought, sold or cashed in; it only moves between players.
-  const OPTIONS = { start: 1000, stakes: [0, 50, 100, 250, 500], bail: 250, low: 50 };
+  const OPTIONS = { start: 1000, stakes: [0, 50, 100, 250, 500], bail: 250, low: 50, bonus: [[.5, 2], [.75, 1.25]] };
+  // The earlier the deciding fight turns, the more the pot pays: before half way it doubles, before three quarters it grows by 25%.
+  const bonus = share => { const b = OPTIONS.bonus.find(b => share < b[0]); return b ? b[1] : 1; };
   const CUP = { sizes: [4, 8], rooms: 3, need: 2, hours: [0, 1, 24] };
   // A draw is reported as winner 9, so that seats can be 0 to 3. A merger fights as team 4 + the seat that signed it.
   const DRAW = 9, BOSS = 4, MERGERS = ['craig', 'jason', 'reed']; // who can come through the ceiling
-  root.DATA = { VERSUS, DEPTS, UNITS, MAPS, LEVELS, FEED, byId, zone, inZone, DRAW, BOSS, MERGERS, flip, OPTIONS, CUP };
+  root.DATA = { VERSUS, DEPTS, UNITS, MAPS, LEVELS, FEED, byId, zone, inZone, DRAW, BOSS, MERGERS, flip, OPTIONS, bonus, CUP };
 })(typeof window !== 'undefined' ? window : globalThis);

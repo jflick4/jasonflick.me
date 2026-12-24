@@ -5,6 +5,7 @@
 //     g r   game and round, from 0            w0..  rounds won                       done  seat that won the match
 //     a0..  JSON army for this round          seed  for this round's battle
 //     j0..  this seat's one corporate merger of the match, "round:step:legend"
+//     bonus what the pot is multiplied by, 1 to 2, from how early the deciding round turned (see turn.ts)
 //     stake what each player put up             pot   what was actually taken   paid:<ref>  settled up (see ledger.ts)
 //     s0..  each player's "wins:losses:streak"  q0..  what each wants for a rematch: 0 no stake, 1 the same, 2 double
 //     v0..  winner each phone reported        vt    when the first report came in
@@ -17,6 +18,7 @@ import "../../../../public/hostile-takeover/units.js";
 import { hasStore, hash, one, pipe, type Cmd } from "../midnight-lot/store";
 import * as cup from "./cup";
 import * as ledger from "./ledger";
+import { bonusOf } from "./turn";
 import { nameProblem, tidy } from "../midnight-lot/words";
 
 type Unit = { cost: number; secret?: boolean };
@@ -58,7 +60,7 @@ function view(code: string, m: Match, me: number, now: number) {
   return {
     code, me, names: S.map((i) => m["n" + i] ?? null), game: Number(m.g), round: r, map, budget, wins: S.map((i) => Number(m["w" + i] ?? 0)), done: m.done === undefined ? null : Number(m.done),
     ready: S.map((i) => !!m["a" + i]), voted: S.map((i) => m["v" + i] !== undefined), away: S.map((i) => i !== me && now - Number(m["t" + i] ?? 0) > 15_000),
-    stake: Number(m.stake ?? 0), pot: Number(m.pot ?? 0), again: S.map((i) => (m["q" + i] === undefined ? null : Number(m["q" + i]))), form: S.map((i) => (m["s" + i] ?? "0:0:0").split(":").map(Number)), deserted: deserted(m, me, now),
+    stake: Number(m.stake ?? 0), pot: Number(m.pot ?? 0), bonus: Number(m.bonus ?? 1), again: S.map((i) => (m["q" + i] === undefined ? null : Number(m["q" + i]))), form: S.map((i) => (m["s" + i] ?? "0:0:0").split(":").map(Number)), deserted: deserted(m, me, now),
     merged: S.map((i) => m["j" + i] !== undefined), mergers: mergersOf(m),
     clash: armiesIn(m) ? { seed: Number(m.seed), armies: S.map((i) => JSON.parse(m["a" + i]) as Row[]) } : null,
   };
@@ -86,7 +88,7 @@ async function absent(code: string, m: Match, now: number) {
 
 // The match is decided: pay the pot and write it into everyone's record. Safe to call twice.
 async function finish(code: string, m: Match) {
-  const S = seatsOf(m), ids = S.map((i) => m["c" + i]); await ledger.pay(R(code), refOf(code, m), ids, S.map((i) => m["n" + i]), Number(m.done), "match");
+  const S = seatsOf(m), ids = S.map((i) => m["c" + i]); await ledger.pay(R(code), refOf(code, m), ids, S.map((i) => m["n" + i]), Number(m.done), "match", Number(m.bonus ?? 1));
   await one("HSET", R(code), ...(await Promise.all(S.map(async (i) => ["s" + i, ledger.tag(await ledger.open(ids[i]))]))).flat()); return load(code);
 }
 
@@ -94,9 +96,11 @@ async function finish(code: string, m: Match) {
 async function settle(code: string, m: Match, now: number) {
   const S = seatsOf(m), votes = S.flatMap((i) => (m["v" + i] === undefined ? [] : [Number(m["v" + i])]));
   if (!votes.length || (votes.length < S.length && !(now - Number(m.vt) > ALONE))) return m;
+  const win = votes.find((w) => votes.filter((v) => v === w).length > votes.length / 2) ?? DRAW, over = win !== DRAW && Number(m["w" + win] ?? 0) + 1 >= VERSUS.wins[S.length];
+  const bonus = over && Number(m.pot ?? 0) ? bonusOf({ map: roundOf(Number(m.r))[0], seed: Number(m.seed), armies: S.map((i) => JSON.parse(m["a" + i]) as Row[]), deals: mergersOf(m).sort((a, b) => a.t - b.t || a.by - b.by) }, win) : 1;
   if (!Number(await one("HSETNX", R(code), `x${m.g}:${m.r}`, 1))) return load(code);
-  const win = votes.find((w) => votes.filter((v) => v === w).length > votes.length / 2) ?? DRAW, cmds: Cmd[] = [[clear(m)[0], R(code), ...clear(m).slice(1)], ["HSET", R(code), "seed", seed()], ["HINCRBY", R(code), "r", 1]];
-  if (win !== DRAW) { cmds.push(["HINCRBY", R(code), "w" + win, 1]); if (Number(m["w" + win] ?? 0) + 1 >= VERSUS.wins[S.length]) cmds.push(["HSET", R(code), "done", win]); }
+  const cmds: Cmd[] = [[clear(m)[0], R(code), ...clear(m).slice(1)], ["HSET", R(code), "seed", seed()], ["HINCRBY", R(code), "r", 1]];
+  if (win !== DRAW) { cmds.push(["HINCRBY", R(code), "w" + win, 1]); if (over) cmds.push(["HSET", R(code), "done", win, "bonus", bonus]); }
   await pipe(cmds); m = await load(code); return m.done === undefined ? m : finish(code, m);
 }
 
@@ -155,7 +159,7 @@ async function act(op: string, id: string, b: Body, ip: string, now: number): Pr
     const stake = Number(m.stake ?? 0), ask = [0, 1, 2].includes(b.want as number) ? (b.want as number) : 1; let next = 0;
     if (stake) { await one("HSET", key, "q" + me, ask); m = await load(code); const all = S.map((i) => m["q" + i]); next = all.some((q) => q === undefined) ? -1 : stake * Math.min(...all.map(Number)); }
     if (next >= 0 && m.done !== undefined && Number(await one("HDEL", key, "done"))) {
-      await pipe([[clear(m)[0], key, ...clear(m).slice(1), "pot", ...S.flatMap((i) => ["w" + i, "j" + i, "q" + i])], ["HSET", key, "r", 0, "seed", seed(), "stake", next], ["HINCRBY", key, "g", 1]]); m = await load(code);
+      await pipe([[clear(m)[0], key, ...clear(m).slice(1), "pot", "bonus", ...S.flatMap((i) => ["w" + i, "j" + i, "q" + i])], ["HSET", key, "r", 0, "seed", seed(), "stake", next], ["HINCRBY", key, "g", 1]]); m = await load(code);
     }
   }
   if (Number(m.stake ?? 0) && m.pot === undefined && m.done === undefined && joined(m)) { await ledger.take(key, refOf(code, m), Number(m.stake), S.map((i) => m["c" + i])); m = await load(code); }

@@ -4,6 +4,7 @@
 //     c0.. who (hash of pid; "bot" for the house)   n0.. names   e0.. JSON teams, one per room
 //     br   JSON order of seats in the bracket, drawn at the start      sd  JSON seeds, three per match, drawn at the start
 //     m0.. JSON result of each match: {a, b, w, f: [{w, sum}]}         done  seat that won it all
+//     bonus what the pot is multiplied by, from how early the last room of the final turned (see turn.ts)
 // The fights are plain arithmetic, so the server plays them itself with the game's own engine, a few each time somebody
 // looks. Seeds are fixed at the start, so it makes no difference who looks or when. Phones replay the same fights to watch.
 import { randomInt } from "crypto";
@@ -11,6 +12,7 @@ import "../../../../public/hostile-takeover/units.js";
 import "../../../../public/hostile-takeover/sim.js";
 import { hash, one, pipe, type Cmd } from "../midnight-lot/store";
 import * as ledger from "./ledger";
+import { bonusOf } from "./turn";
 
 type Row = [string, number, number, number];
 type Unit = { id: string; cost: number; secret?: boolean; shot?: unknown; scale: number };
@@ -78,7 +80,9 @@ async function advance(code: string, m: Record<string, string>) {
       const res: Result = { a, b, f, w: won[0] === won[1] ? (sd[k * CUP.rooms] % 2 ? a : b) : won[0] > won[1] ? a : b };
       m["m" + k] = JSON.stringify(res); await one("HSET", T(code), "m" + k, m["m" + k]);
     }
-    if (m["m" + last]) { const S = seats(m).filter((i) => m["c" + i] !== "bot"), w = (JSON.parse(m["m" + last]) as Result).w; await ledger.pay(T(code), "t:" + code, S.map((i) => m["c" + i]), S.map((i) => m["n" + i]), S.indexOf(w), "cup"); await one("HSET", T(code), "done", w); }
+    if (m["m" + last]) { const S = seats(m).filter((i) => m["c" + i] !== "bot"), F = JSON.parse(m["m" + last]) as Result, w = F.w, r = F.f.length - 1, side = w === F.a ? 0 : 1, teams = [F.a, F.b].map((i) => (JSON.parse(m["e" + i]) as Row[][])[r]);
+      const bonus = Number(m.pot ?? 0) && S.includes(w) && F.f[r].w === side ? bonusOf({ map: VERSUS.rounds[r][0], seed: sd[last * CUP.rooms + r], armies: [teams[0], flip(VERSUS.rounds[r][0], teams[1])] }, side) : 1;
+      await ledger.pay(T(code), "t:" + code, S.map((i) => m["c" + i]), S.map((i) => m["n" + i]), S.indexOf(w), "cup", bonus); await one("HSET", T(code), "bonus", bonus, "done", w); }
   } finally { await pipe([["DEL", "ht:tl:" + code], ["EXPIRE", T(code), KEEP]]); }
   return load(code);
 }
@@ -86,7 +90,7 @@ async function advance(code: string, m: Record<string, string>) {
 function view(code: string, m: Record<string, string>, id: string, now: number) {
   const S = seats(m), me = S.find((i) => m["c" + i] === id) ?? -1, on = !!m.br;
   return {
-    code, size: S.length, stake: Number(m.stake), pot: Number(m.pot ?? 0), host: m.host === id, me, left: m.on ? 0 : Math.max(0, Number(m.end) - now), full: Number(m.end) === 0, on, v: Number(m.v), done: m.done === undefined ? null : Number(m.done),
+    code, size: S.length, stake: Number(m.stake), pot: Number(m.pot ?? 0), bonus: Number(m.bonus ?? 1), host: m.host === id, me, left: m.on ? 0 : Math.max(0, Number(m.end) - now), full: Number(m.end) === 0, on, v: Number(m.v), done: m.done === undefined ? null : Number(m.done),
     names: S.map((i) => m["n" + i] ?? null), bots: S.map((i) => m["c" + i] === "bot"), teams: S.map((i) => (m["e" + i] && (on || i === me) ? (JSON.parse(m["e" + i]) as Row[][]) : null)),
     order: on ? JSON.parse(m.br) : null, seeds: on ? JSON.parse(m.sd) : null, matches: on ? Array.from({ length: S.length - 1 }, (_, k) => (m["m" + k] ? JSON.parse(m["m" + k]) : null)) : [],
   };

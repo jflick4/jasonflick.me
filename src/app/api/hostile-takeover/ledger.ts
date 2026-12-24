@@ -29,16 +29,16 @@ export const stakeOne = async (key: string, ref: string, stake: number, id: stri
 const UNSTAKE = `local o='o:'..ARGV[1] local s=tonumber(redis.call('HGET',KEYS[2],o) or '0') redis.call('HDEL',KEYS[2],o) redis.call('HINCRBY',KEYS[2],'bal',s) redis.call('HINCRBY',KEYS[1],'pot',-s) return s`;
 export const unstake = (key: string, ref: string, id: string) => one("EVAL", UNSTAKE, 2, key, P(id), ref);
 
-// Pay once. KEYS: the match, then every player. ARGV: ref, winner's place among the players (0: nobody, stakes go back), kind.
+// Pay once. KEYS: the match, then every player. ARGV: ref, winner's place among the players (0: nobody, stakes go back), kind, what the pot is multiplied by (the house adds the extra).
 const PAY = `if redis.call('HSETNX',KEYS[1],'paid:'..ARGV[1],1)==0 then return 0 end local w,pot=tonumber(ARGV[2]),0
 for i=2,#KEYS do local k,o=KEYS[i],'o:'..ARGV[1] local s=tonumber(redis.call('HGET',k,o) or '0') redis.call('HDEL',k,o) if w==0 then redis.call('HINCRBY',k,'bal',s) else pot=pot+s end
  if ARGV[3]=='cup' then redis.call('HINCRBY',k,'ce',1) if i-1==w then redis.call('HINCRBY',k,'cw',1) end
  elseif w>0 then local st=tonumber(redis.call('HGET',k,'st') or '0')
   if i-1==w then redis.call('HINCRBY',k,'w',1) st=math.max(st,0)+1 if st>tonumber(redis.call('HGET',k,'best') or '0') then redis.call('HSET',k,'best',st) end
   else redis.call('HINCRBY',k,'l',1) st=math.min(st,0)-1 end redis.call('HSET',k,'st',st) end end
-if w>0 then redis.call('HINCRBY',KEYS[w+1],'bal',pot) end return 1`;
-export async function pay(key: string, ref: string, ids: string[], names: string[], winner: number, kind: "match" | "cup") {
-  if (!Number(await one("EVAL", PAY, 1 + ids.length, key, ...ids.map(P), ref, winner + 1, kind)) || kind === "cup" || winner < 0) return;
+if w>0 then redis.call('HINCRBY',KEYS[w+1],'bal',math.floor(pot*tonumber(ARGV[4])+0.5)) end return 1`;
+export async function pay(key: string, ref: string, ids: string[], names: string[], winner: number, kind: "match" | "cup", bonus = 1) {
+  if (!Number(await one("EVAL", PAY, 1 + ids.length, key, ...ids.map(P), ref, winner + 1, kind, bonus)) || kind === "cup" || winner < 0) return;
   const w = ids[winner];
   for (const [i, l] of ids.entries()) if (i !== winner) {
     const [a, b] = await pipe([["HGET", H(w), l], ["HGET", H(l), w]]), x = String(a ?? "0:0:").split(":"), y = String(b ?? "0:0:").split(":");
