@@ -23,7 +23,9 @@
   <div class="row">
     <button id="b-campaign" class="main">Campaign</button>
     <button id="b-versus" class="main alt">Play a friend</button>
+    <button id="b-cup" class="main alt">Tournament</button>
     <button id="b-sandbox" class="main alt">Sandbox</button>
+    <button id="b-records" class="main alt">Records</button>
   </div>
   <small id="loading">Badging in…</small>
 </section>
@@ -38,7 +40,8 @@
   <div id="v-start">
     <p>Everyone hires in secret on the same budget, then you all watch the same fight.</p>
     <label for="v-name">Your name</label><input id="v-name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false">
-    <div id="v-size" role="group" aria-label="How many players"><button data-n="2" aria-pressed="true">2 players</button><button data-n="3" aria-pressed="false">3</button><button data-n="4" aria-pressed="false">4</button></div>
+    <div id="v-size" role="group" aria-label="How many players"><button data-v="2" aria-pressed="true">2 players</button><button data-v="3" aria-pressed="false">3</button><button data-v="4" aria-pressed="false">4</button></div>
+    <div id="v-bet"><label id="v-betl">Put options on it</label><div id="v-stake" role="group" aria-labelledby="v-betl"><button data-v="0" aria-pressed="true">For fun</button><button data-v="50" aria-pressed="false">50</button><button data-v="100" aria-pressed="false">100</button><button data-v="250" aria-pressed="false">250</button><button data-v="500" aria-pressed="false">500</button></div><small id="v-purse"></small></div>
     <button id="v-host" class="main">Start a match</button>
     <button id="v-last">Read your last review</button>
     <label for="v-code">Or join with a code</label><div class="row"><input id="v-code" maxlength="5" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcde"><button id="v-join" class="main alt">Join</button></div>
@@ -48,11 +51,15 @@
     <b id="v-big"></b>
     <button id="v-share" class="main">Send invite link</button>
     <span id="v-link"></span>
+    <p id="v-pot"></p>
     <p id="v-status">Waiting for them to join…</p>
     <button id="v-begin" style="display:none"></button>
   </div>
   <p id="v-error" role="alert"></p>
 </section>
+
+<section id="cup" class="page"><header><button class="back" id="cup-back">Back</button><h2>Tournament</h2></header><div id="cup-body"></div></section>
+<section id="records" class="page"><header><button class="back" id="rec-back">Back</button><h2>Records</h2></header><div id="rec-body"></div></section>
 
 <div id="setup">
   <header id="setuptop">
@@ -100,9 +107,10 @@
   <h2 id="rhead"></h2><p id="rtext"></p><dl id="rstats"></dl>
   <div class="row"><button id="r-next" class="main"></button><button id="r-review">Round review</button><button id="r-again">Replay</button><button id="r-edit">Change team</button></div>
 </div>
-<section id="review" aria-label="Performance review"><div id="rv-page"></div><footer><p id="rv-status" role="status"></p><button id="rv-next" class="main"></button><button id="rv-back">Done</button></footer></section>
-<div id="locked" role="dialog" aria-label="Team locked in"><h2>Locked in</h2><p id="lockedtext"></p><button id="b-unready">Change my team</button></div>
+<section id="review" aria-label="Performance review"><div id="rv-page"></div><footer><p id="rv-purse"></p><p id="rv-status" role="status"></p><button id="rv-next" class="main"></button><button id="rv-double">Double or nothing</button><button id="rv-back">Done</button></footer></section>
+<div id="locked" role="dialog" aria-label="Team locked in"><h2>Locked in</h2><p id="lockedtext"></p><button id="b-unready">Change my team</button><button id="b-claim" class="main" style="display:none">They left. Take the match</button></div>
 <div id="toast" role="status"></div>
+<div id="medal" role="status"></div>
 
 <script src="three.min.js"></script>
 <script src="units.js"></script>
@@ -113,6 +121,8 @@
 <script src="audio.js"></script>
 <script src="versus.js"></script>
 <script src="review.js"></script>
+<script src="trophies.js"></script>
+<script src="cup.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

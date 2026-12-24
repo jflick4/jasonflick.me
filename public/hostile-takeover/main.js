@@ -5,7 +5,8 @@
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ht-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('ht-' + k, JSON.stringify(v)); } catch (e) { } } };
   let view; try { view = new View($('view')); } catch (e) { $('loading').textContent = 'This game needs WebGL, and this browser did not provide it.'; throw e; }
 
-  const S = { size: 2, hold: false, filed: false, ff: null, screen: 'title', mode: 'demo', side: 0, clash: null, vs: null, seed: 0, level: 0, map: 'openplan', army: [], undo: [], pick: 'intern', dept: 'bullpen', erase: false, squad: false, speed: 1, paused: false, slow: false, sel: null, drive: false, done: store.get('done', []) };
+  const S = { size: 2, stake: 0, room: null, drove: false, asked: false, doubled: '', hold: false, filed: false, ff: null, screen: 'title', mode: 'demo', side: 0, clash: null, vs: null, seed: 0, level: 0, map: 'openplan', army: [], undo: [], pick: 'intern', dept: 'bullpen', erase: false, squad: false, speed: 1, paused: false, slow: false, sel: null, drive: false, done: store.get('done', []) };
+  const MENU = new Set(['title', 'levels', 'versus', 'records', 'cup']); // the office carries on quietly behind these
   let sim, acc = 0, demoT = 0, overT = 0, endShown = false, pics = {};
   const enemyArmy = L => { const out = []; for (const [id, x, z, n, sp] of L.foe) { const per = 8, rows = Math.ceil(n / per); for (let i = 0; i < n; i++) { const r = Math.floor(i / per), c = r === rows - 1 ? n - r * per : per; out.push([id, 1, x + ((i % per) - (c - 1) / 2) * sp, z - r * 1.7]); } } return out; };
 
@@ -17,7 +18,7 @@
     if (view.mapId !== S.map) view.setMap(S.map); sim = new Sim(S.map, running && S.clash ? S.clash.seed : (Math.random() * 1e9) | 0, seats()); view.split(seats(), S.vs ? S.vs.round : 0); if (running && S.clash) sim.deals = S.clash.mergers; if (S.mode === 'campaign') sim.win = LEVELS[S.level].win || null;
     const all = running && S.clash ? S.clash.armies.flat() : S.mode === 'campaign' ? S.army.concat(enemyArmy(LEVELS[S.level])) : S.army; for (const a of all) { const u = sim.add(...a); u.src = a; }
     view.half.visible = !running && S.mode !== 'demo'; S.sel = null; release(); if (running && S.clash) S.rec = new Recorder(sim); if (running) sim.start(); acc = 0; $('team0').textContent = S.vs ? S.vs.names[0] : 'Synergy Inc.'; $('score').classList.toggle('many', seats() > 2); if (seats() > 2) $('many').innerHTML = S.vs.names.map((n, t) => `<div class="c${t}"><b></b><span></span><i></i></div>`).join(''), [...$('many').children].forEach((c, t) => { c.children[1].textContent = S.vs.names[t]; });
-    $('b-merge').style.display = S.clash ? '' : 'none'; $('team1').textContent = S.vs ? S.vs.names[1] : S.mode === 'campaign' && LEVELS[S.level].boss ? 'Craig' : 'Disrupt LLC'; $('b-edit').style.display = S.clash ? 'none' : ''; $('r-edit').style.display = $('r-again').style.display = S.clash ? 'none' : ''; $('r-review').style.display = S.clash ? '' : 'none'; bubbles.forEach(b => b.t = 0);
+    $('b-merge').style.display = S.clash && S.mode === 'versus' ? '' : 'none'; $('team1').textContent = S.vs ? S.vs.names[1] : S.mode === 'campaign' && LEVELS[S.level].boss ? 'Craig' : 'Disrupt LLC'; $('b-edit').style.display = S.clash && S.mode !== 'replay' ? 'none' : ''; $('b-edit').textContent = S.mode === 'replay' ? 'Back to the bracket' : 'Back to hiring'; $('r-edit').style.display = $('r-again').style.display = S.clash ? 'none' : ''; $('r-review').style.display = S.clash ? '' : 'none'; bubbles.forEach(b => b.t = 0);
   }
   function home() { Versus.leave(); S.clash = S.vs = null; body.classList.remove('locked'); if (location.hash) history.replaceState(null, '', location.pathname); S.mode = 'demo'; go('title'); demo(); }
   function demo() { S.map = pickOne(['openplan', 'party', 'boardroom']); S.army = randomArmy(3200, 0).concat(randomArmy(3200, 1)); S.clash = null; build(true); demoT = 0; Object.assign(view.look, { x: 0, y: 0, z: 0, dist: innerWidth < innerHeight ? 21 : 19, pitch: .42 }); }
@@ -35,14 +36,14 @@
   function setupCam() { const q = zoneOf(S.side), f = q.sz, turn = f < 0 ? Math.PI : 0, x = q.sx * 6.5, p = innerWidth / innerHeight < .9; Object.assign(view.look, p ? { x, y: 0, z: 8.5 * f, yaw: turn, pitch: .98, dist: q.sx ? 33 : 37 } : { x, y: 0, z: 4 * f, yaw: .45 + turn, pitch: .72, dist: 33 }); }
   function battleCam() { S.auto = true; const f = zoneOf(S.side).sz < 0 ? Math.PI : 0; const p = innerWidth / innerHeight < .9; Object.assign(view.look, p ? { x: 0, y: 0, z: 1, yaw: .5 + f, pitch: .62, dist: 27 } : { x: 0, y: 0, z: 0, yaw: 1.1 + f, pitch: .45, dist: 24 }); }
   function fight() {
-    if (S.mode === 'versus' && !S.clash) return lockIn();
+    if (S.mode === 'versus' && !S.clash) return lockIn(); if (S.mode === 'cup') return Cup.next();
     if (!S.clash && !S.army.some(a => a[1] === 0)) return toast('Hire somebody first'); if (S.mode === 'sandbox' && !S.army.some(a => a[1] === 1)) return toast('The red side is empty');
-    save(); S.paused = S.slow = S.hold = S.filed = false; S.ff = null; filing = null; press('b-pause', 0); press('b-slow', 0); build(true); go('battle'); battleCam(); $('feed').innerHTML = ''; endShown = false; overT = 0; SFX.play('go');
+    save(); S.paused = S.slow = S.hold = S.drove = false; S.filed = S.mode === 'replay'; S.ff = null; filing = null; press('b-pause', 0); press('b-slow', 0); build(true); go('battle'); battleCam(); $('feed').innerHTML = ''; endShown = false; overT = 0; SFX.play('go');
     for (const t of [0, 1]) { const l = sim.units.filter(u => u.team === t); if (l.length) say(pickOne(l), true); }
   }
 
   // ---- armies
-  const budget = () => S.mode === 'versus' ? S.vs.budget : LEVELS[S.level].budget;
+  const budget = () => S.mode === 'versus' ? S.vs.budget : S.mode === 'cup' ? S.room.budget : LEVELS[S.level].budget;
   const allowed = u => !u.secret || S.mode === 'sandbox' || S.mode === 'campaign' && (LEVELS[S.level].hero || []).includes(u.id);
   const cost = t => S.army.reduce((n, a) => n + (a[1] === t ? byId[a[0]].cost : 0), 0);
   function save() { if (S.mode === 'campaign') store.set('army' + S.level, S.army); else if (S.mode === 'versus') store.set('vs', S.army); else if (S.mode === 'sandbox') store.set('sandbox', { map: S.map, army: S.army }); }
@@ -52,7 +53,7 @@
     const spots = S.squad ? [[0, 0], [-1, 0], [1, 0], [-.5, 1], [.5, 1]].map(([a, b]) => [x + a * 1.15 * U.scale, z + b * 1.15 * U.scale * zoneOf(t).sz]) : [[x, z]]; let ok = 0, why = '';
     const before = S.army.slice();
     for (const [a, b] of spots) {
-      if (S.army.length >= (S.mode === 'versus' ? DATA.VERSUS.max[seats()] : MAXU)) { why = 'The office is full'; break; } if (S.mode !== 'sandbox' && cost(S.side) + U.cost > budget()) { why = 'Not in the budget'; break; }
+      if (S.army.length >= (S.mode === 'versus' || S.mode === 'cup' ? DATA.VERSUS.max[seats()] : MAXU)) { why = 'The office is full'; break; } if (S.mode !== 'sandbox' && cost(S.side) + U.cost > budget()) { why = 'Not in the budget'; break; }
       if (ownerAt(a, b) !== t || !canStand(a, b, U.scale)) continue; const row = [U.id, t, +a.toFixed(2), +b.toFixed(2)]; S.army.push(row); const u = sim.add(...row); u.src = row; view.puff([a, .3, b], 4, 0xffffff, .3, 1.2); ok++;
     }
     if (ok) { S.undo.push(before); SFX.play('place'); if (Math.random() < .25) say(sim.units[sim.units.length - 1]); refresh(); } else if (why && !quiet) { toast(why); SFX.play('no'); } return ok > 0;
@@ -73,8 +74,8 @@
   function info() { const u = byId[S.pick]; $('unitinfo').innerHTML = `<span><b>${u.name}.</b> ${u.desc}</span>`; }
   function press(id, v) { $(id).setAttribute('aria-pressed', !!v); }
   function refresh() {
-    const v = S.mode === 'versus', c = v || S.mode === 'campaign', L = LEVELS[S.level]; $('b-start').textContent = v ? 'Ready' : 'Start';
-    if (c) { const left = budget() - cost(S.side); $('lname').textContent = v ? `Round ${S.vs.round + 1}: ${MAPS[S.map].name}` : L.name; $('ltext').textContent = v ? vsLine() : L.brief; $('money').textContent = money(left); $('moneynote').textContent = 'left to spend'; $('budget').className = left < 60 ? 'over' : ''; document.querySelectorAll('#cards button').forEach(b => b.classList.toggle('poor', byId[b.dataset.u].cost > left)); }
+    const v = S.mode === 'versus', k = S.mode === 'cup' && S.room, c = v || k || S.mode === 'campaign', L = LEVELS[S.level]; $('b-start').textContent = v ? 'Ready' : k ? k.go : 'Start';
+    if (c) { const left = budget() - cost(S.side); $('lname').textContent = v ? `Round ${S.vs.round + 1}: ${MAPS[S.map].name}` : k ? k.title : L.name; $('ltext').textContent = v ? vsLine() : k ? k.text : L.brief; $('money').textContent = money(left); $('moneynote').textContent = 'left to spend'; $('budget').className = left < 60 ? 'over' : ''; document.querySelectorAll('#cards button').forEach(b => b.classList.toggle('poor', byId[b.dataset.u].cost > left)); }
     else { $('lname').textContent = MAPS[S.map].name; $('ltext').textContent = 'Tap the blue half for your side, the red half for theirs.'; $('money').innerHTML = `<span style="color:var(--blue);font-size:inherit">${money(cost(0))}</span>`; $('moneynote').innerHTML = `<span style="color:#d02a18;font-weight:900;font-size:17px">${money(cost(1))}</span>`; $('budget').className = ''; }
     press('t-erase', S.erase); press('t-squad', S.squad); $('t-undo').disabled = !S.undo.length; $('t-clear').disabled = !S.army.length;
   }
@@ -82,14 +83,14 @@
 
   // ---- speech bubbles
   const bubbles = Array.from({ length: 6 }, () => { const e = document.createElement('div'); $('bubbles').append(e); return { e, t: 0, u: null }; });
-  function say(u, force) { if (S.screen === 'levels' || S.screen === 'versus') return; let b = bubbles.find(b => b.t <= 0); if (!b) return; if (!force && bubbles.some(b => b.t > 0 && b.u === u)) return; b.u = u; b.t = 1.7; b.e.textContent = pickOne(u.T.say); b.e.style.display = 'block'; b.w = b.e.offsetWidth / 2 + 6; SFX.play('yell', u.s > 1.4 ? .5 : 1); }
+  function say(u, force) { if (MENU.has(S.screen)) return; let b = bubbles.find(b => b.t <= 0); if (!b) return; if (!force && bubbles.some(b => b.t > 0 && b.u === u)) return; b.u = u; b.t = 1.7; b.e.textContent = pickOne(u.T.say); b.e.style.display = 'block'; b.w = b.e.offsetWidth / 2 + 6; SFX.play('yell', u.s > 1.4 ? .5 : 1); }
   function moveBubbles(dt) { for (const b of bubbles) { if (b.t > 0) { b.t -= dt; const p = b.t > 0 && view.screen(b.u.x[0], b.u.x[1] + .5 * b.u.s, b.u.x[2]); if (p) { b.e.style.display = 'block'; b.e.style.transform = `translate(${Math.max(b.w, Math.min(innerWidth - b.w, p[0]))}px,${Math.max(96, p[1])}px) translate(-50%,-100%) scale(${Math.min(1, (1.7 - b.t) * 8, b.t * 8)})`; continue; } } if (b.e.style.display !== 'none') b.e.style.display = 'none'; } }
 
   // ---- turning engine events into noise and paper
   const PAPERS = [0xffffff, 0xf6f3e8, 0xffe89a, 0xffc1da], at = u => [u.x[3], u.x[4], u.x[5]];
   let trickT;
   function events() {
-    const quiet = S.screen === 'levels' || S.screen === 'versus' || S.screen === 'title';
+    const quiet = MENU.has(S.screen);
     for (const [k, a, b, c] of sim.events) {
       const p = quiet ? () => { } : SFX.play;
       if (k === 'hit') { const big = b > 45; view.burst(a, big ? 12 : 4, PAPERS, big ? 5 : 3, .15); p(big ? 'big' : 'hit', .8 + Math.random() * .5); if (big) { view.puff(a, 5, 0xffffff, .35); if (!quiet && !calm) view.kick(.05); } }
@@ -126,6 +127,8 @@
     $('rstats').innerHTML = `<dt>Employee of the month</dt><dd>${best.T.name}, ${best.kills} let go</dd><dt>Severance owed</dt><dd>${money(sev)}</dd><dt>Meeting length</dt><dd>${Math.round(sim.t)} seconds</dd>`;
     if (c && r === 0 && !S.done.includes(S.level)) { S.done.push(S.level); store.set('done', S.done); }
     if (c && L.boss) $('rtext').textContent = r === 0 ? 'Craig has agreed to a code review. He would like it noted that he let you win.' : 'Craig says the logs are very interesting. Try a wider mix of people.';
+    if (S.mode !== 'replay') Trophies.check('battle', { sim, side: S.side, win: r === S.side, mode: S.mode, level: S.level, done: S.done, drove: S.drove });
+    if (S.mode === 'replay') { const v = S.vs; S.review = { v: 3, key: 'replay', rounds: [Report.summarise(S.rec, { round: v.round, map: S.map, budget: v.budget, names: v.names, armies: S.clash.armies, seed: S.clash.seed, deals: [] })], me: S.side, wins: null, over: false }; S.after = null; return Cup.finished(sim); }
     if (S.clash) return vsFinish(r);
     const last = S.level === LEVELS.length - 1; $('r-next').textContent = c ? (r === 0 ? (last ? 'All levels' : 'Next level') : 'Try again') : 'New random battle';
   }
@@ -133,28 +136,36 @@
   // ---- versus: two phones, one code. The server keeps armies secret until both are in; each phone then runs the same battle.
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1], rest = (v, f) => list(v.names.filter((n, t) => t !== v.me && f(t)));
   const other = () => S.vs.names.length > 2 ? 'the others' : S.vs.names[1 - S.side] || 'your opponent', they = () => S.vs.names.length > 2 ? 'are' : 'is';
-  const vsLine = () => { const v = S.vs, s = v.names.map((n, t) => `${n} ${v.wins[t]}`).join(', ') + '. ', gone = rest(v, t => v.away[t]), busy = rest(v, t => !v.ready[t] && !v.away[t]); return s + (busy ? `${busy} ${/ and /.test(busy) ? 'are' : 'is'} hiring.` : gone ? `${gone} stepped out.` : `${other().replace(/^t/, 'T')} ${they()} ready.`); };
+  const num = n => n.toLocaleString('en-US');
+  const vsLine = () => { const v = S.vs, hot = v.round ? [] : v.names.filter((n, t) => t !== v.me && v.form && v.form[t][2] > 1).map(n => `${n} has won ${v.form[v.names.indexOf(n)][2]} in a row. `), s = (v.pot ? `${num(v.pot)} options in the pot. ` : v.stake ? 'Somebody could not cover the stake, so this one is for fun. ' : '') + hot.join('') + v.names.map((n, t) => `${n} ${v.wins[t]}`).join(', ') + '. ', gone = rest(v, t => v.away[t]), busy = rest(v, t => !v.ready[t] && !v.away[t]); return s + (busy ? `${busy} ${/ and /.test(busy) ? 'are' : 'is'} hiring.` : gone ? `${gone} stepped out.` : `${other().replace(/^t/, 'T')} ${they()} ready.`); };
   const waitLine = v => { const w = rest(v, t => !v.ready[t]); return w ? `Waiting for ${w}.` + (rest(v, t => !v.ready[t] && v.away[t]) && v.names.length > 2 ? ' Anyone who has left gets skipped shortly.' : rest(v, t => v.away[t]) ? ' They have stepped out. Your team is saved.' : '') : 'Here we go.'; };
   let played = '', wantReady = false;
   const lastReview = () => { const d = store.get('review', null); return d && d.v === 3 ? d : null; };
   const vkey = v => v.code + ':' + v.game + ':' + v.round;
   function lobby(code) {
-    Versus.leave(); S.vs = null; go('versus'); $('versus').className = code ? 'invited' : ''; $('v-error').textContent = ''; $('v-last').style.display = !code && lastReview() ? '' : 'none'; $('v-name').value = Versus.name; $('v-code').value = code || ''; $('v-join').textContent = code ? 'Join the match' : 'Join'; if (code) $('v-start').firstElementChild.textContent = 'You have been challenged. Put in your name and join. You all hire in secret, then watch the same fight.';
+    Versus.leave(); S.vs = null; go('versus'); $('versus').className = code ? 'invited' : ''; $('v-error').textContent = ''; $('v-last').style.display = !code && lastReview() ? '' : 'none'; $('v-name').value = Versus.name; $('v-code').value = code || ''; $('v-bet').style.display = code ? 'none' : ''; purse(); Trophies.refresh(); if (code) Versus.call('peek', { code }).then(p => { if (S.screen === 'versus' && $('v-code').value === code && p.stake) { const w = p.names[0]; $('v-start').firstElementChild.textContent = p.mine ? 'You are already in this one. Join to pick up where you left off.' : `${w} has put ${num(p.stake)} options on this. Joining costs you the same, and the winner takes the pot.`; } }, () => { }); $('v-join').textContent = code ? 'Join the match' : 'Join'; if (code) $('v-start').firstElementChild.textContent = 'You have been challenged. Put in your name and join. You all hire in secret, then watch the same fight.';
   }
   async function enter(op) {
     const n = $('v-name').value.trim(); if (n.length < 3) { $('v-error').textContent = 'Put your name in first, three letters or more.'; $('v-name').focus(); return; } Versus.name = n; $('v-error').textContent = ''; $('v-host').disabled = $('v-join').disabled = true; played = ''; wantReady = false;
-    try { const v = await Versus.send(op, { size: S.size, code: $('v-code').value.trim().toLowerCase() }); history.replaceState(null, '', location.pathname + '#' + v.code); } catch (e) { $('v-error').textContent = e.message; } finally { $('v-host').disabled = $('v-join').disabled = false; }
+    try {
+      const code = $('v-code').value.trim().toLowerCase(); // a typed code has not said yet that there are options riding on it
+      if (op === 'join' && $('versus').className !== 'invited' && /^[a-z]{5}$/.test(code)) { const p = await Versus.call('peek', { code }); if (p.stake && !p.mine) return lobby(code); }
+      const v = await Versus.send(op, { size: S.size, stake: S.stake, code: $('v-code').value.trim().toLowerCase() }); history.replaceState(null, '', location.pathname + '#' + v.code); } catch (e) { $('v-error').textContent = e.message; } finally { $('v-host').disabled = $('v-join').disabled = false; }
   }
   Versus.fail = e => { if (e.status === 404) { home(); toast(e.message); } else if (S.screen === 'versus') $('v-error').textContent = e.message; };
   Versus.on = v => {
     S.side = v.me;
     if (v.names.includes(null)) {
+      $('v-pot').textContent = v.stake ? `Playing for ${num(v.stake)} options each. The winner takes the pot.` : '';
       const here = v.names.filter(n => n !== null); $('versus').className = 'waiting'; $('v-big').textContent = v.code; $('v-link').textContent = inviteUrl(v.code);
       $('v-status').textContent = v.names.length === 2 ? 'Waiting for them to join…' : `${here.length} of ${v.names.length} here: ${list(here)}.`; $('v-begin').style.display = v.me === 0 && here.length > 1 ? '' : 'none'; $('v-begin').textContent = `Start with ${here.length}`; return;
     }
-    if (S.screen === 'versus') { $('v-error').textContent = ''; if (v.done !== null) { Versus.send('rematch').catch(Versus.fail); return; } return hiring(v); }
+    if (S.screen === 'versus') { $('v-error').textContent = ''; if (v.done !== null) { if (v.stake) { Versus.leave(); lobby(); $('v-error').textContent = 'That match is over. Start a new one.'; return; } Versus.send('rematch').catch(Versus.fail); return; } return hiring(v); }
+    if (S.screen === 'review' && S.after && S.after.over && v.stake && v.done !== null && !S.asked) { const w = v.names.findIndex((n, t) => t !== v.me && v.again[t] !== null); if (w >= 0) $('rv-status').textContent = `${v.names[w]} wants ${['a rematch for nothing', 'a rematch', 'double or nothing'][v.again[w]]}.`; return; }
     if (S.mode === 'versus' && S.screen === 'battle') return sync(v);
     if (S.mode !== 'versus' || S.screen !== 'setup') return;
+    if (v.done !== null && v.game === S.vs.game) { const w = v.names[v.done], y = v.done === v.me; body.classList.remove('locked'); wantReady = false; lobby(); $('v-error').textContent = y ? `${w === undefined ? '' : 'They left, so the match is yours.'}${v.pot ? ` ${num(v.pot)} options are in your account.` : ''}` : `You were gone a while, so ${w} took the match.`; return; }
+    $('b-claim').style.display = v.deserted ? '' : 'none';
     if (vkey(v) === vkey(S.vs)) {
       S.vs = v; if (v.clash && played !== vkey(v)) { if (v.voted[v.me]) return; played = vkey(v); wantReady = false; body.classList.remove('locked'); S.clash = { ...v.clash, mergers: v.mergers }; fight(); return; }
       if (wantReady && !v.ready[v.me]) sendTeam(); $('ltext').textContent = vsLine(); $('lockedtext').textContent = waitLine(v);
@@ -199,27 +210,32 @@
     $('rhead').textContent = !won ? 'Nobody wins that one' : over ? (mine ? `You beat ${other()}` : two ? `${v.names[w]} beat you` : `${v.names[w]} wins the match`) : mine ? 'You win the round' : `${v.names[w]} wins the round`;
     $('rtext').textContent = `${over ? 'Final score' : 'Match score'}: ${v.names.map((x, t) => `${x} ${n[t]}`).join(', ')}.` + (over || v.round > 3 ? '' : ' Next round has a bigger budget.'); $('r-next').textContent = over ? 'Rematch' : 'Next round'; S.after = { v, n, over };
     const key = v.code + ':' + v.game, old = lastReview(), rounds = old && old.key === key ? old.rounds.filter(R => R.round !== v.round) : [], R = Report.summarise(S.rec, { round: v.round, map: S.map, budget: v.budget, names: v.names, armies: S.clash.armies, seed: S.clash.seed, deals: S.clash.mergers });
-    rounds.push(R); S.review = { v: 3, key, rounds, me: v.me, wins: n, over }; store.set('review', S.review); Review.replay(R, saved); { const y = (won && !mine && R.why[S.side][0]) || R.why.flat()[0]; if (y && !over) $('rtext').textContent += ' ' + y; } if (over) review(false);
+    rounds.push(R); S.review = { v: 3, key, rounds, me: v.me, wins: n, over }; store.set('review', S.review); Review.replay(R, saved); { const y = (won && !mine && R.why[S.side][0]) || R.why.flat()[0]; if (y && !over) $('rtext').textContent += ' ' + y; }
+    Trophies.check('round', { R, me: v.me, win: mine }); if (over) { Trophies.check('match', { win: mine, me: v.me, wins: n, rounds, pot: v.pot, doubled: S.doubled === key }); S.asked = false; review(false); settled(v, mine); }
   }
+  // Say what the match did to your balance, once the server has settled up.
+  async function settled(v, mine) { const key = vkey(v); for (let i = 0; i < 6; i++) { const m = await Trophies.refresh(); if (S.screen !== 'review' || !S.after || vkey(S.after.v) !== key) return; if (m && (!m.riding || !v.pot)) { $('rv-purse').textContent = (v.pot ? (mine ? `You won ${num(v.pot - v.stake)} options. ` : `You lost ${num(v.stake)} options. `) + `Balance: ${num(m.bal)}. ` : '') + (Math.abs(m.streak) > 1 ? Trophies.streak(m.streak) + '.' : ''); return; } await new Promise(f => setTimeout(f, 1500)); } }
+  function purse() { const m = Trophies.me; $('v-purse').textContent = m ? `You have ${num(m.bal)} options. They are pretend, and the winner takes the pot.` : 'Pretend stock options. The winner takes the pot.'; for (const b of $('v-stake').children) b.disabled = !!m && +b.dataset.v > m.bal; if (m && S.stake > m.bal) { S.stake = 0; for (const b of $('v-stake').children) b.setAttribute('aria-pressed', b.dataset.v === '0'); } }
   // ---- the performance review: one round, or the whole match once it is over
   function saved(R) { const d = S.review; if (d && d.rounds.includes(R)) store.set('review', d); Review.fill(R); }
   function review(one) {
-    const d = S.review, live = S.screen === 'over'; go('review'); $('rv-status').textContent = ''; $('rv-next').style.display = live ? '' : 'none'; $('rv-next').textContent = S.after && S.after.over ? 'Rematch' : 'Next round'; $('rv-back').textContent = one ? 'Back' : 'Done'; S.revOne = one;
+    const d = S.review, live = S.screen === 'over'; go('review'); $('rv-status').textContent = ''; $('rv-next').style.display = live ? '' : 'none'; $('rv-next').textContent = S.after && S.after.over ? 'Rematch' : 'Next round'; $('rv-purse').textContent = ''; $('rv-double').style.display = live && S.after && S.after.over && S.after.v.stake ? '' : 'none'; if (S.mode === 'replay') $('rv-next').style.display = 'none'; $('rv-back').textContent = one ? 'Back' : 'Done'; S.revOne = one;
     Review.open({ rounds: one ? d.rounds.slice(-1) : d.rounds, one, me: d.me, wins: one ? null : d.wins, pics, saved });
   }
-  on('r-review', () => review(true)); on('rv-next', () => vsNext()); on('rv-back', () => S.revOne ? go('over') : S.vs ? home() : lobby()); on('v-last', () => { S.review = lastReview(); if (S.review) review(false); });
-  async function vsNext() {
-    const { v, n, over } = S.after; if (over) { $('r-next').disabled = $('rv-next').disabled = true; try { for (let i = 0; i < 20 && S.vs; i++) { const s = await Versus.send('rematch'); if (!s) return; if (s.game > v.game) return hiring(s); $('rtext').textContent = $('rv-status').textContent = `Waiting for ${other()} to finish watching.`; await new Promise(f => setTimeout(f, 1500)); } } catch (e) { toast(e.message); } finally { $('r-next').disabled = $('rv-next').disabled = false; $('rv-status').textContent = ''; } return; }
+  on('r-review', () => review(true)); on('rv-next', () => vsNext(1)); on('rv-double', () => vsNext(2)); on('b-claim', () => Versus.send('claim').catch(e => toast(e.message))); on('rv-back', () => S.revOne ? go('over') : S.vs ? home() : lobby()); on('v-last', () => { S.review = lastReview(); if (S.review) review(false); });
+  async function vsNext(want = 1) {
+    const { v, n, over } = S.after; if (over) { const lock = x => { for (const b of ['r-next', 'rv-next', 'rv-double']) $(b).disabled = x; }; S.asked = true; lock(true); try { for (let i = 0; i < (v.stake ? 200 : 20) && S.vs && S.screen !== 'title'; i++) { const s = await Versus.send('rematch', { want }); if (!s) return; if (s.game > v.game) { S.doubled = s.stake > v.stake ? s.code + ':' + s.game : ''; return hiring(s); } const who = v.stake ? rest(s, t => s.again[t] === null) : ''; $('rtext').textContent = $('rv-status').textContent = s.done === null ? `Waiting for ${other()} to finish watching.` : who ? `Waiting for ${who} to say yes${want === 2 ? ' to double or nothing' : ''}.` : 'Setting it up…'; await new Promise(f => setTimeout(f, 1500)); } } catch (e) { toast(e.message); } finally { S.asked = false; lock(false); $('rv-status').textContent = ''; } return; }
     const rd = DATA.VERSUS.rounds, [map, b] = rd[Math.min(v.round + 1, rd.length - 1)]; hiring({ ...v, round: v.round + 1, wins: n, map, budget: b, ready: n.map(() => false), voted: n.map(() => false), mergers: [], clash: null });
   }
-  on('v-host', () => enter('host')); on('v-begin', () => Versus.send('begin').catch(Versus.fail)); $('v-size').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; S.size = +b.dataset.n; for (const c of $('v-size').children) c.setAttribute('aria-pressed', c === b); SFX.play('tap'); }); on('v-join', () => enter('join')); on('b-unready', () => { wantReady = false; body.classList.remove('locked'); Versus.send('unready', { game: S.vs.game, round: S.vs.round }).catch(() => { }); });
-  on('v-share', async () => { const u = inviteUrl(Versus.st.code), t = `${Versus.name} challenges you to a Hostile Takeover`; if (navigator.share) { try { await navigator.share({ title: 'Hostile Takeover', text: t, url: u }); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch (e) { toast('Copy the link below'); } });
+  on('v-host', () => enter('host')); on('v-begin', () => Versus.send('begin').catch(Versus.fail)); for (const [box, key] of [['v-size', 'size'], ['v-stake', 'stake']]) $(box).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[key] = +b.dataset.v; for (const c of $(box).children) c.setAttribute('aria-pressed', c === b); SFX.play('tap'); }); on('v-join', () => enter('join')); on('b-unready', () => { wantReady = false; body.classList.remove('locked'); Versus.send('unready', { game: S.vs.game, round: S.vs.round }).catch(() => { }); });
+  on('v-share', () => share(inviteUrl(Versus.st.code), `${Versus.name} challenges you to a Hostile Takeover`));
+  async function share(u, t) { if (navigator.share) { try { await navigator.share({ title: 'Hostile Takeover', text: t, url: u }); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch (e) { toast('Copy the link below'); } }
   $('v-code').addEventListener('keydown', e => { if (e.key === 'Enter') enter('join'); });
-  addEventListener('hashchange', () => { const c = location.hash.slice(1).toLowerCase(); if (/^[a-z]{5}$/.test(c) && !(Versus.st && Versus.st.code === c)) lobby(c); });
+  addEventListener('hashchange', () => { const c = location.hash.slice(1).toLowerCase(); if (/^[a-z]{5}$/.test(c) && !(Versus.st && Versus.st.code === c)) lobby(c); if (/^[a-z]{6}$/.test(c)) { Versus.leave(); S.clash = S.vs = null; body.classList.remove('locked'); Cup.open(c); } });
 
   // ---- possession
   const ctl = { mx: 0, mz: 0, atk: false }, keys = {}, stick = { x: 0, y: 0 };
-  function possess(u) { S.sel = u; S.drive = true; u.ctrl = ctl; body.classList.add('driving'); Object.assign(view.look, { dist: 6.2 * Math.max(1, u.s * .85), pitch: .32, yaw: u.yaw + Math.PI }); }
+  function possess(u) { S.sel = u; S.drive = S.drove = true; u.ctrl = ctl; body.classList.add('driving'); Object.assign(view.look, { dist: 6.2 * Math.max(1, u.s * .85), pitch: .32, yaw: u.yaw + Math.PI }); }
   function release() { if (S.drive) { if (S.sel) S.sel.ctrl = null; if (sim && sim.running) { view.look.dist = 20; view.look.pitch = .5; } } S.drive = false; ctl.atk = false; stick.x = stick.y = 0; body.classList.remove('driving'); $('stick').firstElementChild.style.transform = ''; }
   function steer(dt) {
     const L = view.look, k = (a, b) => (keys[a] ? 1 : 0) - (keys[b] ? 1 : 0), x = stick.x + k('KeyD', 'KeyA') + k('ArrowRight', 'ArrowLeft'), y = -stick.y + k('KeyW', 'KeyS') + k('ArrowUp', 'ArrowDown'), sn = Math.sin(L.yaw), cs = Math.cos(L.yaw);
@@ -244,7 +260,7 @@
     else { clearTimeout(drag.timer); drag.moved = true; drag.paint = false; const [a, b] = [...pts.values()]; drag.d = Math.hypot(a.x - b.x, a.y - b.y); drag.a = Math.atan2(b.y - a.y, b.x - a.x); drag.cx = (a.x + b.x) / 2; drag.cy = (a.y + b.y) / 2; }
   });
   cv.addEventListener('pointermove', e => {
-    const p = pts.get(e.pointerId); if (!p) { ghost(e); return; } const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; const L = view.look; if (S.screen === 'title' || S.screen === 'levels' || S.screen === 'versus') return;
+    const p = pts.get(e.pointerId); if (!p) { ghost(e); return; } const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; const L = view.look; if (MENU.has(S.screen)) return;
     if (pts.size === 1) {
       if (!drag.moved && !drag.paint && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) { drag.moved = true; clearTimeout(drag.timer); }
       if (drag.paint) { const g = view.ground(e.clientX, e.clientY); if (!g) return; if (!drag.last || Math.hypot(g[0] - drag.last[0], g[1] - drag.last[1]) > (S.squad ? 3.4 : 1.15) * byId[S.pick].scale || S.erase) { drag.last = g; act(e.clientX, e.clientY, true); } return; }
@@ -268,7 +284,7 @@
   $('b-hit').addEventListener('pointerdown', () => { ctl.hold = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('b-hit').addEventListener(t, () => { ctl.hold = false; });
 
   // ---- buttons
-  on('b-campaign', levels); on('b-sandbox', () => setup('sandbox')); on('b-versus', () => lobby()); on('v-back', home); on('b-exit', () => { save(); if (S.mode === 'campaign') { levels(); demo(); } else home(); }); on('b-start', fight);
+  on('b-campaign', levels); on('b-sandbox', () => setup('sandbox')); on('b-versus', () => lobby()); on('b-cup', () => Cup.front()); on('b-records', () => Trophies.open()); on('cup-back', () => location.hash ? Cup.front() : home()); on('rec-back', home); on('v-back', home); on('b-exit', () => { save(); if (S.mode === 'campaign') { levels(); demo(); } else if (S.mode === 'cup') Cup.back(); else home(); }); on('b-start', fight);
   document.querySelector('[data-go]').addEventListener('click', () => { SFX.unlock(); home(); });
   $('levellist').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) { SFX.unlock(); setup('campaign', +b.dataset.l); } });
   $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.dept = b.dataset.d; S.pick = UNITS.find(u => u.dept === S.dept && allowed(u)).id; S.erase = false; const x = $('tabs').scrollLeft; cards(); $('tabs').scrollLeft = x; refresh(); SFX.play('tap'); $('tabs').querySelector('[aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); });
@@ -277,17 +293,17 @@
   on('t-undo', () => { if (!S.undo.length) return; S.army = S.undo.pop(); build(false); refresh(); }); on('t-clear', () => { S.undo.push(S.army); S.army = []; build(false); refresh(); });
   on('t-map', () => { const k = Object.keys(MAPS); S.map = k[(k.indexOf(S.map) + 1) % k.length]; const m = MAPS[S.map]; S.army = S.army.filter(a => Math.abs(a[2]) < m.w / 2 - .4 && Math.abs(a[3]) < m.d / 2 - .4 && !m.boxes.some(b => Math.abs(a[2] - b.x) < b.w / 2 + .3 && Math.abs(a[3] - b.z) < b.d / 2 + .3)); build(false); refresh(); });
   on('t-shuffle', () => { S.undo.push(S.army); shuffle(); build(false); refresh(); });
-  const shuffle = () => { if (S.mode === 'versus') { S.army = randomArmy(S.vs.budget, S.side); return; } const b = 1500 + Math.floor(Math.random() * 6) * 700; S.army = randomArmy(b, 0).concat(randomArmy(b, 1)); };
-  on('b-edit', enterSetup); on('b-pause', () => { S.paused = !S.paused; press('b-pause', S.paused); }); on('b-slow', () => { S.slow = !S.slow; press('b-slow', S.slow); }); on('b-sound', () => { SFX.on = !SFX.on; press('b-sound', SFX.on); });
+  const shuffle = () => { if (S.mode === 'versus' || S.mode === 'cup') { S.army = randomArmy(budget(), S.side); return; } const b = 1500 + Math.floor(Math.random() * 6) * 700; S.army = randomArmy(b, 0).concat(randomArmy(b, 1)); };
+  on('b-edit', () => S.mode === 'replay' ? Cup.back() : enterSetup()); on('b-pause', () => { S.paused = !S.paused; press('b-pause', S.paused); }); on('b-slow', () => { S.slow = !S.slow; press('b-slow', S.slow); }); on('b-sound', () => { SFX.on = !SFX.on; press('b-sound', SFX.on); });
   on('b-control', () => { if (S.sel && S.sel.alive) possess(S.sel); }); on('b-unpick', () => { S.sel = null; }); on('b-leave', release);
-  on('r-again', fight); on('r-edit', enterSetup); on('r-next', () => { if (S.mode === 'versus') return vsNext(); if (S.mode === 'sandbox') { S.undo.push(S.army); shuffle(); fight(); } else if (sim.over.winner !== 0) enterSetup(); else if (S.level === LEVELS.length - 1) { levels(); demo(); } else setup('campaign', S.level + 1); });
+  on('r-again', fight); on('r-edit', enterSetup); on('r-next', () => { if (S.mode === 'replay') return Cup.after(); if (S.mode === 'versus') return vsNext(); if (S.mode === 'sandbox') { S.undo.push(S.army); shuffle(); fight(); } else if (sim.over.winner !== 0) enterSetup(); else if (S.level === LEVELS.length - 1) { levels(); demo(); } else setup('campaign', S.level + 1); });
 
   // ---- loop
   let last = performance.now(), slowN = 0, frames = 0, tick = 0;
   function loop(t) { if (!window.__manual) requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; frameStep(Math.min(.05, Math.max(0, raw))); quality(raw); }
   function frameStep(dt) {
     if (S.screen === 'review') return; // the page covers the office, so save the battery
-    if (S.screen === 'title' || S.screen === 'levels' || S.screen === 'versus') { if (!calm) view.look.yaw += dt * .09; if (sim.over) { demoT += dt; if (demoT > 4) demo(); } }
+    if (MENU.has(S.screen)) { if (!calm) view.look.yaw += dt * .09; if (sim.over) { demoT += dt; if (demoT > 4) demo(); } }
     if (S.ff !== null) { const t0 = performance.now(); while (sim.n < S.ff && !sim.over && performance.now() - t0 < 28) { sim.step(); sim.events.length = 0; } acc = 0; if (sim.n >= S.ff || sim.over) S.ff = null; } // catching up after a rewind
     let sp = (S.paused && S.screen === 'battle') || S.hold || S.ff !== null ? 0 : S.slow ? .22 : 1; if (overT) { overT += dt; if (overT < 1.4) sp = Math.min(sp, .3); if (overT > 2.1 && !endShown && S.screen === 'battle') finish(); }
     acc += dt * sp; let n = 0; while (acc >= DT && n++ < 4) { sim.step(); acc -= DT; } if (acc > DT) acc = 0; events(); steer(dt);
@@ -299,9 +315,16 @@
   addEventListener('resize', () => { view.resize(); if (S.screen === 'setup') body.style.setProperty('--hire', $('hire').offsetHeight + 'px'); });
   function pickOne(a) { return a[Math.floor(Math.random() * a.length)]; }
 
+  // What trophies.js and cup.js may use.
+  const app = { S, store, go, toast, share, money: () => { if (S.screen === 'versus') purse(); },
+    setRoom(r) { S.mode = 'cup'; S.side = 0; S.vs = S.clash = null; S.room = r; S.map = r.map; S.undo = []; S.erase = S.squad = false; S.army = r.army.map(a => a.slice()); $('setup').className = 'versus'; enterSetup(); },
+    replay(o) { S.mode = 'replay'; S.side = o.side; S.map = o.map; S.vs = { code: o.code, game: 0, round: o.round, names: o.names, wins: [0, 0], me: o.side, budget: o.budget, merged: [true, true], stake: 0, pot: 0 }; S.clash = { seed: o.seed, armies: o.armies, mergers: [] }; fight(); },
+    leaveFight() { S.vs = S.clash = null; S.side = 0; S.mode = 'demo'; S.sel = null; release(); demo(); } };
   function boot() {
+    Trophies.init(app); Cup.init(app);
     { const h = location.hash; home(); if (h) history.replaceState(null, '', location.pathname + h); } setTimeout(() => { try { pics = view.portraits(); } catch (e) { console.warn(e); } if (S.screen === 'setup') cards(); $('title').classList.add('ready'); }, 30);
-    const c = location.hash.slice(1).toLowerCase(); if (/^[a-z]{5}$/.test(c)) lobby(c);
+    const c = location.hash.slice(1).toLowerCase(); if (/^[a-z]{5}$/.test(c)) lobby(c); else if (/^[a-z]{6}$/.test(c)) Cup.open(c);
+    if (Versus.name) Trophies.refresh();
     requestAnimationFrame(loop);
   }
   window.__game = { S, view, get sim() { return sim; }, setup, fight, frameStep, randomArmy, demo, build, enterSetup, possess, go, finish };
