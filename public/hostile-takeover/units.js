@@ -120,7 +120,7 @@
       shot: { kind: 'moneybag', v: 13, r: .28, spread: .03, boom: 2.2 }, look: { hair: 1, hc: 0x7a5a3a, hat: 'jason', beard: 1, plaid: 1, pants: 0x6b5a3c, gear: 'jason' }, desc: 'Throws money at everything. Hires help mid-fight, sets up camp, and arrives by canoe.',
       say: ['Put it on my card!', 'I\'ll buy two!', 'Fresh air fixes this!', 'Canoe coming through!', 'What does it cost? Fine.', 'I brought snacks!'], ko: 'bought and re-wilded' },
     // Plays for money, then plays with it. Tricks in sim.js under gambler().
-    { id: 'reed', dept: 'legend', name: 'Reed', secret: true, cost: 2400, hp: 1700, speed: 3.6, mass: 2.4, scale: 1.24, w: 'cards', L: .3, style: 'kick', range: 11, cd: 1.05, dmg: 60, knock: 7.5, perk: 'gambler',
+    { id: 'reed', dept: 'legend', name: 'Reid', secret: true, cost: 2400, hp: 1700, speed: 3.6, mass: 2.4, scale: 1.24, w: 'cards', L: .3, style: 'kick', range: 11, cd: 1.05, dmg: 60, knock: 7.5, perk: 'gambler',
       shot: { kind: 'football', v: 17, r: .24, g: .55, spread: .025, chain: 4 }, look: { hair: 1, hc: 0x2f2018, hat: 'reed', lite: .04, pants: 0xf4f4ee, gear: 'reed' }, desc: 'Professional soccer player, enthusiastic gambler. His ball bounces from person to person, and he bets on everything.',
       say: ['Top corner!', 'I like these odds!', 'Double or nothing!', 'Ref! REF!', 'Fifty bucks says I score.', 'Never bet against me.'], ko: 'nutmegged' });
 
@@ -159,7 +159,7 @@
     { name: 'Cut the head off', map: 'boardroom', budget: 2300, brief: 'Take out the CFO. Nobody else on the org chart matters.', win: { target: 'cfo' }, foe: [['cfo', 0, -13, 1, 1], ['auditor', 0, -7, 2, 4], ['accountant', 0, -8.5, 4, 1.6], ['lawyer', 0, -11, 1, 6]] },
     { name: 'Hackathon', map: 'party', budget: 3000, brief: 'They have a 10x engineer. Shortly they will have four.', foe: [['tenx', 0, -8, 1, 5], ['senior', 0, -12, 2, 5], ['juniordev', 0, -6, 4, 2], ['qa', 0, -13, 2, 9]] },
     { name: 'Hostile takeover', map: 'rooftop', budget: 4600, brief: 'The CEO, the board and everyone they trust. Bring everybody.', foe: [['ceo', 0, -8, 1, 1], ['chairman', 0, -13, 1, 1], ['assistant', 0, -6, 2, 7], ['consultant', 0, -10, 1, 6], ['compliance', 0, -5.5, 2, 3]] },
-    { name: 'Super boss: Craig', map: 'serverroom', budget: 5000, boss: 'craig', win: { target: 'craig' }, brief: 'He adapts to whatever hits him most, so mix your team. Jason and Reed are yours to hire, under Legend.', hero: ['jason', 'reed'], foe: [['craig', 0, -8, 1, 1]] },
+    { name: 'Super boss: Craig', map: 'serverroom', budget: 5000, boss: 'craig', win: { target: 'craig' }, brief: 'He adapts to whatever hits him most, so mix your team. Jason and Reid are yours to hire, under Legend.', hero: ['jason', 'reed'], foe: [['craig', 0, -8, 1, 1]] },
   ];
 
   // Versus: first to three rounds. The server checks armies against this same file.

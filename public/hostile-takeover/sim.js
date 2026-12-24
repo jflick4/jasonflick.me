@@ -196,7 +196,7 @@
         const v = this.add(id, u.team, x, z); v.clone = true; v.yaw = u.yaw; this.pose(v, x, z); j.hireT = 5; this.emit('hired', v); this.trick(u, 'hired a ' + v.T.name.toLowerCase() + ' on the spot.', 'hire');
       } else if (j.campT <= 0 && this.units.some(v => v.alive && v.team === u.team && v.hp < v.max * .8 && this.dist(u, v) < 6)) { j.campT = 13; this.zones.push({ k: 'camp', x: X[6] - sin(u.yaw) * .9, z: X[8] - cos(u.yaw) * .9, r: 3.2, team: u.team, t: 7, by: u }); this.trick(u, 'set up camp. Everyone nearby recovers.', 'camp'); }
     }
-    // ---- Reed. Slides in, kicks a ball that bounces between people, and bets on himself every few seconds. The odds are real.
+    // ---- Reid. Slides in, kicks a ball that bounces between people, and bets on himself every few seconds. The odds are real.
     gambler(u, tg, d) {
       const r = u.r; r.tackleT -= DT; r.betT -= DT; if (!tg) return;
       if (r.tackleT <= 0 && d > 2 && d < 7 && !u.way) { r.tackleT = 8; u.charge = .7; u.hitset = new Set(); u.atk = 0; this.trick(u, 'went in with a slide tackle. No card.', 'tackle'); }
