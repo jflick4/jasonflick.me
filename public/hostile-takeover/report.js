@@ -43,7 +43,7 @@
   const spend = army => army.reduce((n, a) => n + byId[a[0]].cost, 0);
   // Who a fighter belongs to, in words: "Dana's intern", "Merger Craig", "Merger Jason's janitor".
   const owner = (N, bosses, team) => { if (team < 4) return N[team]; const b = bosses.find(b => b.team === team); return 'Merger ' + (b ? byId[b.id].name : 'boss'); };
-  const belongs = (N, bosses, team, id, n = 1) => byId[id].secret ? 'Merger ' + byId[id].name : `${owner(N, bosses, team)}'s ${some(n, id)}`;
+  const belongs = (N, bosses, team, id, n = 1) => byId[id].secret && !byId[id].helper ? 'Merger ' + byId[id].name : `${owner(N, bosses, team)}'s ${some(n, id)}`;
   function summarise(rec, meta) {
     const s = rec.s, N = meta.names, S = N.length, seats = N.map((_, t) => t), all = [...rec.u.values()], ids = [...rec.u.keys()], w = s.over.winner === 'draw' ? DRAW : s.over.winner, T = rec.end;
     const group = t => { const m = {}; for (const o of all) if (o.team === t) { const e = m[o.id] = m[o.id] || { id: o.id, n: 0, extra: 0, spent: 0, dmg: 0, heal: 0, kos: 0, taken: 0, lost: 0 }; if (o.clone) e.extra++; else { e.n++; if (t < 4) e.spent += byId[o.id].cost; if (o.died !== null) e.lost++; } for (const k of ['dmg', 'heal', 'kos', 'taken']) e[k] += o[k]; } return Object.values(m).map(e => ({ ...e, dmg: Math.round(e.dmg), heal: Math.round(e.heal), taken: Math.round(e.taken), value: e.spent ? +((e.dmg + e.heal) / e.spent * 100).toFixed(1) : 0 })).sort((a, b) => b.dmg + b.heal - a.dmg - a.heal); };
@@ -143,7 +143,7 @@
     return res;
   }
   const HINTS = {
-    craig: 'Craig adapts to whatever hits hardest, so a mixed team does better.', reed: 'Reid kicks a ball that bounces from one person to the next, so spread out.', jason: 'Jason keeps hiring helpers. Early is cheaper than late.', // true of the engine, so check sim.js before changing a number
+    craig: 'Craig adapts to whatever hits hardest, so a mixed team does better.', reed: 'Reid kicks a ball that bounces from one person to the next, so spread out.', jason: 'Jason keeps hiring helpers. Early is cheaper than late.', kyler: 'Kyler builds ten robots if you let him. They all switch off when he goes down, so go for him first.', farmbot: 'Farm robots switch off when Kyler goes down, so go for him, not them.', // true of the engine, so check sim.js before changing a number
     mailroom: 'Compliance officers stop about seven in ten shots that come from the front.', caller: 'Compliance officers stop about seven in ten shots that come from the front.', rainmaker: 'Cash is a lot of small shots, and a compliance officer blocks about seven in ten of them.', designer: 'Compliance officers block most swatches. So does standing behind one.',
     consultant: 'Only people within about five metres of a consultant fall asleep, so shoot from further out.', influencer: 'The ring light reaches about five metres. Throwers outrange it.', senior: 'Rubber ducks hurt everyone in a two metre circle. Spread people out.', cmo: 'T-shirts hurt everyone in a two metre circle. Spread people out.', mediator: 'Mediators stand at the back. An exec assistant leaps straight to them.',
     hrdirector: 'Pink slips only eject people who are already hurt. A mediator keeps yours above the line.', ceo: 'The CEO is slow. Throwers get a lot of shots in on the walk over.', chairman: 'Chairs fly through a whole row. Do not line people up.', lawyer: 'Lawyers freeze one person at a time. Lots of cheap hires waste their letters.', closer: 'The closer sends people flying. Keep away from ledges and use numbers.', tenx: '10x engineers get stronger the longer they live, because they fork. Hit them early.', cfo: 'The axe hits everyone in reach. Throwers never have to be in reach.', compliance: 'Binders only block from the front. Bugs and wet floors ignore them.', janitor: 'Wet floors only trip people who walk on them. Throwers stay dry.' };
@@ -156,7 +156,7 @@
     if (best && best.value > avg * 1.15) tips.push(`Hire more ${some(2, best.id)}. They did ${(best.value / avg).toFixed(1)} times your average work per dollar.`);
     if (worst && best !== worst && worst.value < avg * .6) tips.push(`Think twice about ${some(2, worst.id)}. ${money(worst.spent)} went on them for ${pct(worst.value / avg)} of your average return.`);
     const spare = rounds.reduce((n, R) => n + Math.max(0, R.budget - R.spent[t]), 0), tot = rounds.reduce((n, R) => n + R.budget, 0); if (spare > tot * .06) tips.push(`Spend it all. ${money(spare)} of your budget never got hired.`);
-    const foes = Object.values(foe).sort((a, b) => b.d - a.d), f = foes.find(x => HINTS[x.id]); if (f) tips.push(`${byId[f.id].secret ? 'Merger ' + byId[f.id].name : belongs(N, f.R.mergers, f.f, f.id, 2)} hurt you ${f === foes[0] ? 'the most' : 'a lot'}. ${HINTS[f.id]}`);
+    const foes = Object.values(foe).sort((a, b) => b.d - a.d), f = foes.find(x => HINTS[x.id]); if (f) tips.push(`${byId[f.id].secret && !byId[f.id].helper ? 'Merger ' + byId[f.id].name : belongs(N, f.R.mergers, f.f, f.id, 2)} hurt you ${f === foes[0] ? 'the most' : 'a lot'}. ${HINTS[f.id]}`);
     return { best, worst: worst === best ? null : worst, avg, tips: tips.slice(0, 4) };
   }
   root.Recorder = Recorder; root.Report = { outlook, belongs, owner, summarise, whatIf, notes, some, count, a1, money, pct, secs, join };

@@ -40,14 +40,14 @@
         this.limb(this.sh, this.el, .1 * s, flash || C.pants); this.limb(this.el, foot, .085 * s, flash || C.pants);
         this.basis(foot, this.a.subVectors(this.el, foot).lerp(up, .6), f, s); this.pool('BODY', 'shoe', this.cap * 2).put(_m);
       }
-      const w = this.a.subVectors(P[TIP], P[HR]).clone(), l = w.length() || .01, ws = Math.sqrt(s), hide = T_.shot && T_.style === 'throw' && u.atk === 2 && !['stamp', 'gavel', 'swatches'].includes(T_.w);
+      const w = this.a.subVectors(P[TIP], P[HR]).clone(), l = w.length() || .01, ws = Math.sqrt(s), hide = T_.shot && T_.style === 'throw' && u.atk === 2 && !['stamp', 'gavel', 'swatches', 'pitchfork'].includes(T_.w);
       if (!hide && u.alive !== undefined) { const front = T_.style === 'side' && u.atk === 2 ? this.c.copy(right).negate() : f; this.basis(P[HR], w, front, ws, T_.style === 'rope' ? l / T_.L * ws : ws, ws); this.pool('WEAPONS', T_.w).put(_m); }
     }
     get ice() { return this._ice || (this._ice = new T.Color(0x9fdcff)); }
     colors(u) {
       const lk = u.T.look, h = {}, j = (u.seedf % 1 - .5) * .08; _c.getHSL(h);
       h.suit = new T.Color(TEAM[u.team]).lerp(new T.Color(lk.lite ? 0xffffff : 0x0c1230), lk.lite || .22).offsetHSL(0, 0, j * .6); h.pants = new T.Color(TEAM[u.team]).lerp(new T.Color(0x161a26), .72); if (lk.suit) h.suit = new T.Color(TEAM[u.team]).lerp(new T.Color(lk.suit), .62); if (lk.pants) h.pants = new T.Color(lk.pants);
-      h.skin = new T.Color(SKIN[u.T.secret ? 1 : u.skin]); h.hair = new T.Color(lk.hc || 0x333333); h.tie = new T.Color(u.T.d.tie); return h;
+      h.skin = new T.Color(lk.metal || SKIN[u.T.secret ? 1 : u.skin]); h.hair = new T.Color(lk.hc || 0x333333); h.tie = new T.Color(u.T.d.tie); return h;
     }
     flush() { for (const k in this.pools) this.pools[k].flush(); }
   }
@@ -141,10 +141,11 @@
       for (const u of sim.units) {
         if (u.r && u.alive && u.atk !== 2 && !(u.down > 0)) { const s = Math.sin(u.yaw), c = Math.cos(u.yaw); p.set(u.x[6] + (s * .62 - c * .12) * u.s, .24 + Math.abs(Math.sin(u.phase)) * .05, u.x[8] + (c * .62 + s * .12) * u.s); q.setFromEuler(new T.Euler(u.phase * .8, u.yaw, 0, 'YXZ')); this.extra('football', 6).put(_m.compose(p, q, one.set(1.2, 1.2, 1.2))); } // dribbling
         if (u.canoe > 0 && u.alive) { p.set(u.x[6], .3, u.x[8]); q.setFromEuler(new T.Euler(0, u.yaw, Math.sin(sim.t * 14) * .1, 'YXZ')); this.extra('canoe', 4).put(_m.compose(p, q, one.set(1.15, 1.15, 1.15))); }
+        if (u.tractor > 0 && u.alive) { p.set(u.x[6], Math.abs(Math.sin(sim.t * 22)) * .05, u.x[8]); q.setFromEuler(new T.Euler(0, u.yaw, 0)); this.extra('tractor', 4).put(_m.compose(p, q, one.set(1, 1, 1))); }
         if (u.shield > 0 && u.alive && this.dome.count < 4) { p.set(u.x[6], u.x[7] + .3 * u.s, u.x[8]); const k = 1.55 * u.s * (1 + Math.sin(sim.t * 9) * .02); this.dome.setMatrixAt(this.dome.count++, _m.compose(p, q.identity(), one.set(k, k, k))); this.dome.instanceMatrix.needsUpdate = true; }
         if (u.fly > 0) this.puff([u.x[6] + (Math.random() - .5), u.x[7], u.x[8] + (Math.random() - .5)], 1, 0xdfeef2, .4, 1.5);
       }
-      for (const d of sim.drones) { p.set(d.o[0] + (d.x[0] - d.o[0]) * al, d.o[1] + (d.x[1] - d.o[1]) * al, d.o[2] + (d.x[2] - d.o[2]) * al); q.setFromEuler(new T.Euler(0, d.a * 2, d.owner.alive ? Math.sin(d.a * 5) * .15 : .5)); this.extra('drone', 8).put(_m.compose(p, q, one.set(1.2, 1.2, 1.2))); }
+      for (const d of sim.drones) { p.set(d.o[0] + (d.x[0] - d.o[0]) * al, d.o[1] + (d.x[1] - d.o[1]) * al, d.o[2] + (d.x[2] - d.o[2]) * al); q.setFromEuler(new T.Euler(0, d.a * 2, d.owner.alive ? Math.sin(d.a * 5) * .15 : .5)); this.extra(d.k || 'drone', 12).put(_m.compose(p, q, one.set(1.2, 1.2, 1.2))); }
       for (const k in this.shotPools) this.shotPools[k].flush();
       for (const o of sim.props) { if (o.x[1] < -29) continue; const P = this.propPools[o.k] || (this.propPools[o.k] = new Pool(this.scene, geo('PROPS', o.k), 30)); p.set(o.o[0] + (o.x[0] - o.o[0]) * al, o.o[1] + (o.x[1] - o.o[1]) * al, o.o[2] + (o.x[2] - o.o[2]) * al); q.set(...o.q).multiply(new T.Quaternion().setFromAxisAngle(f1.set(0, 1, 0), o.yaw)); P.put(_m.compose(p, q, one.set(1, 1, 1))); }
       for (const k in this.propPools) this.propPools[k].flush();

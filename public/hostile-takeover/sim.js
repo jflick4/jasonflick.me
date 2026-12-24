@@ -44,6 +44,7 @@
       };
       if (T.perk === 'gambler') u.r = { tackleT: 2.5, betT: 3.5, hot: 0 };
       if (T.perk === 'tycoon') u.j = { hireT: 3, campT: 5, canoeT: 2, hired: 0 };
+      if (T.perk === 'farmer') u.k = { botT: 1.5, dustT: 7, tractorT: 3, pushT: 9, built: 0, pow: 1 };
       this.pose(u, x, z); this.units.push(u);
       if (T.perk === 'gadgets') u.g = { log: {}, patch: null, patchT: 5, wallT: 4, jetT: 6, waveT: 2, drones: false, undone: false, shots: 0 };
       return u;
@@ -94,6 +95,7 @@
       v.alive = false; v.mus = 0; v.hp = 0; v.atk = 0;
       if (src && src !== v) src.kills++;
       this.emit('ko', v, src, how);
+      if (v.k) for (const b of this.units) if (b.alive && b.maker === v) this.ko(b, null, 'off'); // no farmer, no robots
     }
     boom(x, y, z, r, dmg, knock, team, src) {
       this.emit('boom', [x, y, z], r);
@@ -153,7 +155,7 @@
         if (m.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + .9 && Math.abs(z - b.z) < b.d / 2 + .9)) continue;
         let q = 9; for (const v of this.units) if (v.alive && v.team > 3) q = Math.min(q, hypot(v.x[6] - x, v.x[8] - z)); if (q > bq) { bq = q; best = [x, z]; }
       }
-      const u = this.add(d.who, 4 + d.by, best[0], best[1]); u.T = { ...T, dmg: T.dmg * k }; u.hp = u.max = Math.round(T.hp * k); u.arrive = 2.5; u.yaw = this.rnd() * TAU; this.pose(u, best[0], best[1]);
+      const u = this.add(d.who, 4 + d.by, best[0], best[1]); u.T = { ...T, dmg: T.dmg * k }; u.hp = u.max = Math.round(T.hp * k); if (u.k) u.k.pow = k; u.arrive = 2.5; u.yaw = this.rnd() * TAU; this.pose(u, best[0], best[1]);
       for (const A of [u.x, u.p, u.o]) for (let i = 1; i < 24; i += 3) A[i] += 9;
       this.emit('merger', u, d.by);
     }
@@ -208,6 +210,20 @@
         else { u.down = 1.7; this.push(u, 0, 4.5, 0, CHEST, 1.6); this.trick(u, 'lost the bet, and is on the floor holding his shin.', 'bust'); }
       }
     }
+    // ---- Kyler. Builds robots two at a time, sends up crop dusters, rides the tractor through the front line.
+    farmer(u, tg, d) {
+      const k = u.k, X = u.x; for (const t of ['botT', 'dustT', 'tractorT', 'pushT']) k[t] -= DT; if (!tg) return;
+      const bots = this.units.filter(v => v.alive && v.maker === u);
+      if (k.botT <= 0 && k.built < 10 && d < 16) {
+        k.botT = 4.5; const m = this.map; for (const q of [-1, 1]) {
+          const a = u.yaw + q * 1.3, x = clamp(X[6] + sin(a) * 1.5, -m.w / 2 + .6, m.w / 2 - .6), z = clamp(X[8] + cos(a) * 1.5, -m.d / 2 + .6, m.d / 2 - .6), v = this.add('farmbot', u.team, x, z);
+          v.clone = true; v.maker = u; v.yaw = u.yaw; v.hp = v.max = Math.round(v.T.hp * k.pow); v.T = { ...v.T, dmg: v.T.dmg * k.pow }; this.pose(v, x, z); k.built++; this.emit('hired', v);
+        }
+        this.trick(u, k.built > 2 ? 'built two more robots.' : 'sent out the first two robots.', 'bots');
+      } else if (k.tractorT <= 0 && d > 3 && d < 14 && !u.way) { k.tractorT = 11; u.tractor = u.charge = 1.5; u.hitset = new Set(); u.atk = 0; this.trick(u, 'let the tractor drive itself.', 'tractor'); }
+      else if (k.dustT <= 0 && !k.dusted) { k.dusted = true; for (let i = 0; i < 2; i++) this.drones.push({ k: 'duster', T: { ...u.T, dmg: 9 * k.pow, knock: 1 }, S: { kind: 'seed', fx: 'slow' }, owner: u, a: i * PI, cd: .5 + i * .6, x: [X[0], X[1], X[2]], o: [X[0], X[1], X[2]] }); this.trick(u, 'launched the crop dusters.', 'drones'); }
+      else if (k.pushT <= 0 && bots.length > 1) { k.pushT = 12; for (const v of bots) { v.buff = 5; v.hp = Math.min(v.max, v.hp + v.max * .35); } this.trick(u, 'pushed an update to every robot.', 'update'); }
+    }
     quake(u, r, dmg, knock) {
       const X = u.x; this.emit('slam', [X[6], 0, X[8]], r);
       for (const v of this.foes(u)) { const dx = v.x[3] - X[3], dz = v.x[5] - X[5], q = hypot(dx, dz) || 1; if (q < r) { this.push(v, dx / q * knock, knock * .75, dz / q * knock); this.hurt(v, dmg, u); } }
@@ -219,7 +235,7 @@
         const tx = X[0] + sin(d.a) * 2.1, ty = X[1] + .9 + sin(d.a * 3) * .2, tz = X[2] + cos(d.a) * 2.1; d.x[0] += (tx - d.x[0]) * .08; d.x[1] += (ty - d.x[1]) * .08; d.x[2] += (tz - d.x[2]) * .08;
         d.cd -= DT; if (d.cd > 0 || !this.running || this.over) continue; d.cd = 1.2;
         let t = null, m = 13; for (const v of this.units) if (v.alive && v.team !== u.team) { const q = hypot(v.x[3] - d.x[0], v.x[5] - d.x[2]); if (q < m) { m = q; t = v; } }
-        if (t) { const dx = t.x[3] - d.x[0], dy = t.x[4] - d.x[1], dz = t.x[5] - d.x[2], q = hypot(dx, dy, dz) || 1; this.shots.push({ k: 'laser', S: u.T.shot, T: u.T, src: u, team: u.team, x: d.x.slice(), o: d.x.slice(), v: [dx / q * 26, dy / q * 26, dz / q * 26], g: 0, r: .12, life: 1.5, spin: 0, fuse: 0, hit: null }); this.emit('fire', u, 'laser'); }
+        if (t) { const dx = t.x[3] - d.x[0], dy = t.x[4] - d.x[1], dz = t.x[5] - d.x[2], q = hypot(dx, dy, dz) || 1; this.shots.push({ k: d.S ? d.S.kind : 'laser', S: d.S || u.T.shot, T: d.T || u.T, src: u, team: u.team, x: d.x.slice(), o: d.x.slice(), v: [dx / q * 26, dy / q * 26, dz / q * 26], g: 0, r: .12, life: 1.5, spin: 0, fuse: 0, hit: null }); this.emit('fire', u, d.S ? d.S.kind : 'laser'); }
       }
     }
 
@@ -227,7 +243,7 @@
     brain(u) {
       const T = u.T, X = u.x;
       if (u.arrive > 0) { u.arrive -= DT; u.mvx = u.mvz = 0; u.atk = 0; if (X[7] < LEG * u.s * 1.25 || u.arrive <= 0) { u.arrive = 0; this.quake(u, 3.6, 24, 7); } return; }
-      for (const k of ['slow', 'freeze', 'sleep', 'stun', 'mark', 'buff', 'slip', 'charge', 'canoe']) if (u[k] > 0) u[k] = Math.max(0, u[k] - DT);
+      for (const k of ['slow', 'freeze', 'sleep', 'stun', 'mark', 'buff', 'slip', 'charge', 'canoe', 'tractor']) if (u[k] > 0) u[k] = Math.max(0, u[k] - DT);
       if (u.bugs > 0) { u.bugs -= DT; this.hurt(u, 9 * DT, u.bugBy); if (!u.alive) return; }
       if (u.fireT > 0) {
         u.fireT -= DT;
@@ -251,6 +267,7 @@
       if (u.g) { this.gadgets(u, tg); if (u.fly > 0) return; }
       if (u.j) this.tycoon(u, tg, d);
       if (u.r) this.gambler(u, tg, d);
+      if (u.k) this.farmer(u, tg, d);
       const reach = T.range + (tg && !T.shot ? (tg.s - 1) * .25 : 0);
 
       if (u.ctrl) {

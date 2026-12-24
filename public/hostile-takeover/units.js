@@ -122,7 +122,15 @@
     // Plays for money, then plays with it. Tricks in sim.js under gambler().
     { id: 'reed', dept: 'legend', name: 'Reid', secret: true, cost: 2400, hp: 1700, speed: 3.6, mass: 2.4, scale: 1.24, w: 'cards', L: .3, style: 'kick', range: 11, cd: 1.05, dmg: 60, knock: 7.5, perk: 'gambler',
       shot: { kind: 'football', v: 17, r: .24, g: .55, spread: .025, chain: 4 }, look: { hair: 1, hc: 0x2f2018, hat: 'reed', lite: .04, pants: 0xf4f4ee, gear: 'reed' }, desc: 'Professional soccer player, enthusiastic gambler. His ball bounces from person to person, and he bets on everything.',
-      say: ['Top corner!', 'I like these odds!', 'Double or nothing!', 'Ref! REF!', 'Fifty bucks says I score.', 'Never bet against me.'], ko: 'nutmegged' });
+      say: ['Top corner!', 'I like these odds!', 'Double or nothing!', 'Ref! REF!', 'Fifty bucks says I score.', 'Never bet against me.'], ko: 'nutmegged' },
+    // Runs a farm with robots. Tricks in sim.js under farmer(). His robots switch off when he goes down.
+    { id: 'kyler', dept: 'legend', name: 'Kyler', secret: true, cost: 2400, hp: 1500, speed: 2.7, mass: 2.5, scale: 1.28, w: 'pitchfork', L: .9, style: 'throw', range: 10.5, cd: 1.7, dmg: 46, knock: 9, perk: 'farmer',
+      shot: { kind: 'hay', v: 13, r: .34, spread: .03 }, look: { hair: 1, hc: 0xb98a4a, hat: 'kyler', plaid: 1, pants: 0x24406e, gear: 'kyler' }, desc: 'Lives on a farm with lots of robots. Builds more mid-fight, rides a self-driving tractor, and flings hay bales. Take him out and the robots switch off.',
+      say: ['The robots do the chores.', 'Up at five for this.', 'Have you met my robots?', 'Hay!', 'It drives itself!', 'Back to the barn!'], ko: 'harvested' },
+    // Kyler's robots. Only he can build one, so nobody can hire them.
+    { id: 'farmbot', dept: 'legend', name: 'Farm robot', secret: true, helper: 1, cost: 150, hp: 165, speed: 3, mass: 1.15, scale: .88, w: 'pitchfork', L: 1.1, style: 'poke', range: 1.7, cd: 1.05, dmg: 17, knock: 3.5,
+      look: { hat: 'farmbot', gear: 'farmbot', metal: 0xb4c0c9, suit: 0x8fa3ad, pants: 0x59656f }, desc: 'Built in a barn. Does not sleep.',
+      say: ['BEEP.', 'HARVESTING.', 'CHORE FOUND.', 'MOO?', 'LOW BATTERY.'], ko: 'composted' });
 
   // kind decides how a box is drawn; w,d,h are its solid size.
   const MAPS = {
@@ -159,11 +167,11 @@
     { name: 'Cut the head off', map: 'boardroom', budget: 2300, brief: 'Take out the CFO. Nobody else on the org chart matters.', win: { target: 'cfo' }, foe: [['cfo', 0, -13, 1, 1], ['auditor', 0, -7, 2, 4], ['accountant', 0, -8.5, 4, 1.6], ['lawyer', 0, -11, 1, 6]] },
     { name: 'Hackathon', map: 'party', budget: 3000, brief: 'They have a 10x engineer. Shortly they will have four.', foe: [['tenx', 0, -8, 1, 5], ['senior', 0, -12, 2, 5], ['juniordev', 0, -6, 4, 2], ['qa', 0, -13, 2, 9]] },
     { name: 'Hostile takeover', map: 'rooftop', budget: 4600, brief: 'The CEO, the board and everyone they trust. Bring everybody.', foe: [['ceo', 0, -8, 1, 1], ['chairman', 0, -13, 1, 1], ['assistant', 0, -6, 2, 7], ['consultant', 0, -10, 1, 6], ['compliance', 0, -5.5, 2, 3]] },
-    { name: 'Super boss: Craig', map: 'serverroom', budget: 5000, boss: 'craig', win: { target: 'craig' }, brief: 'He adapts to whatever hits him most, so mix your team. Jason and Reid are yours to hire, under Legend.', hero: ['jason', 'reed'], foe: [['craig', 0, -8, 1, 1]] },
+    { name: 'Super boss: Craig', map: 'serverroom', budget: 5000, boss: 'craig', win: { target: 'craig' }, brief: 'He adapts to whatever hits him most, so mix your team. Jason, Reid and Kyler are yours to hire, under Legend.', hero: ['jason', 'reed', 'kyler'], foe: [['craig', 0, -8, 1, 1]] },
   ];
 
   // Versus: first to three rounds. The server checks armies against this same file.
-  const VERSUS = { v: 4, seats: 4, wins: [0, 0, 3, 2, 2], max: [0, 0, 60, 40, 30], rounds: [['openplan', 1000], ['boardroom', 1500], ['rooftop', 2200], ['party', 3200], ['serverroom', 4500]] };
+  const VERSUS = { v: 5, seats: 4, wins: [0, 0, 3, 2, 2], max: [0, 0, 60, 40, 30], rounds: [['openplan', 1000], ['boardroom', 1500], ['rooftop', 2200], ['party', 3200], ['serverroom', 4500]] };
 
   const FEED = {
     fall: ['left the company, vertically', 'explored opportunities outside the building', 'took the fast elevator'],
@@ -182,6 +190,6 @@
   const bonus = share => { const b = OPTIONS.bonus.find(b => share < b[0]); return b ? b[1] : 1; };
   const CUP = { sizes: [4, 8], rooms: 3, need: 2, hours: [0, 1, 24] };
   // A draw is reported as winner 9, so that seats can be 0 to 3. A merger fights as team 4 + the seat that signed it.
-  const DRAW = 9, BOSS = 4, MERGERS = ['craig', 'jason', 'reed']; // who can come through the ceiling
+  const DRAW = 9, BOSS = 4, MERGERS = ['craig', 'jason', 'reed', 'kyler']; // who can come through the ceiling
   root.DATA = { VERSUS, DEPTS, UNITS, MAPS, LEVELS, FEED, byId, zone, inZone, DRAW, BOSS, MERGERS, flip, OPTIONS, bonus, CUP };
 })(typeof window !== 'undefined' ? window : globalThis);
