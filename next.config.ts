@@ -21,7 +21,6 @@ const nextConfig: NextConfig = {
       { source: "/upwords", destination: "/upwords/index.html" },
       { source: "/simulation-clock", destination: "/simulation-clock/index.html" },
       { source: "/midnight-lot", destination: "/midnight-lot/index.html" },
-      // Hostile Takeover is unlisted on purpose: reachable by URL, noindex, not in the sitemap or projects.
       { source: "/hostile-takeover", destination: "/hostile-takeover/index.html" },
       { source: "/window-watch", destination: "/window-watch/index.html" },
       { source: "/window-watch/glasses", destination: "/window-watch/glasses.html" },
