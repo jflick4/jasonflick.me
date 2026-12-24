@@ -13,6 +13,7 @@
     { id: 'eng', name: 'Engineering', tie: 0x23c6d9 },
     { id: 'finance', name: 'Finance & Legal', tie: 0xe0b23c },
     { id: 'csuite', name: 'C-Suite', tie: 0x16181f },
+    { id: 'legend', name: 'Legend', tie: 0xc6f135, secret: true },
   ];
 
   const UNITS = [
@@ -109,6 +110,16 @@
       say: ['ALL HANDS!', 'Think bigger!', 'Who are you again?'], ko: 'restructured' },
   ];
 
+  UNITS.push(
+    // The super boss. Hireable in the sandbox only. His tricks live in sim.js under gadgets().
+    { id: 'craig', dept: 'legend', name: 'Craig', secret: true, cost: 6000, hp: 3700, speed: 2.5, mass: 4.4, scale: 1.55, w: 'zapper', L: 1.0, style: 'gun', range: 11, cd: .13, dmg: 13, knock: 1.6, burst: 9, reload: 1.3, perk: 'gadgets',
+      shot: { kind: 'laser', v: 27, r: .13, spread: .045, g: 0 }, look: { hair: 1, hc: 0x5a3a22, hat: 'craig', suit: 0x39424f, pants: 0x252b35, gear: 'craig', belly: 1.12 }, desc: 'Built a suit out of office supplies. Patches himself, bounces shots back, flies, and undoes his mistakes.',
+      say: ['I read your source code.', 'Actually, it\'s pronounced "gif".', 'Have you tried losing?', 'I built this at lunch.', 'That\'s a known issue. You are.', 'sudo sit down.'], ko: 'debugged' },
+    // The other legend: an answer to Craig. Tricks in sim.js under tycoon().
+    { id: 'jason', dept: 'legend', name: 'Jason', secret: true, cost: 2400, hp: 1500, speed: 2.7, mass: 2.6, scale: 1.3, w: 'moneybag', L: .3, style: 'throw', range: 10.5, cd: 1.35, dmg: 50, knock: 8, perk: 'tycoon',
+      shot: { kind: 'moneybag', v: 13, r: .28, spread: .03, boom: 2.2 }, look: { hair: 1, hc: 0x7a5a3a, hat: 'jason', beard: 1, plaid: 1, pants: 0x6b5a3c, gear: 'jason' }, desc: 'Throws money at everything. Hires help mid-fight, sets up camp, and arrives by canoe.',
+      say: ['Put it on my card!', 'I\'ll buy two!', 'Fresh air fixes this!', 'Canoe coming through!', 'What does it cost? Fine.', 'I brought snacks!'], ko: 'bought and re-wilded' });
+
   // kind decides how a box is drawn; w,d,h are its solid size.
   const MAPS = {
     openplan: { name: 'Open-plan office', w: 26, d: 34, walls: 1,
@@ -126,6 +137,9 @@
     party: { name: 'Holiday party', w: 24, d: 32, walls: 1,
       boxes: [{ k: 'tree', x: 0, z: 0, w: 2, d: 2, h: 3 }, { k: 'buffet', x: -7.5, z: 0, w: 1.4, d: 4.4, h: .85 }, { k: 'buffet', x: 7.5, z: 0, w: 1.4, d: 4.4, h: .85 }],
       props: [['gift', 1.8, 1], ['gift', -1.7, .8], ['gift', 1.3, -1.7], ['gift', -1.3, -1.6], ['gift', 2.2, -.6], ['swivel', -5, 2], ['swivel', 5.4, -2], ['plant', 11, 15], ['plant', -11, -15]] },
+    serverroom: { name: 'Craig\'s server room', w: 24, d: 32, walls: 1,
+      boxes: [{ k: 'rack', x: -6.5, z: 0, w: 1.3, d: 3.4, h: 2.3 }, { k: 'rack', x: 6.5, z: 0, w: 1.3, d: 3.4, h: 2.3 }, { k: 'desk', x: 0, z: -13.6, w: 1.4, d: 3.2, h: .78 }],
+      props: [['swivel', 1.6, -13], ['carton', 10.8, 6], ['carton', 10.8, 6.8], ['bin', -2.2, -13.4], ['carton', -10.9, -6], ['swivel', -3, .6]] },
   };
 
   // Enemy rows: [unit, x, z, count, spacing]. Rows are centred on x. z < 0 is the far side.
@@ -141,12 +155,16 @@
     { name: 'Cut the head off', map: 'boardroom', budget: 2300, brief: 'Take out the CFO. Nobody else on the org chart matters.', win: { target: 'cfo' }, foe: [['cfo', 0, -13, 1, 1], ['auditor', 0, -7, 2, 4], ['accountant', 0, -8.5, 4, 1.6], ['lawyer', 0, -11, 1, 6]] },
     { name: 'Hackathon', map: 'party', budget: 3000, brief: 'They have a 10x engineer. Shortly they will have four.', foe: [['tenx', 0, -8, 1, 5], ['senior', 0, -12, 2, 5], ['juniordev', 0, -6, 4, 2], ['qa', 0, -13, 2, 9]] },
     { name: 'Hostile takeover', map: 'rooftop', budget: 4600, brief: 'The CEO, the board and everyone they trust. Bring everybody.', foe: [['ceo', 0, -8, 1, 1], ['chairman', 0, -13, 1, 1], ['assistant', 0, -6, 2, 7], ['consultant', 0, -10, 1, 6], ['compliance', 0, -5.5, 2, 3]] },
+    { name: 'Super boss: Craig', map: 'serverroom', budget: 5000, boss: 'craig', win: { target: 'craig' }, brief: 'He adapts to whatever hits him most, so mix your team. Jason is yours to hire, under Legend.', hero: 'jason', foe: [['craig', 0, -8, 1, 1]] },
   ];
+
+  // Versus: first to three rounds. The server checks armies against this same file.
+  const VERSUS = { v: 2, wins: 3, max: 60, rounds: [['openplan', 1000], ['boardroom', 1500], ['rooftop', 2200], ['party', 3200], ['serverroom', 4500]] };
 
   const FEED = {
     fall: ['left the company, vertically', 'explored opportunities outside the building', 'took the fast elevator'],
   };
 
   const byId = {}; UNITS.forEach((u, i) => { u.i = i; u.scale = u.scale || 1; u.d = DEPTS.find(d => d.id === u.dept); byId[u.id] = u; });
-  root.DATA = { DEPTS, UNITS, MAPS, LEVELS, FEED, byId };
+  root.DATA = { VERSUS, DEPTS, UNITS, MAPS, LEVELS, FEED, byId };
 })(typeof window !== 'undefined' ? window : globalThis);

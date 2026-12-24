@@ -31,6 +31,7 @@
       const hu = this.b.subVectors(P[HEAD], P[CHEST]).normalize().lerp(up, .35).clone(), hs = s * 1.12;
       const hm = this.basis(P[HEAD], hu, f, hs); this.pool('BODY', 'head').put(hm, flash || C.skin); this.pool('BODY', u.alive && !(u.sleep > 0) ? 'face' : 'dead').put(hm);
       if (lk.hair) this.pool('HAIR', lk.hair).put(hm, C.hair); if (lk.beard) this.pool('HAIR', 'beard').put(hm, C.hair); if (lk.hat) this.pool('HATS', lk.hat).put(hm);
+      if (lk.gear || lk.plaid) { this.basis(P[HIP], up, f, belly, s, belly); if (lk.gear) this.pool('GEAR', lk.gear, 8).put(_m); if (lk.plaid) this.pool('GEAR', 'plaid', 8).put(_m); }
       for (const q of [-1, 1]) {
         const hand = P[q > 0 ? HR : HL], foot = P[q > 0 ? FR : FL]; const pole = this.a.copy(f).multiplyScalar(-.4).addScaledVector(up, -.8).addScaledVector(right, q * .7).clone();
         this.sh.copy(P[CHEST]).addScaledVector(right, q * .25 * belly).addScaledVector(up, -.02 * s); this.joint(this.sh, hand, .4 * s, pole, this.el);
@@ -45,8 +46,8 @@
     get ice() { return this._ice || (this._ice = new T.Color(0x9fdcff)); }
     colors(u) {
       const lk = u.T.look, h = {}, j = (u.seedf % 1 - .5) * .08; _c.getHSL(h);
-      h.suit = new T.Color(TEAM[u.team]).lerp(new T.Color(lk.lite ? 0xffffff : 0x0c1230), lk.lite || .22).offsetHSL(0, 0, j * .6); h.pants = new T.Color(TEAM[u.team]).lerp(new T.Color(0x161a26), .72);
-      h.skin = new T.Color(SKIN[u.skin]); h.hair = new T.Color(lk.hc || 0x333333); h.tie = new T.Color(u.T.d.tie); return h;
+      h.suit = new T.Color(TEAM[u.team]).lerp(new T.Color(lk.lite ? 0xffffff : 0x0c1230), lk.lite || .22).offsetHSL(0, 0, j * .6); h.pants = new T.Color(TEAM[u.team]).lerp(new T.Color(0x161a26), .72); if (lk.suit) h.suit = new T.Color(TEAM[u.team]).lerp(new T.Color(lk.suit), .62); if (lk.pants) h.pants = new T.Color(lk.pants);
+      h.skin = new T.Color(SKIN[u.T.secret ? 1 : u.skin]); h.hair = new T.Color(lk.hc || 0x333333); h.tie = new T.Color(u.T.d.tie); return h;
     }
     flush() { for (const k in this.pools) this.pools[k].flush(); }
   }
@@ -63,21 +64,23 @@
       this.bits = []; this.puffs = []; this.rings = []; this.shotPools = {}; this.propPools = {};
       const quad = new T.PlaneGeometry(1, 1.35).toNonIndexed(); quad.setAttribute('color', new T.Float32BufferAttribute(new Array(18).fill(1), 3));
       const bm = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); this.bitMesh = this.inst(quad, bm, 420); this.puffMesh = this.inst(M.merge([['low', 0xffffff]]), mat, 160);
-      const zg = new T.CircleGeometry(1, 28); zg.rotateX(-Math.PI / 2); this.zoneMesh = [0x8fd0ff, 0x8abf4a].map(c => { const m = new T.InstancedMesh(zg, new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .55, depthWrite: false }), 24); m.frustumCulled = false; m.count = 0; this.scene.add(m); return m; });
+      const zg = new T.CircleGeometry(1, 28); zg.rotateX(-Math.PI / 2); this.zoneMesh = [0x8fd0ff, 0x8abf4a, 0xffb347].map(c => { const m = new T.InstancedMesh(zg, new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .55, depthWrite: false }), 24); m.frustumCulled = false; m.count = 0; this.scene.add(m); return m; });
+      this.dome = this.inst(new T.IcosahedronGeometry(1, 2), new T.MeshBasicMaterial({ color: 0xc6f135, transparent: true, opacity: .26, depthWrite: false, wireframe: false }), 4);
       this.ringMeshes = Array.from({ length: 8 }, () => { const g = new T.RingGeometry(.86, 1, 40); g.rotateX(-Math.PI / 2); const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); m.visible = false; this.scene.add(m); return m; }); this.ringI = 0;
       this.sel = new T.Mesh(new T.RingGeometry(.5, .62, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: .95, depthTest: false })); this.sel.visible = false; this.scene.add(this.sel);
       this.ghost = new T.Mesh(this.sel.geometry, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthTest: false })); this.ghost.visible = false; this.scene.add(this.ghost);
       this.resize();
     }
+    extra(k, n) { return this.shotPools[k] || (this.shotPools[k] = new Pool(this.scene, geo('SHOTS', k), n)); }
     inst(g, m, n) { const q = new T.InstancedMesh(g, m, n); q.frustumCulled = false; q.count = 0; q.setColorAt(0, _c.setHex(0xffffff)); this.scene.add(q); return q; }
     resize() { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w / h < .8 ? 52 : 42; this.cam.updateProjectionMatrix(); }
 
     setMap(id) {
       if (this.room) { this.scene.remove(this.room); this.room.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); if (o.material !== mat) o.material.dispose(); } }); }
       const m = DATA.MAPS[id], R = this.room = new T.Group(); this.mapId = id; this.scene.add(R);
-      const sky = { openplan: 0xf3c98b, boardroom: 0x8fb6c9, rooftop: 0x8ccbe8, party: 0x24325c }[id]; this.scene.background = new T.Color(sky); this.scene.fog = m.walls ? null : new T.Fog(sky, 60, 190);
+      const sky = { openplan: 0xf3c98b, boardroom: 0x8fb6c9, rooftop: 0x8ccbe8, party: 0x24325c, serverroom: 0x0f1a22 }[id]; this.scene.background = new T.Color(sky); this.scene.fog = m.walls ? null : new T.Fog(sky, 60, 190);
       this.hemi.intensity = id === 'party' ? .66 : .72; this.sun.color.setHex(id === 'party' ? 0xffd9a8 : 0xfff1d8);
-      const floor = { openplan: ['#c9b48f', '#c2ac86'], boardroom: ['#5c7d86', '#567680'], rooftop: ['#a9a59c', '#a29e95'], party: ['#b98a5e', '#b18256'] }[id];
+      const floor = { openplan: ['#c9b48f', '#c2ac86'], boardroom: ['#5c7d86', '#567680'], rooftop: ['#a9a59c', '#a29e95'], party: ['#b98a5e', '#b18256'], serverroom: ['#46606b', '#3d5560'] }[id];
       const wood = id === 'party', ft = tex(256, 256, (g) => { g.fillStyle = floor[0]; g.fillRect(0, 0, 256, 256); g.fillStyle = floor[1]; if (wood) { for (let i = 0; i < 8; i += 2) g.fillRect(i * 32, 0, 32, 256); g.fillStyle = 'rgba(60,30,10,.25)'; for (let i = 0; i < 8; i++) { g.fillRect(i * 32, 0, 2, 256); g.fillRect(i * 32, (i * 83) % 256, 32, 2); } } else { g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128); for (let i = 0; i < 900; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)'; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } } }, [m.w / 4, m.d / 4]);
       const lm = (o) => new T.MeshLambertMaterial(o), fl = new T.Mesh(new T.PlaneGeometry(m.w, m.d).rotateX(-Math.PI / 2), lm({ map: ft })); fl.receiveShadow = true; R.add(fl);
       // team halves and the line between them, shown while hiring
@@ -88,9 +91,13 @@
       this.bits.length = this.puffs.length = 0;
     }
     walls(R, m, id) {
-      const H = 5.4, night = id === 'party', wall = { openplan: '#f7ead2', boardroom: '#7a4f35', party: '#8f3038' }[id];
+      const H = 5.4, night = id === 'party', wall = { openplan: '#f7ead2', boardroom: '#7a4f35', party: '#8f3038', serverroom: '#1d3038' }[id];
       const paint = (g, w, h, seed) => {
         g.fillStyle = wall; g.fillRect(0, 0, w, h); if (id === 'boardroom') { g.fillStyle = 'rgba(0,0,0,.13)'; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 3, h); }
+        if (id === 'serverroom') { // wall to wall racks
+          for (let i = 0; i < 16; i++) { const x = i * w / 16 + 5, W = w / 16 - 10; g.fillStyle = '#10191f'; g.fillRect(x, h * .14, W, h * .8); for (let q = 0; q < 12; q++) { const y = h * .17 + q * h * .062; g.fillStyle = '#2a3b45'; g.fillRect(x + 5, y, W - 10, h * .046); for (let l = 0; l < 6; l++) { const c = (i * 7 + q * 5 + l * 3 + seed) % 7; g.fillStyle = c < 3 ? '#c6f135' : c < 4 ? '#ff8a1f' : c < 5 ? '#23c6d9' : '#40555f'; g.fillRect(x + 11 + l * 8, y + 4, 5, 4); } } }
+          g.fillStyle = '#c6f135'; g.fillRect(0, h * .07, w, 4); return;
+        }
         const n = 6, pw = w / n; for (let i = 0; i < n; i++) {
           const x = i * pw + pw * .1, W = pw * .8, y = h * .16, Hh = h * .52; const sk = g.createLinearGradient(0, y, 0, y + Hh); sk.addColorStop(0, night ? '#0f1a3d' : '#78bfe6'); sk.addColorStop(1, night ? '#3b3f7a' : '#d8f0f7'); g.fillStyle = sk; g.fillRect(x, y, W, Hh);
           for (let b = 0; b < 5; b++) { const bh = Hh * (.25 + ((seed * 7 + i * 3 + b * 5) % 9) / 16), bw = W / 5, bx = x + b * bw; g.fillStyle = night ? ['#1a2350', '#222c60'][b % 2] : ['#8fb4c8', '#a5c5d4'][b % 2]; g.fillRect(bx, y + Hh - bh, bw, bh); g.fillStyle = night ? '#ffd98a' : '#dff0f6'; for (let q = 0; q < 8; q++) if ((q * 5 + b + i) % 3 && 6 + (q >> 1) * 16 < bh - 8) g.fillRect(bx + 4 + (q % 2) * bw * .45, y + Hh - bh + 6 + (q >> 1) * 16, bw * .22, 6); }
@@ -125,10 +132,19 @@
         const yaw = Math.atan2(s.v[0], s.v[2]), sp = s.spin + (4 - s.life) * 11; if (['pinkslip', 'letter', 'cash', 'swatch'].includes(s.k)) q.setFromEuler(new T.Euler(0, s.k === 'swatch' ? sp * 2 : yaw, Math.sin(sp) * .3, 'YXZ')); else q.setFromEuler(new T.Euler(sp, yaw, 0, 'YXZ'));
         const k = s.fuse && s.fuse < .5 ? 1.4 + Math.sin(s.fuse * 50) * .25 : s.k === 'chair' ? 1.15 : 1.2; P.put(_m.compose(p, q, one.set(k, k, k)));
       }
+      this.dome.count = 0;
+      for (const u of sim.units) {
+        if (u.canoe > 0 && u.alive) { p.set(u.x[6], .3, u.x[8]); q.setFromEuler(new T.Euler(0, u.yaw, Math.sin(sim.t * 14) * .1, 'YXZ')); this.extra('canoe', 4).put(_m.compose(p, q, one.set(1.15, 1.15, 1.15))); }
+        if (u.shield > 0 && u.alive && this.dome.count < 4) { p.set(u.x[6], u.x[7] + .3 * u.s, u.x[8]); const k = 1.55 * u.s * (1 + Math.sin(sim.t * 9) * .02); this.dome.setMatrixAt(this.dome.count++, _m.compose(p, q.identity(), one.set(k, k, k))); this.dome.instanceMatrix.needsUpdate = true; }
+        if (u.fly > 0) this.puff([u.x[6] + (Math.random() - .5), u.x[7], u.x[8] + (Math.random() - .5)], 1, 0xdfeef2, .4, 1.5);
+      }
+      for (const d of sim.drones) { p.set(d.o[0] + (d.x[0] - d.o[0]) * al, d.o[1] + (d.x[1] - d.o[1]) * al, d.o[2] + (d.x[2] - d.o[2]) * al); q.setFromEuler(new T.Euler(0, d.a * 2, d.owner.alive ? Math.sin(d.a * 5) * .15 : .5)); this.extra('drone', 8).put(_m.compose(p, q, one.set(1.2, 1.2, 1.2))); }
       for (const k in this.shotPools) this.shotPools[k].flush();
       for (const o of sim.props) { if (o.x[1] < -29) continue; const P = this.propPools[o.k] || (this.propPools[o.k] = new Pool(this.scene, geo('PROPS', o.k), 30)); p.set(o.o[0] + (o.x[0] - o.o[0]) * al, o.o[1] + (o.x[1] - o.o[1]) * al, o.o[2] + (o.x[2] - o.o[2]) * al); q.set(...o.q).multiply(new T.Quaternion().setFromAxisAngle(f1.set(0, 1, 0), o.yaw)); P.put(_m.compose(p, q, one.set(1, 1, 1))); }
       for (const k in this.propPools) this.propPools[k].flush();
-      const zc = [0, 0]; for (const z of sim.zones) { const i = z.k === 'bugs' ? 1 : 0; if (zc[i] >= 24) continue; const g = z.r * Math.min(1, z.t * 2); this.zoneMesh[i].setMatrixAt(zc[i]++, _m.makeScale(g, 1, g).setPosition(z.x, .025 + zc[i] * .001, z.z)); if (i && Math.random() < .4 * dt * 60) { const a = Math.random() * 6.28, r = Math.random() * z.r; this.burst([z.x + Math.cos(a) * r, .1, z.z + Math.sin(a) * r], 1, [0x2c3b16, 0x4d8a2a], 1.5, .07, 2); } } this.zoneMesh.forEach((m, i) => { m.count = zc[i]; m.instanceMatrix.needsUpdate = true; });
+      for (const k of ['camp']) if (this.shotPools[k]) this.shotPools[k].n = 0;
+      const zc = [0, 0, 0]; for (const z of sim.zones) { const i = z.k === 'bugs' ? 1 : z.k === 'camp' ? 2 : 0; if (zc[i] >= 24) continue; const g = z.r * Math.min(1, z.t * 2); this.zoneMesh[i].setMatrixAt(zc[i]++, _m.makeScale(g, 1, g).setPosition(z.x, .025 + zc[i] * .001, z.z)); if (i === 2) { const g2 = Math.min(1, z.t * 2) * 1.25; this.extra('camp', 4).put(_m.makeScale(g2, g2, g2).setPosition(z.x, 0, z.z)); if (Math.random() < .5 * dt * 60) this.puff([z.x, 1.1, z.z], 1, 0xd8d2c6, .3, .8); }
+        if (i === 1 && Math.random() < .4 * dt * 60) { const a = Math.random() * 6.28, r = Math.random() * z.r; this.burst([z.x + Math.cos(a) * r, .1, z.z + Math.sin(a) * r], 1, [0x2c3b16, 0x4d8a2a], 1.5, .07, 2); } } if (this.shotPools.camp) this.shotPools.camp.flush(); this.zoneMesh.forEach((m, i) => { m.count = zc[i]; m.instanceMatrix.needsUpdate = true; });
 
       let n = 0; const e = new T.Euler(); this.bits = this.bits.filter(b => { b.t -= dt; b.vy -= 7 * dt; const dr = 1 - 1.8 * dt; b.vx *= dr; b.vz *= dr; if (b.vy < -1.6) b.vy = -1.6; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y > .04 || sim.floorAt(b.x, b.z) < 0) { b.r += b.w * dt; b.r2 += b.w * .7 * dt; } else { b.y = .04; b.vx = b.vz = 0; b.r = Math.PI / 2; b.r2 = 0; } return b.t > 0; });
       for (const b of this.bits) { const s = b.s * Math.min(1, b.t * 2); this.bitMesh.setMatrixAt(n, _m.compose(p.set(b.x, b.y, b.z), q.setFromEuler(e.set(b.r, b.r2, 0)), one.set(s, s, s))); this.bitMesh.setColorAt(n++, b.c); } this.bitMesh.count = n; this.bitMesh.instanceMatrix.needsUpdate = this.bitMesh.instanceColor.needsUpdate = true;
@@ -152,7 +168,7 @@
       const rt = new T.WebGLRenderTarget(size, size, { encoding: T.sRGBEncoding, samples: 4 }), buf = new Uint8Array(size * size * 4), cv = document.createElement('canvas'); cv.width = cv.height = size; const g = cv.getContext('2d');
       r.setClearColor(0, 0);
       for (const U of DATA.UNITS) {
-        const s = new Sim('party', U.i * 13 + 3); s.props = []; const u = s.add(U.id, 0, 9, 9); const big = U.w === 'desk' || U.w === 'chair'; u.yaw = big ? -.75 : .38; s.pose(u, 9, 9); for (let i = 0; i < 50; i++) s.step(); u.o.set(u.x); crew.draw(u, 1); crew.flush();
+        const s = new Sim('party', U.i * 13 + 3); s.props = []; const u = s.add(U.id, U.id === 'craig' ? 1 : 0, 9, 9); const big = U.w === 'desk' || U.w === 'chair'; u.yaw = big ? -.75 : .38; s.pose(u, 9, 9); for (let i = 0; i < 50; i++) s.step(); u.o.set(u.x); crew.draw(u, 1); crew.flush();
         const k = u.s; cam.position.set(9, 1.42 * k, 9 + (big ? 5.6 : 4.3) * k); cam.lookAt(9.02, (big ? 1.12 : 1.26) * k, 9); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, size, size, buf);
         const im = g.createImageData(size, size); for (let y = 0; y < size; y++) im.data.set(buf.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4); g.putImageData(im, 0, 0); out[U.id] = cv.toDataURL();
       }

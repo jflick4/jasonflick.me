@@ -22,6 +22,7 @@
   <p>A wobbly office battle simulator. Hire your people, then watch the meeting get out of hand.</p>
   <div class="row">
     <button id="b-campaign" class="main">Campaign</button>
+    <button id="b-versus" class="main alt">Play a friend</button>
     <button id="b-sandbox" class="main alt">Sandbox</button>
   </div>
   <small id="loading">Badging in…</small>
@@ -32,6 +33,24 @@
   <ol id="levellist"></ol>
 </section>
 
+<section id="versus">
+  <header><button class="back" id="v-back">Back</button><h2>Play a friend</h2></header>
+  <div id="v-start">
+    <p>Each of you hires in secret on the same budget, then you both watch the same fight. First to three rounds wins.</p>
+    <label for="v-name">Your name</label><input id="v-name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false">
+    <button id="v-host" class="main">Start a match</button>
+    <label for="v-code">Or join with a code</label><div class="row"><input id="v-code" maxlength="5" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcde"><button id="v-join" class="main alt">Join</button></div>
+  </div>
+  <div id="v-wait">
+    <p>Send this to your opponent. The match starts when they open it.</p>
+    <b id="v-big"></b>
+    <button id="v-share" class="main">Send invite link</button>
+    <span id="v-link"></span>
+    <p id="v-status">Waiting for them to join…</p>
+  </div>
+  <p id="v-error" role="alert"></p>
+</section>
+
 <div id="setup">
   <header id="setuptop">
     <button class="back" id="b-exit">Exit</button>
@@ -40,7 +59,7 @@
   </header>
   <div id="tools">
     <button id="t-map" class="sand">Map</button>
-    <button id="t-shuffle" class="sand">Shuffle</button>
+    <button id="t-shuffle" class="sand vs">Shuffle</button>
     <button id="t-squad" aria-pressed="false">Squad x5</button>
     <button id="t-erase" aria-pressed="false">Fire</button>
     <button id="t-undo">Undo</button>
@@ -55,11 +74,12 @@
 
 <div id="battle">
   <header id="score">
-    <div class="side blue"><b id="n0"></b><span>Synergy Inc.</span></div>
+    <div class="side blue"><b id="n0"></b><span id="team0">Synergy Inc.</span></div>
     <div id="mid"></div>
-    <div class="side red"><span>Disrupt LLC</span><b id="n1"></b></div>
+    <div class="side red"><span id="team1">Disrupt LLC</span><b id="n1"></b></div>
     <div id="bar"><i></i></div>
   </header>
+  <div id="trick" role="status"></div>
   <ul id="feed"></ul>
   <div id="who"><div><b id="wname"></b><span id="wtext"></span><div id="whp"><i></i></div></div><button id="b-control" class="main">Take control</button><button id="b-unpick" aria-label="Deselect">Close</button></div>
   <div id="bctl">
@@ -75,6 +95,7 @@
   <h2 id="rhead"></h2><p id="rtext"></p><dl id="rstats"></dl>
   <div class="row"><button id="r-next" class="main"></button><button id="r-again">Replay</button><button id="r-edit">Change team</button></div>
 </div>
+<div id="locked" role="dialog" aria-label="Team locked in"><h2>Locked in</h2><p id="lockedtext"></p><button id="b-unready">Change my team</button></div>
 <div id="toast" role="status"></div>
 
 <script src="three.min.js"></script>
@@ -83,6 +104,7 @@
 <script src="models.js"></script>
 <script src="view.js"></script>
 <script src="audio.js"></script>
+<script src="versus.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

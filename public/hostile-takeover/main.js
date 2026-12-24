@@ -5,80 +5,87 @@
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ht-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('ht-' + k, JSON.stringify(v)); } catch (e) { } } };
   let view; try { view = new View($('view')); } catch (e) { $('loading').textContent = 'This game needs WebGL, and this browser did not provide it.'; throw e; }
 
-  const S = { screen: 'title', mode: 'demo', level: 0, map: 'openplan', army: [], undo: [], pick: 'intern', dept: 'bullpen', erase: false, squad: false, speed: 1, paused: false, slow: false, sel: null, drive: false, done: store.get('done', []) };
+  const S = { screen: 'title', mode: 'demo', side: 0, clash: null, vs: null, seed: 0, level: 0, map: 'openplan', army: [], undo: [], pick: 'intern', dept: 'bullpen', erase: false, squad: false, speed: 1, paused: false, slow: false, sel: null, drive: false, done: store.get('done', []) };
   let sim, acc = 0, demoT = 0, overT = 0, endShown = false, pics = {};
   const enemyArmy = L => { const out = []; for (const [id, x, z, n, sp] of L.foe) { const per = 8, rows = Math.ceil(n / per); for (let i = 0; i < n; i++) { const r = Math.floor(i / per), c = r === rows - 1 ? n - r * per : per; out.push([id, 1, x + ((i % per) - (c - 1) / 2) * sp, z - r * 1.7]); } } return out; };
+
+  const on = (id, f) => $(id).addEventListener('click', () => { SFX.unlock(); SFX.play('tap'); f(); });
 
   // ---- screens
   function go(s) { S.screen = s; body.dataset.screen = s; if (s === 'setup') requestAnimationFrame(() => body.style.setProperty('--hire', $('hire').offsetHeight + 'px')); }
   function build(running) {
-    if (view.mapId !== S.map) view.setMap(S.map); sim = new Sim(S.map, (Math.random() * 1e9) | 0); if (S.mode === 'campaign') sim.win = LEVELS[S.level].win || null;
-    const all = S.mode === 'campaign' ? S.army.concat(enemyArmy(LEVELS[S.level])) : S.army; for (const a of all) { const u = sim.add(...a); u.src = a; }
-    view.half.visible = !running && S.mode !== 'demo'; S.sel = null; release(); if (running) sim.start(); acc = 0; bubbles.forEach(b => b.t = 0);
+    if (view.mapId !== S.map) view.setMap(S.map); sim = new Sim(S.map, running && S.clash ? S.clash.seed : (Math.random() * 1e9) | 0); if (S.mode === 'campaign') sim.win = LEVELS[S.level].win || null;
+    const all = running && S.clash ? S.clash.armies[0].concat(S.clash.armies[1]) : S.mode === 'campaign' ? S.army.concat(enemyArmy(LEVELS[S.level])) : S.army; for (const a of all) { const u = sim.add(...a); u.src = a; }
+    view.half.visible = !running && S.mode !== 'demo'; S.sel = null; release(); if (running) sim.start(); acc = 0; $('team0').textContent = S.vs ? S.vs.names[0] : 'Synergy Inc.'; $('team1').textContent = S.vs ? S.vs.names[1] : S.mode === 'campaign' && LEVELS[S.level].boss ? 'Craig' : 'Disrupt LLC'; $('b-edit').style.display = S.clash ? 'none' : ''; $('r-edit').style.display = $('r-again').style.display = S.clash ? 'none' : ''; bubbles.forEach(b => b.t = 0);
   }
-  function home() { S.mode = 'demo'; go('title'); demo(); }
-  function demo() { S.map = pickOne(['openplan', 'party', 'boardroom']); S.army = randomArmy(3200, 0).concat(randomArmy(3200, 1)); build(true); demoT = 0; Object.assign(view.look, { x: 0, y: 0, z: 0, dist: innerWidth < innerHeight ? 21 : 19, pitch: .42 }); }
-  function levels() { S.mode = 'demo'; go('levels'); $('levellist').innerHTML = LEVELS.map((L, i) => `<li><button data-l="${i}"><b>${L.name}</b><i>${money(L.budget)}</i><span>${L.brief}</span>${S.done.includes(i) ? '<em>Won</em>' : ''}</button></li>`).join(''); }
+  function home() { Versus.leave(); S.clash = S.vs = null; body.classList.remove('locked'); if (location.hash) history.replaceState(null, '', location.pathname); S.mode = 'demo'; go('title'); demo(); }
+  function demo() { S.map = pickOne(['openplan', 'party', 'boardroom']); S.army = randomArmy(3200, 0).concat(randomArmy(3200, 1)); S.clash = null; build(true); demoT = 0; Object.assign(view.look, { x: 0, y: 0, z: 0, dist: innerWidth < innerHeight ? 21 : 19, pitch: .42 }); }
+  function levels() { S.mode = 'demo'; go('levels'); $('levellist').innerHTML = LEVELS.map((L, i) => `<li><button data-l="${i}"${L.boss ? ' class="boss"' : ''}><b>${L.name}</b><i>${money(L.budget)}</i><span>${L.brief}</span>${S.done.includes(i) ? '<em>Won</em>' : ''}</button></li>`).join(''); }
   function setup(mode, i) {
-    S.mode = mode; S.undo = []; S.erase = false; S.paused = false;
+    S.mode = mode; S.side = 0; S.clash = null; S.undo = []; S.erase = false; S.paused = false;
     if (mode === 'campaign') { S.level = i; S.map = LEVELS[i].map; S.army = store.get('army' + i, []); } else { const s = store.get('sandbox', null); if (s && MAPS[s.map]) { S.map = s.map; S.army = s.army.filter(a => byId[a[0]]); } else { S.map = 'openplan'; S.army = starter(); } }
     $('setup').className = mode; enterSetup();
   }
   const starter = () => [...[-4, -2, 0, 2, 4].flatMap(x => [['juniordev', 0, x, 6.5], ['social', 1, x, -6.5]]), ['senior', 0, -3, 10], ['senior', 0, 3, 10], ['designer', 1, -4, -10], ['designer', 1, 4, -10], ['influencer', 1, 0, -8.5], ['tenx', 0, 0, 8.5]];
   function enterSetup() { go('setup'); build(false); cards(); refresh(); setupCam(); }
-  function setupCam() { const p = innerWidth / innerHeight < .9; Object.assign(view.look, p ? { x: 0, y: 0, z: 8.5, yaw: 0, pitch: .98, dist: 37 } : { x: 0, y: 0, z: 4, yaw: .45, pitch: .72, dist: 33 }); }
-  function battleCam() { S.auto = true; const p = innerWidth / innerHeight < .9; Object.assign(view.look, p ? { x: 0, y: 0, z: 1, yaw: .5, pitch: .62, dist: 27 } : { x: 0, y: 0, z: 0, yaw: 1.1, pitch: .45, dist: 24 }); }
+  function setupCam() { const f = S.side ? -1 : 1, p = innerWidth / innerHeight < .9; Object.assign(view.look, p ? { x: 0, y: 0, z: 8.5 * f, yaw: S.side * Math.PI, pitch: .98, dist: 37 } : { x: 0, y: 0, z: 4 * f, yaw: .45 + S.side * Math.PI, pitch: .72, dist: 33 }); }
+  function battleCam() { S.auto = true; const f = S.side * Math.PI; const p = innerWidth / innerHeight < .9; Object.assign(view.look, p ? { x: 0, y: 0, z: 1, yaw: .5 + f, pitch: .62, dist: 27 } : { x: 0, y: 0, z: 0, yaw: 1.1 + f, pitch: .45, dist: 24 }); }
   function fight() {
-    if (!S.army.some(a => a[1] === 0)) return toast('Hire somebody first'); if (S.mode === 'sandbox' && !S.army.some(a => a[1] === 1)) return toast('The red side is empty');
+    if (S.mode === 'versus' && !S.clash) return lockIn();
+    if (!S.clash && !S.army.some(a => a[1] === 0)) return toast('Hire somebody first'); if (S.mode === 'sandbox' && !S.army.some(a => a[1] === 1)) return toast('The red side is empty');
     save(); S.paused = S.slow = false; press('b-pause', 0); press('b-slow', 0); build(true); go('battle'); battleCam(); $('feed').innerHTML = ''; endShown = false; overT = 0; SFX.play('go');
     for (const t of [0, 1]) { const l = sim.units.filter(u => u.team === t); if (l.length) say(pickOne(l), true); }
   }
 
   // ---- armies
+  const budget = () => S.mode === 'versus' ? S.vs.budget : LEVELS[S.level].budget;
+  const allowed = u => !u.secret || S.mode === 'sandbox' || S.mode === 'campaign' && LEVELS[S.level].hero === u.id;
   const cost = t => S.army.reduce((n, a) => n + (a[1] === t ? byId[a[0]].cost : 0), 0);
-  function save() { if (S.mode === 'campaign') store.set('army' + S.level, S.army); else if (S.mode === 'sandbox') store.set('sandbox', { map: S.map, army: S.army }); }
+  function save() { if (S.mode === 'campaign') store.set('army' + S.level, S.army); else if (S.mode === 'versus') store.set('vs', S.army); else if (S.mode === 'sandbox') store.set('sandbox', { map: S.map, army: S.army }); }
   const canStand = (x, z, s) => { const m = MAPS[S.map]; if (Math.abs(x) > m.w / 2 - .5 * s || Math.abs(z) > m.d / 2 - .5 * s || Math.abs(z) < 1.2) return false; return !m.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + .3 * s && Math.abs(z - b.z) < b.d / 2 + .3 * s) && !sim.units.some(u => Math.hypot(u.home[0] - x, u.home[1] - z) < .36 * (u.s + s)); };
   function hire(x, z, quiet) {
-    const U = byId[S.pick], t = z > 0 ? 0 : 1; if (S.mode === 'campaign' && t) { if (!quiet) { toast('That side is theirs'); SFX.play('no'); } return false; }
+    const U = byId[S.pick], t = z > 0 ? 0 : 1; if (S.mode !== 'sandbox' && t !== S.side) { if (!quiet) { toast('That side is theirs'); SFX.play('no'); } return false; }
     const spots = S.squad ? [[0, 0], [-1, 0], [1, 0], [-.5, 1], [.5, 1]].map(([a, b]) => [x + a * 1.15 * U.scale, z + b * 1.15 * U.scale * (t ? -1 : 1)]) : [[x, z]]; let ok = 0, why = '';
     const before = S.army.slice();
     for (const [a, b] of spots) {
-      if (S.army.length >= MAXU) { why = 'The office is full'; break; } if (S.mode === 'campaign' && cost(0) + U.cost > LEVELS[S.level].budget) { why = 'Not in the budget'; break; }
+      if (S.army.length >= (S.mode === 'versus' ? DATA.VERSUS.max : MAXU)) { why = 'The office is full'; break; } if (S.mode !== 'sandbox' && cost(S.side) + U.cost > budget()) { why = 'Not in the budget'; break; }
       if ((b > 0 ? 0 : 1) !== t || !canStand(a, b, U.scale)) continue; const row = [U.id, t, +a.toFixed(2), +b.toFixed(2)]; S.army.push(row); const u = sim.add(...row); u.src = row; view.puff([a, .3, b], 4, 0xffffff, .3, 1.2); ok++;
     }
     if (ok) { S.undo.push(before); SFX.play('place'); if (Math.random() < .25) say(sim.units[sim.units.length - 1]); refresh(); } else if (why && !quiet) { toast(why); SFX.play('no'); } return ok > 0;
   }
-  function fireUnit(u) { if (S.mode === 'campaign' && u.team) return; const i = S.army.indexOf(u.src); if (i < 0) return; S.undo.push(S.army.slice()); S.army.splice(i, 1); sim.units.splice(sim.units.indexOf(u), 1); view.puff([u.x[3], 1, u.x[5]], 8, 0xffffff, .45, 2); SFX.play('erase'); refresh(); }
+  function fireUnit(u) { if (S.mode !== 'sandbox' && u.team !== S.side) return; const i = S.army.indexOf(u.src); if (i < 0) return; S.undo.push(S.army.slice()); S.army.splice(i, 1); sim.units.splice(sim.units.indexOf(u), 1); view.puff([u.x[3], 1, u.x[5]], 8, 0xffffff, .45, 2); SFX.play('erase'); refresh(); }
   function randomArmy(budget, team) {
-    const out = [], m = MAPS[S.map], pool = UNITS.filter(u => u.cost <= budget * .45).sort(() => Math.random() - .5).slice(0, 5); let left = budget, n = 0, guard = 0;
+    const out = [], m = MAPS[S.map], pool = UNITS.filter(u => !u.secret && u.cost <= budget * .45).sort(() => Math.random() - .5).slice(0, 5); let left = budget, n = 0, guard = 0;
     while (guard++ < 300 && n < 26) { const U = pickOne(pool); if (U.cost > left) { if (!pool.some(p => p.cost <= left)) break; continue; } const sh = !!U.shot; for (let k = 0; k < 12; k++) { const x = (Math.random() - .5) * (m.w - 6), z = (team ? -1 : 1) * (sh ? 8.5 + Math.random() * 4 : 4.5 + Math.random() * 4); if (out.some(o => Math.hypot(o[2] - x, o[3] - z) < .8 * U.scale + .3) || m.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + .6 && Math.abs(z - b.z) < b.d / 2 + .6)) continue; out.push([U.id, team, +x.toFixed(2), +z.toFixed(2)]); left -= U.cost; n++; break; } }
     return out;
   }
 
   // ---- hiring panel
   function cards() {
-    $('tabs').innerHTML = DEPTS.map(d => `<button data-d="${d.id}" aria-pressed="${d.id === S.dept}">${d.name}</button>`).join('');
-    $('cards').innerHTML = UNITS.filter(u => u.dept === S.dept).map(u => `<button data-u="${u.id}" aria-pressed="${u.id === S.pick}">${pics[u.id] ? `<img alt="" src="${pics[u.id]}">` : '<i class="ph"></i>'}<span>${u.name}</span><b>${money(u.cost)}</b></button>`).join(''); info();
+    if (!allowed(byId[S.pick]) || byId[S.pick].dept !== S.dept) { if (!UNITS.some(u => u.dept === S.dept && allowed(u))) S.dept = 'bullpen'; S.pick = UNITS.find(u => u.dept === S.dept && allowed(u)).id; }
+    $('tabs').innerHTML = DEPTS.filter(d => UNITS.some(u => u.dept === d.id && allowed(u))).map(d => `<button data-d="${d.id}" aria-pressed="${d.id === S.dept}">${d.name}</button>`).join('');
+    $('cards').innerHTML = UNITS.filter(u => u.dept === S.dept && allowed(u)).map(u => `<button data-u="${u.id}" aria-pressed="${u.id === S.pick}">${pics[u.id] ? `<img alt="" src="${pics[u.id]}">` : '<i class="ph"></i>'}<span>${u.name}</span><b>${money(u.cost)}</b></button>`).join(''); info();
   }
   function info() { const u = byId[S.pick]; $('unitinfo').innerHTML = `<span><b>${u.name}.</b> ${u.desc}</span>`; }
   function press(id, v) { $(id).setAttribute('aria-pressed', !!v); }
   function refresh() {
-    const c = S.mode === 'campaign', L = LEVELS[S.level];
-    if (c) { const left = L.budget - cost(0); $('lname').textContent = L.name; $('ltext').textContent = L.brief; $('money').textContent = money(left); $('moneynote').textContent = 'left to spend'; $('budget').className = left < 60 ? 'over' : ''; document.querySelectorAll('#cards button').forEach(b => b.classList.toggle('poor', byId[b.dataset.u].cost > left)); }
+    const v = S.mode === 'versus', c = v || S.mode === 'campaign', L = LEVELS[S.level]; $('b-start').textContent = v ? 'Ready' : 'Start';
+    if (c) { const left = budget() - cost(S.side); $('lname').textContent = v ? `Round ${S.vs.round + 1}: ${MAPS[S.map].name}` : L.name; $('ltext').textContent = v ? vsLine() : L.brief; $('money').textContent = money(left); $('moneynote').textContent = 'left to spend'; $('budget').className = left < 60 ? 'over' : ''; document.querySelectorAll('#cards button').forEach(b => b.classList.toggle('poor', byId[b.dataset.u].cost > left)); }
     else { $('lname').textContent = MAPS[S.map].name; $('ltext').textContent = 'Tap the blue half for your side, the red half for theirs.'; $('money').innerHTML = `<span style="color:var(--blue);font-size:inherit">${money(cost(0))}</span>`; $('moneynote').innerHTML = `<span style="color:#d02a18;font-weight:900;font-size:17px">${money(cost(1))}</span>`; $('budget').className = ''; }
-    press('t-erase', S.erase); press('t-squad', S.squad); $('t-undo').disabled = !S.undo.length; $('t-clear').disabled = !S.army.length; hot();
+    press('t-erase', S.erase); press('t-squad', S.squad); $('t-undo').disabled = !S.undo.length; $('t-clear').disabled = !S.army.length;
   }
   let toastT; function toast(t) { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').className = '', 1500); }
 
   // ---- speech bubbles
   const bubbles = Array.from({ length: 6 }, () => { const e = document.createElement('div'); $('bubbles').append(e); return { e, t: 0, u: null }; });
-  function say(u, force) { if (S.screen === 'levels') return; let b = bubbles.find(b => b.t <= 0); if (!b) return; if (!force && bubbles.some(b => b.t > 0 && b.u === u)) return; b.u = u; b.t = 1.7; b.e.textContent = pickOne(u.T.say); b.e.style.display = 'block'; b.w = b.e.offsetWidth / 2 + 6; SFX.play('yell', u.s > 1.4 ? .5 : 1); }
+  function say(u, force) { if (S.screen === 'levels' || S.screen === 'versus') return; let b = bubbles.find(b => b.t <= 0); if (!b) return; if (!force && bubbles.some(b => b.t > 0 && b.u === u)) return; b.u = u; b.t = 1.7; b.e.textContent = pickOne(u.T.say); b.e.style.display = 'block'; b.w = b.e.offsetWidth / 2 + 6; SFX.play('yell', u.s > 1.4 ? .5 : 1); }
   function moveBubbles(dt) { for (const b of bubbles) { if (b.t > 0) { b.t -= dt; const p = b.t > 0 && view.screen(b.u.x[0], b.u.x[1] + .5 * b.u.s, b.u.x[2]); if (p) { b.e.style.display = 'block'; b.e.style.transform = `translate(${Math.max(b.w, Math.min(innerWidth - b.w, p[0]))}px,${Math.max(96, p[1])}px) translate(-50%,-100%) scale(${Math.min(1, (1.7 - b.t) * 8, b.t * 8)})`; continue; } } if (b.e.style.display !== 'none') b.e.style.display = 'none'; } }
 
   // ---- turning engine events into noise and paper
   const PAPERS = [0xffffff, 0xf6f3e8, 0xffe89a, 0xffc1da], at = u => [u.x[3], u.x[4], u.x[5]];
+  let trickT;
   function events() {
-    const quiet = S.screen === 'levels' || S.screen === 'title';
+    const quiet = S.screen === 'levels' || S.screen === 'versus' || S.screen === 'title';
     for (const [k, a, b, c] of sim.events) {
       const p = quiet ? () => { } : SFX.play;
       if (k === 'hit') { const big = b > 45; view.burst(a, big ? 12 : 4, PAPERS, big ? 5 : 3, .15); p(big ? 'big' : 'hit', .8 + Math.random() * .5); if (big) { view.puff(a, 5, 0xffffff, .35); if (!quiet && !calm) view.kick(.05); } }
@@ -91,15 +98,17 @@
       else if (k === 'splat') { view.burst(a, 16, [0x2c3b16, 0x4d8a2a, 0x7a3a1a, 0xbfe8d4], 4, .09, 4); p('poof'); } else if (k === 'poof') { view.puff(a, 12, 0x9fefff, .6, 2.5); p('poof'); }
       else if (k === 'perk') { say(a, b === 'allhands'); if (b === 'flash') { const q = [a.x[21], a.x[22], a.x[23]]; view.puff(q, 14, 0xfffbe0, .8, 5); view.ring(at(a), 5.4, 0xfff6c0); p('flash'); } if (b === 'bore') { view.ring(at(a), 5.2, 0xc9b6ff); p('zzz'); } if (b === 'puddle') p('slip'); }
       else if (k === 'fx') { const q = at(a); q[1] += .5; if (b === 'heal') { view.burst(q, 7, [0x7fe0a0, 0xffffff], 2, .14, 4); p('heal'); } if (b === 'tape') view.burst(q, 6, [0xe02f1c], 2, .2); if (b === 'freeze') { view.puff(q, 5, 0xbfeaff, .4); p('stamp'); } if (b === 'slip') { view.burst(q, 4, [0xff7eb6], 2, .2); p('stamp'); } if (b === 'slipup') p('slip'); if (b === 'zzz') view.puff(q, 3, 0xc9b6ff, .3, .6); if (b === 'buff') view.burst(q, 5, [0xffd84d], 2, .14, 4); if (b === 'mark') view.burst(q, 5, [0xff4a36], 2, .12); }
-      else if (k === 'over') { overT = .001; for (let i = 0; i < 6; i++) view.burst([(Math.random() - .5) * 14, 6 + Math.random() * 2, (Math.random() - .5) * 14], 22, [0xffd84d, 0x2f6bff, 0xff4a36, 0xffffff, 0x37c26b], 5, .2, 3); if (!quiet) p(a === 0 || S.mode === 'sandbox' ? 'win' : 'lose'); }
+      else if (k === 'trick') { if (!quiet) { $('trick').textContent = a.T.name + ' ' + b; $('trick').className = 'on t' + (a.T.id === 'jason' ? 0 : 1); clearTimeout(trickT); trickT = setTimeout(() => $('trick').className = '', 2300); } say(a, true); if (c === 'wall') p('flash'); if (c === 'undo') { view.ring(at(a), 6, 0xc6f135); p('fired'); } if (c === 'patch') p('stamp'); if (c === 'jets' || c === 'canoe') p('slip'); if (c === 'hire') { p('cash'); view.burst(at(a), 16, [0x6fcf7c, 0xffd84d], 5, .2, 6); } if (c === 'drones') p('squeak'); }
+      else if (k === 'hired') view.puff(at(a), 8, 0xffffff, .5, 2);
+      else if (k === 'over') { overT = .001; for (let i = 0; i < 6; i++) view.burst([(Math.random() - .5) * 14, 6 + Math.random() * 2, (Math.random() - .5) * 14], 22, [0xffd84d, 0x2f6bff, 0xff4a36, 0xffffff, 0x37c26b], 5, .2, 3); if (!quiet) p(a === S.side || S.mode === 'sandbox' ? 'win' : 'lose'); }
     } sim.events.length = 0;
   }
   function feed(v, src, how) { const li = document.createElement('li'), n = u => `<span class="t${u.team}">${u.T.name}</span>`; li.innerHTML = src && src !== v && how !== 'fall' ? `${n(src)} ${src.T.ko} ${n(v)}` : `${n(v)} ${pickOne(FEED.fall)}`; const f = $('feed'); f.append(li); while (f.children.length > 4) f.firstChild.remove(); setTimeout(() => li.remove(), 4200); }
 
   function hud() {
     const n = [0, 0], h = [0, 0]; for (const u of sim.units) if (u.alive) { n[u.team]++; h[u.team] += u.hp; } $('n0').textContent = n[0]; $('n1').textContent = n[1]; $('bar').firstChild.style.width = 100 * h[0] / (h[0] + h[1] || 1) + '%';
-    const w = sim.win; $('mid').textContent = w && w.survive ? Math.max(0, Math.ceil(w.survive - sim.t)) + 's to 5:00' : w && w.target ? 'Target: ' + byId[w.target].name : '';
-    const u = S.sel; $('who').className = u ? 'on' : ''; if (u) { $('wname').textContent = u.T.name; $('wtext').textContent = u.alive ? `${u.kills} let go so far` : 'No longer with the company'; $('whp').firstChild.style.width = 100 * Math.max(0, u.hp) / u.max + '%'; $('b-control').style.display = u.alive && u.team === 0 || S.mode === 'sandbox' && u.alive ? '' : 'none'; }
+    const w = sim.win; $('mid').textContent = w && w.survive ? Math.max(0, Math.ceil(w.survive - sim.t)) + 's to 5:00' : w && w.target && !LEVELS[S.level].boss ? 'Target: ' + byId[w.target].name : '';
+    const u = S.sel; $('who').className = u ? 'on' : ''; if (u) { $('wname').textContent = u.T.name; $('wtext').textContent = u.alive ? `${u.kills} let go so far` : 'No longer with the company'; $('whp').firstChild.style.width = 100 * Math.max(0, u.hp) / u.max + '%'; $('b-control').style.display = S.clash ? 'none' : u.alive && u.team === 0 || S.mode === 'sandbox' && u.alive ? '' : 'none'; }
   }
   function finish() {
     endShown = true; const r = sim.over.winner, c = S.mode === 'campaign', L = LEVELS[S.level]; release(); S.sel = null; go('over');
@@ -108,8 +117,58 @@
     $('rtext').textContent = r === 'draw' ? 'The building is available to rent.' : sim.timeout ? 'The meeting ran over, so the healthier company takes it.' : c ? (r === 0 ? (sim.win && sim.win.survive ? 'It is 5 o\'clock. Everybody go home.' : 'The office is yours, including the parking space.') : 'Rethink the org chart and try again.') : 'The other company has been absorbed.';
     $('rstats').innerHTML = `<dt>Employee of the month</dt><dd>${best.T.name}, ${best.kills} let go</dd><dt>Severance owed</dt><dd>${money(sev)}</dd><dt>Meeting length</dt><dd>${Math.round(sim.t)} seconds</dd>`;
     if (c && r === 0 && !S.done.includes(S.level)) { S.done.push(S.level); store.set('done', S.done); }
+    if (c && L.boss) $('rtext').textContent = r === 0 ? 'Craig has agreed to a code review. He would like it noted that he let you win.' : 'Craig says the logs are very interesting. Try a wider mix of people.';
+    if (S.clash) return vsFinish(r);
     const last = S.level === LEVELS.length - 1; $('r-next').textContent = c ? (r === 0 ? (last ? 'All levels' : 'Next level') : 'Try again') : 'New random battle';
   }
+
+  // ---- versus: two phones, one code. The server keeps armies secret until both are in; each phone then runs the same battle.
+  const other = () => (S.vs.names[1 - S.side] || 'your opponent');
+  const vsLine = () => { const v = S.vs, n = v.names, s = `${n[0]} ${v.wins[0]}, ${n[1]} ${v.wins[1]}. `; return s + (v.ready[1 - S.side] ? `${other()} is ready.` : v.away ? `${other()} has stepped out.` : `${other()} is hiring.`); };
+  let played = '', wantReady = false;
+  const vkey = v => v.code + ':' + v.game + ':' + v.round;
+  function lobby(code) {
+    Versus.leave(); S.vs = null; go('versus'); $('versus').className = code ? 'invited' : ''; $('v-error').textContent = ''; $('v-name').value = Versus.name; $('v-code').value = code || ''; $('v-join').textContent = code ? 'Join the match' : 'Join'; if (code) $('v-start').firstElementChild.textContent = 'You have been challenged. Put in your name and join. You each hire in secret, then watch the same fight. First to three rounds wins.';
+  }
+  async function enter(op) {
+    const n = $('v-name').value.trim(); if (n.length < 3) { $('v-error').textContent = 'Put your name in first, three letters or more.'; $('v-name').focus(); return; } Versus.name = n; $('v-error').textContent = ''; $('v-host').disabled = $('v-join').disabled = true; played = ''; wantReady = false;
+    try { const v = await Versus.send(op, { code: $('v-code').value.trim().toLowerCase() }); history.replaceState(null, '', location.pathname + '#' + v.code); } catch (e) { $('v-error').textContent = e.message; } finally { $('v-host').disabled = $('v-join').disabled = false; }
+  }
+  Versus.fail = e => { if (e.status === 404) { home(); toast(e.message); } else if (S.screen === 'versus') $('v-error').textContent = e.message; };
+  Versus.on = v => {
+    S.side = v.me;
+    if (v.names[1] === null) { $('versus').className = 'waiting'; $('v-big').textContent = v.code; $('v-link').textContent = inviteUrl(v.code); return; }
+    if (S.screen === 'versus') { $('v-error').textContent = ''; if (v.done !== null) { Versus.send('rematch').catch(Versus.fail); return; } return hiring(v); }
+    if (S.mode !== 'versus' || S.screen !== 'setup') return;
+    if (vkey(v) === vkey(S.vs)) {
+      S.vs = v; if (v.clash && played !== vkey(v)) { if (v.voted[v.me]) return; played = vkey(v); wantReady = false; body.classList.remove('locked'); S.clash = v.clash; fight(); return; }
+      if (wantReady && !v.ready[v.me]) sendTeam(); $('ltext').textContent = vsLine(); $('lockedtext').textContent = v.away ? `${other()} has stepped out. Your team is saved.` : `Waiting for ${other()} to finish hiring.`;
+    } else if (v.game > S.vs.game || v.game === S.vs.game && v.round > S.vs.round) hiring(v); // the match moved on without us
+    else if (wantReady) $('lockedtext').textContent = `Waiting for ${other()} to finish watching.`;
+  };
+  const inviteUrl = code => location.origin + '/hostile-takeover#' + code;
+  function hiring(v) {
+    S.mode = 'versus'; S.side = v.me; S.vs = v; S.map = v.map; S.clash = null; S.undo = []; S.erase = S.squad = false; wantReady = false; body.classList.remove('locked');
+    const m = MAPS[S.map], keep = S.side ? -1 : 1; let left = v.budget; // last round's team comes along if it still fits
+    S.army = store.get('vs', []).map(a => [a[0], S.side, a[2], Math.abs(a[3]) * keep]).filter(a => { const u = byId[a[0]]; if (!u || u.secret || u.cost > left || Math.abs(a[2]) > m.w / 2 - .5 * u.scale || Math.abs(a[3]) > m.d / 2 - .5 * u.scale || m.boxes.some(b => Math.abs(a[2] - b.x) < b.w / 2 + .3 * u.scale && Math.abs(a[3] - b.z) < b.d / 2 + .3 * u.scale)) return false; left -= u.cost; return true; });
+    $('setup').className = 'versus'; enterSetup();
+  }
+  function sendTeam() { return Versus.send('ready', { game: S.vs.game, round: S.vs.round, army: S.army }).catch(e => { if (e.status === 400) { wantReady = false; body.classList.remove('locked'); toast(e.message); } }); }
+  function lockIn() { if (!S.army.length) return toast('Hire somebody first'); save(); wantReady = true; body.classList.add('locked'); $('lockedtext').textContent = `Waiting for ${other()} to finish hiring.`; sendTeam(); }
+  function vsFinish(r) {
+    const v = S.vs, w = r === 'draw' ? 2 : r, n = v.wins.slice(); if (w < 2) n[w]++; const over = w < 2 && n[w] >= DATA.VERSUS.wins, mine = w === S.side;
+    (async () => { for (let i = 0; i < 8; i++) try { await Versus.send('result', { game: v.game, round: v.round, win: w }); return; } catch (e) { await new Promise(f => setTimeout(f, 1500)); } })();
+    $('rhead').textContent = w === 2 ? 'Nobody wins that one' : over ? (mine ? `You beat ${other()}` : `${other()} beat you`) : mine ? 'You win the round' : `${other()} wins the round`;
+    $('rtext').textContent = `${over ? 'Final score' : 'Match score'}: ${v.names[0]} ${n[0]}, ${v.names[1]} ${n[1]}.` + (over ? '' : ' Next round has a bigger budget.'); $('r-next').textContent = over ? 'Rematch' : 'Next round'; S.after = { v, n, over };
+  }
+  async function vsNext() {
+    const { v, n, over } = S.after; if (over) { $('r-next').disabled = true; try { for (let i = 0; i < 20 && S.vs; i++) { const s = await Versus.send('rematch'); if (!s) return; if (s.game > v.game) return hiring(s); $('rtext').textContent = `Waiting for ${other()} to finish watching.`; await new Promise(f => setTimeout(f, 1500)); } } catch (e) { toast(e.message); } finally { $('r-next').disabled = false; } return; }
+    const rd = DATA.VERSUS.rounds, [map, b] = rd[Math.min(v.round + 1, rd.length - 1)]; hiring({ ...v, round: v.round + 1, wins: n, map, budget: b, ready: [false, false], voted: [false, false], clash: null });
+  }
+  on('v-host', () => enter('host')); on('v-join', () => enter('join')); on('b-unready', () => { wantReady = false; body.classList.remove('locked'); Versus.send('unready', { game: S.vs.game, round: S.vs.round }).catch(() => { }); });
+  on('v-share', async () => { const u = inviteUrl(Versus.st.code), t = `${Versus.name} challenges you to a Hostile Takeover`; if (navigator.share) { try { await navigator.share({ title: 'Hostile Takeover', text: t, url: u }); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch (e) { toast('Copy the link below'); } });
+  $('v-code').addEventListener('keydown', e => { if (e.key === 'Enter') enter('join'); });
+  addEventListener('hashchange', () => { const c = location.hash.slice(1).toLowerCase(); if (/^[a-z]{5}$/.test(c) && !(Versus.st && Versus.st.code === c)) lobby(c); });
 
   // ---- possession
   const ctl = { mx: 0, mz: 0, atk: false }, keys = {}, stick = { x: 0, y: 0 };
@@ -131,14 +190,14 @@
   // ---- pointer input. Hiring: tap places, hold then drag paints a line, drag pans. Watching: drag orbits, tap selects.
   const cv = $('view'), pts = new Map(), drag = { n: 0, moved: false, paint: false, orbit: false, last: null, d: 0, a: 0, timer: 0 };
   const pan = (dx, dy) => { const L = view.look, k = L.dist * 1.0 / cv.clientHeight, sn = Math.sin(L.yaw), cs = Math.cos(L.yaw), f = dy * k / Math.max(.35, Math.sin(L.pitch)); L.x -= cs * dx * k + sn * f; L.z -= -sn * dx * k + cs * f; };
-  const act = (x, y, quiet) => { if (S.erase) { const u = view.pick(x, y, S.mode === 'campaign' ? sim.units.filter(u => !u.team) : sim.units); if (u) fireUnit(u); return; } const g = view.ground(x, y); if (g) hire(g[0], g[1], quiet); };
+  const act = (x, y, quiet) => { if (S.erase) { const u = view.pick(x, y, S.mode !== 'sandbox' ? sim.units.filter(u => u.team === S.side) : sim.units); if (u) fireUnit(u); return; } const g = view.ground(x, y); if (g) hire(g[0], g[1], quiet); };
   cv.addEventListener('pointerdown', e => {
     SFX.unlock(); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag.n = pts.size;
     if (drag.n === 1) { drag.moved = false; drag.paint = false; drag.orbit = e.button > 0 || S.screen !== 'setup'; drag.btn = e.button; drag.sx = e.clientX; drag.sy = e.clientY; clearTimeout(drag.timer); if (S.screen === 'setup' && !drag.orbit) drag.timer = setTimeout(() => { if (!drag.moved && pts.size === 1) { drag.paint = true; drag.last = null; act(drag.sx, drag.sy, true); } }, 260); }
     else { clearTimeout(drag.timer); drag.moved = true; drag.paint = false; const [a, b] = [...pts.values()]; drag.d = Math.hypot(a.x - b.x, a.y - b.y); drag.a = Math.atan2(b.y - a.y, b.x - a.x); drag.cx = (a.x + b.x) / 2; drag.cy = (a.y + b.y) / 2; }
   });
   cv.addEventListener('pointermove', e => {
-    const p = pts.get(e.pointerId); if (!p) { ghost(e); return; } const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; const L = view.look; if (S.screen === 'title' || S.screen === 'levels') return;
+    const p = pts.get(e.pointerId); if (!p) { ghost(e); return; } const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; const L = view.look; if (S.screen === 'title' || S.screen === 'levels' || S.screen === 'versus') return;
     if (pts.size === 1) {
       if (!drag.moved && !drag.paint && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) { drag.moved = true; clearTimeout(drag.timer); }
       if (drag.paint) { const g = view.ground(e.clientX, e.clientY); if (!g) return; if (!drag.last || Math.hypot(g[0] - drag.last[0], g[1] - drag.last[1]) > (S.squad ? 3.4 : 1.15) * byId[S.pick].scale || S.erase) { drag.last = g; act(e.clientX, e.clientY, true); } return; }
@@ -154,34 +213,33 @@
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('wheel', e => { e.preventDefault(); if (S.screen === 'title') return; view.look.dist *= Math.exp(e.deltaY * .0012); if (S.auto) S.auto = 'zoomed'; lim(); }, { passive: false });
-  function ghost(e) { const g = e.pointerType === 'mouse' && S.screen === 'setup' && !S.erase && view.ground(e.clientX, e.clientY); view.ghost.visible = !!g; if (g) { view.ghost.position.set(g[0], .06, g[1]); const s = byId[S.pick].scale, ok = canStand(g[0], g[1], s) && !(S.mode === 'campaign' && g[1] < 0); view.ghost.scale.setScalar(s); view.ghost.material.color.setHex(ok ? TEAM_HEX[g[1] > 0 ? 0 : 1] : 0x333333); } }
-  addEventListener('keydown', e => { if (e.target.closest && e.target.closest('button') && e.code === 'Space' && !S.drive) return; keys[e.code] = true; if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); if (S.screen === 'setup') fight(); else if (S.screen === 'battle' && !S.drive) $('b-pause').click(); } if (e.code === 'KeyF' && S.screen === 'battle') $('b-slow').click(); if (e.code === 'KeyZ' && S.screen === 'setup') $('t-undo').click(); if (e.code === 'Escape') { if (S.drive) release(); else if (S.screen === 'battle') $('b-edit').click(); } });
+  function ghost(e) { const g = e.pointerType === 'mouse' && S.screen === 'setup' && !S.erase && view.ground(e.clientX, e.clientY); view.ghost.visible = !!g; if (g) { view.ghost.position.set(g[0], .06, g[1]); const s = byId[S.pick].scale, ok = canStand(g[0], g[1], s) && !(S.mode !== 'sandbox' && (g[1] > 0 ? 0 : 1) !== S.side); view.ghost.scale.setScalar(s); view.ghost.material.color.setHex(ok ? TEAM_HEX[g[1] > 0 ? 0 : 1] : 0x333333); } }
+  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.target.closest && e.target.closest('button') && e.code === 'Space' && !S.drive) return; keys[e.code] = true; if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); if (S.screen === 'setup') fight(); else if (S.screen === 'battle' && !S.drive) $('b-pause').click(); } if (e.code === 'KeyF' && S.screen === 'battle') $('b-slow').click(); if (e.code === 'KeyZ' && S.screen === 'setup') $('t-undo').click(); if (e.code === 'Escape') { if (S.drive) release(); else if (S.screen === 'battle' && !S.clash) $('b-edit').click(); } });
   addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   const st = $('stick'); let sid = null; const sm = e => { if (e.pointerId !== sid) return; const b = st.getBoundingClientRect(); let x = (e.clientX - b.left) / b.width * 2 - 1, y = (e.clientY - b.top) / b.height * 2 - 1; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } stick.x = x; stick.y = y; st.firstElementChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
   st.addEventListener('pointerdown', e => { sid = e.pointerId; st.setPointerCapture(sid); sm(e); }); st.addEventListener('pointermove', sm); const se = e => { if (e.pointerId === sid) { sid = null; stick.x = stick.y = 0; st.firstElementChild.style.transform = ''; } }; st.addEventListener('pointerup', se); st.addEventListener('pointercancel', se);
   $('b-hit').addEventListener('pointerdown', () => { ctl.hold = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('b-hit').addEventListener(t, () => { ctl.hold = false; });
 
   // ---- buttons
-  const on = (id, f) => $(id).addEventListener('click', () => { SFX.unlock(); SFX.play('tap'); f(); });
-  on('b-campaign', levels); on('b-sandbox', () => setup('sandbox')); on('b-exit', () => { save(); if (S.mode === 'campaign') { levels(); demo(); } else home(); }); on('b-start', fight);
+  on('b-campaign', levels); on('b-sandbox', () => setup('sandbox')); on('b-versus', () => lobby()); on('v-back', home); on('b-exit', () => { save(); if (S.mode === 'campaign') { levels(); demo(); } else home(); }); on('b-start', fight);
   document.querySelector('[data-go]').addEventListener('click', () => { SFX.unlock(); home(); });
   $('levellist').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) { SFX.unlock(); setup('campaign', +b.dataset.l); } });
-  $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.dept = b.dataset.d; S.pick = UNITS.find(u => u.dept === S.dept).id; S.erase = false; const x = $('tabs').scrollLeft; cards(); $('tabs').scrollLeft = x; refresh(); SFX.play('tap'); $('tabs').querySelector('[aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); });
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.dept = b.dataset.d; S.pick = UNITS.find(u => u.dept === S.dept && allowed(u)).id; S.erase = false; const x = $('tabs').scrollLeft; cards(); $('tabs').scrollLeft = x; refresh(); SFX.play('tap'); $('tabs').querySelector('[aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); });
   $('cards').addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (!b) return; S.pick = b.dataset.u; S.erase = false; document.querySelectorAll('#cards button').forEach(c => c.setAttribute('aria-pressed', c === b)); info(); refresh(); SFX.play('tap'); });
   on('t-erase', () => { S.erase = !S.erase; refresh(); }); on('t-squad', () => { S.squad = !S.squad; S.erase = false; refresh(); });
   on('t-undo', () => { if (!S.undo.length) return; S.army = S.undo.pop(); build(false); refresh(); }); on('t-clear', () => { S.undo.push(S.army); S.army = []; build(false); refresh(); });
   on('t-map', () => { const k = Object.keys(MAPS); S.map = k[(k.indexOf(S.map) + 1) % k.length]; const m = MAPS[S.map]; S.army = S.army.filter(a => Math.abs(a[2]) < m.w / 2 - .4 && Math.abs(a[3]) < m.d / 2 - .4 && !m.boxes.some(b => Math.abs(a[2] - b.x) < b.w / 2 + .3 && Math.abs(a[3] - b.z) < b.d / 2 + .3)); build(false); refresh(); });
   on('t-shuffle', () => { S.undo.push(S.army); shuffle(); build(false); refresh(); });
-  const shuffle = () => { const b = 1500 + Math.floor(Math.random() * 6) * 700; S.army = randomArmy(b, 0).concat(randomArmy(b, 1)); };
+  const shuffle = () => { if (S.mode === 'versus') { S.army = randomArmy(S.vs.budget, S.side); return; } const b = 1500 + Math.floor(Math.random() * 6) * 700; S.army = randomArmy(b, 0).concat(randomArmy(b, 1)); };
   on('b-edit', enterSetup); on('b-pause', () => { S.paused = !S.paused; press('b-pause', S.paused); }); on('b-slow', () => { S.slow = !S.slow; press('b-slow', S.slow); }); on('b-sound', () => { SFX.on = !SFX.on; press('b-sound', SFX.on); });
   on('b-control', () => { if (S.sel && S.sel.alive) possess(S.sel); }); on('b-unpick', () => { S.sel = null; }); on('b-leave', release);
-  on('r-again', fight); on('r-edit', enterSetup); on('r-next', () => { if (S.mode === 'sandbox') { S.undo.push(S.army); shuffle(); fight(); } else if (sim.over.winner !== 0) enterSetup(); else if (S.level === LEVELS.length - 1) { levels(); demo(); } else setup('campaign', S.level + 1); });
+  on('r-again', fight); on('r-edit', enterSetup); on('r-next', () => { if (S.mode === 'versus') return vsNext(); if (S.mode === 'sandbox') { S.undo.push(S.army); shuffle(); fight(); } else if (sim.over.winner !== 0) enterSetup(); else if (S.level === LEVELS.length - 1) { levels(); demo(); } else setup('campaign', S.level + 1); });
 
   // ---- loop
   let last = performance.now(), slowN = 0, frames = 0, tick = 0;
   function loop(t) { if (!window.__manual) requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; frameStep(Math.min(.05, Math.max(0, raw))); quality(raw); }
   function frameStep(dt) {
-    if (S.screen === 'title' || S.screen === 'levels') { if (!calm) view.look.yaw += dt * .09; if (sim.over) { demoT += dt; if (demoT > 4) demo(); } }
+    if (S.screen === 'title' || S.screen === 'levels' || S.screen === 'versus') { if (!calm) view.look.yaw += dt * .09; if (sim.over) { demoT += dt; if (demoT > 4) demo(); } }
     let sp = S.paused && S.screen === 'battle' ? 0 : S.slow ? .22 : 1; if (overT) { overT += dt; if (overT < 1.4) sp = Math.min(sp, .3); if (overT > 2.1 && !endShown && S.screen === 'battle') finish(); }
     acc += dt * sp; let n = 0; while (acc >= DT && n++ < 4) { sim.step(); acc -= DT; } if (acc > DT) acc = 0; events(); steer(dt);
     const s = S.sel; view.sel.visible = !!s && s.alive && !S.drive; if (s) { view.sel.position.set(s.x[6], .06, s.x[8]); view.sel.scale.setScalar(s.s); if (!s.alive && S.screen === 'battle') S.sel = null; } if (S.screen !== 'setup') view.ghost.visible = false;
@@ -192,13 +250,11 @@
   addEventListener('resize', () => { view.resize(); if (S.screen === 'setup') body.style.setProperty('--hire', $('hire').offsetHeight + 'px'); });
   function pickOne(a) { return a[Math.floor(Math.random() * a.length)]; }
 
-  // Keep an unfinished setup when a new version of the page loads.
-  function hot() { try { window.claude?.hot?.snapshot(() => ({ mode: S.mode, level: S.level, map: S.map, army: S.army, screen: S.screen })); } catch (e) { } }
-  function boot(d) {
-    home(); setTimeout(() => { try { pics = view.portraits(); } catch (e) { console.warn(e); } if (S.screen === 'setup') cards(); $('title').classList.add('ready'); }, 30);
-    if (d && d.army && (d.mode === 'campaign' || d.mode === 'sandbox') && LEVELS[d.level]) { setup(d.mode, d.level); S.army = d.army.filter(a => byId[a[0]]); if (MAPS[d.map]) S.map = d.map; enterSetup(); }
+  function boot() {
+    { const h = location.hash; home(); if (h) history.replaceState(null, '', location.pathname + h); } setTimeout(() => { try { pics = view.portraits(); } catch (e) { console.warn(e); } if (S.screen === 'setup') cards(); $('title').classList.add('ready'); }, 30);
+    const c = location.hash.slice(1).toLowerCase(); if (/^[a-z]{5}$/.test(c)) lobby(c);
     requestAnimationFrame(loop);
   }
   window.__game = { S, view, get sim() { return sim; }, setup, fight, frameStep, randomArmy, demo, build, enterSetup, possess, go, finish };
-  if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
+  boot();
 })();

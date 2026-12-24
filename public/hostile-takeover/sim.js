@@ -8,6 +8,14 @@
   const RAD = [.24, .22, .2, .07, .07, .06, .06, .06];
   const { byId, MAPS } = root.DATA;
   const LEG = .84, TORSO = .5, NECK = .42, ARM = .74;
+  // Versus mode runs the same battle separately on two phones, so it has to come out bit for bit the same.
+  // Browsers disagree in the last digits of Math.sin and friends; + - * / and sqrt are exact everywhere. Use only these here.
+  const PI = 3.141592653589793, TAU = 2 * PI;
+  function sin(x) { x -= TAU * Math.floor(x / TAU + .5); if (x > PI / 2) x = PI - x; else if (x < -PI / 2) x = -PI - x; const q = x * x; return x * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72 * (1 - q / 110 * (1 - q / 156)))))); }
+  const cos = x => sin(x + PI / 2);
+  function atan1(t) { let o = 0; if (t > .41421356) { t = (t - 1) / (t + 1); o = PI / 4; } const q = t * t; return o + t * (1 - q * (1 / 3 - q * (1 / 5 - q * (1 / 7 - q * (1 / 9 - q * (1 / 11 - q * (1 / 13 - q / 15))))))); }
+  function atan2(y, x) { const a = Math.abs(y), b = Math.abs(x); if (a === 0 && b === 0) return 0; let r = a <= b ? atan1(a / b) : PI / 2 - atan1(b / a); if (x < 0) r = PI - r; return y < 0 ? -r : r; }
+  const hypot = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
   class Sim {
@@ -32,12 +40,13 @@
         atk: 0, atkT: 0, hitset: null, burst: T.burst || 0, slow: 0, freeze: 0, sleep: 0, stun: 0, mark: 0, buff: 0, bugs: 0, slip: 0, charge: 0, fireT: 0, still: 0, asleep: false,
         kills: 0, dealt: 0, forks: 0, way: null, ctrl: null, skin: Math.floor(this.rnd() * 6), born: this.t, home: [x, z], speedNow: 0,
       };
+      if (T.perk === 'tycoon') u.j = { hireT: 3, campT: 5, canoeT: 2, hired: 0 };
       this.pose(u, x, z); this.units.push(u);
-      if (T.perk === 'drone') this.drones.push({ owner: u });
+      if (T.perk === 'gadgets') u.g = { log: {}, patch: null, patchT: 5, wallT: 4, jetT: 6, waveT: 2, drones: false, undone: false, shots: 0 };
       return u;
     }
     pose(u, x, z) {
-      const s = u.s, a = u.yaw, fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx, y0 = 0, L = u.T.L;
+      const s = u.s, a = u.yaw, fx = sin(a), fz = cos(a), rx = -fz, rz = fx, y0 = 0, L = u.T.L;
       const set = (i, r, y, f) => { const k = i * 3; u.x[k] = x + (rx * r + fx * f) * s; u.x[k + 1] = y0 + y * s; u.x[k + 2] = z + (rz * r + fz * f) * s; };
       set(HIP, 0, LEG * .97, 0); set(CHEST, 0, LEG * .97 + TORSO, 0); set(HEAD, 0, LEG * .97 + TORSO + NECK, 0.02);
       set(HL, -.3, 1.05, .32); set(HR, .3, 1.05, .32); set(FL, -.13, .06, .05); set(FR, .13, .06, -.05);
@@ -60,19 +69,20 @@
       return best;
     }
     foes(u) { const t = u.team; return this.units.filter(v => v.alive && v.team !== t); }
-    dist(u, v) { const a = u.x, b = v.x; return Math.hypot(a[6] - b[6], a[8] - b[8]); }
+    dist(u, v) { const a = u.x, b = v.x; return hypot(a[6] - b[6], a[8] - b[8]); }
 
     // ---- effects on a fighter
     push(u, vx, vy, vz, part = CHEST, k = 1) {
       const m = k / u.T.mass, p = u.p; u.asleep = false; u.still = 0;
       for (let i = 0; i < N; i++) { const f = (i === part ? 1.25 : .7) * m * DT, j = i * 3; p[j] -= vx * f; p[j + 1] -= vy * f; p[j + 2] -= vz * f; }
-      const mag = Math.hypot(vx, vy, vz) * m;
+      const mag = hypot(vx, vy, vz) * m;
       u.mus = Math.min(u.mus, clamp(1.05 - mag * .11, .1, 1));
       if (mag > 7.5 && u.alive) u.down = Math.max(u.down, .5 + mag * .06);
     }
     hurt(v, amt, src, how) {
       if (!v.alive || this.over) return;
       if (v.mark > 0) amt *= 1.6;
+      if (v.g) { const id = src ? src.T.id : ''; v.g.log[id] = (v.g.log[id] || 0) + amt; if (v.g.patch === id) amt *= .42; if (v.shield > 0) amt *= .5; if (!v.g.undone && v.hp - amt < v.max * .3) { this.undo(v); return; } }
       const real = Math.min(amt, v.hp); v.hp -= amt; if (src) src.dealt += real;
       if (v.sleep > 0) { v.sleep = 0; }
       if (v.hp <= 0) this.ko(v, src, how); 
@@ -86,13 +96,13 @@
       this.emit('boom', [x, y, z], r);
       for (const v of this.units) {
         if (v.team === team) continue;
-        const dx = v.x[3] - x, dy = v.x[4] - y, dz = v.x[5] - z, d = Math.hypot(dx, dy, dz);
+        const dx = v.x[3] - x, dy = v.x[4] - y, dz = v.x[5] - z, d = hypot(dx, dy, dz);
         if (d > r + .3) continue;
-        const f = 1 - .55 * d / (r + .3), h = Math.hypot(dx, dz) || 1;
+        const f = 1 - .55 * d / (r + .3), h = hypot(dx, dz) || 1;
         this.push(v, dx / h * knock * f, knock * .75 * f, dz / h * knock * f);
         if (v.alive) this.hurt(v, dmg * f, src);
       }
-      for (const p of this.props) { const dx = p.x[0] - x, dz = p.x[2] - z, d = Math.hypot(dx, dz); if (d < r + .6) { const k = knock * .8 * DT / (d || 1); p.p[0] -= dx * k; p.p[1] -= knock * .7 * DT; p.p[2] -= dz * k; p.w = [this.rnd() * 12 - 6, this.rnd() * 6 - 3, this.rnd() * 12 - 6]; } }
+      for (const p of this.props) { const dx = p.x[0] - x, dz = p.x[2] - z, d = hypot(dx, dz); if (d < r + .6) { const k = knock * .8 * DT / (d || 1); p.p[0] -= dx * k; p.p[1] -= knock * .7 * DT; p.p[2] -= dz * k; p.w = [this.rnd() * 12 - 6, this.rnd() * 6 - 3, this.rnd() * 12 - 6]; } }
     }
     applyFx(fx, v, src) {
       if (!v.alive) return;
@@ -102,7 +112,7 @@
       else if (fx === 'freeze') { v.freeze = 2 * big; v.atk = 0; this.emit('fx', v, 'freeze'); }
       else if (fx === 'fire') { if (!v.fireT) { v.fireT = 1.0; v.fireBy = src; this.emit('fx', v, 'slip'); } }
       else if (fx === 'pull') {
-        const dx = src.x[3] - v.x[3], dz = src.x[5] - v.x[5], d = Math.hypot(dx, dz) || 1, k = clamp(d * 1.5, 3, 11) * big;
+        const dx = src.x[3] - v.x[3], dz = src.x[5] - v.x[5], d = hypot(dx, dz) || 1, k = clamp(d * 1.5, 3, 11) * big;
         this.push(v, dx / d * k, 2.6, dz / d * k, CHEST, Math.min(1.2, v.T.mass)); v.stun = .7; this.emit('fx', v, 'pull');
       }
     }
@@ -116,7 +126,7 @@
       this.collideUnits();
       for (let it = 0; it < 4; it++) for (const u of units) if (!u.asleep) { this.solve(u); if (it & 1) this.collideWorld(u); }
       for (const u of units) if (!u.asleep) { if (u.atk === 2 && u.alive) this.strikeContact(u); this.after(u); }
-      this.stepShots(); this.stepProps(); this.stepZones();
+      this.stepShots(); if (this.drones.length) this.stepDrones(); this.stepProps(); this.stepZones();
       if (this.running && !this.over) this.judge();
     }
     judge() {
@@ -127,19 +137,73 @@
       else if (w && w.survive && this.t >= w.survive) r = 0;
       else if (w && w.target && !tgt) r = 0;
       else if (this.t > 150) { r = hp[0] >= hp[1] ? 0 : 1; this.timeout = true; }
-      if (r !== null) { this.over = { winner: r }; for (const u of this.units) { u.atk = 0; u.ctrl = null; } this.emit('over', r); }
+      // over.sum is a fingerprint of the final pose: two phones that disagree on it have drifted apart
+      if (r !== null) { let sum = 0; for (const u of this.units) for (let i = 0; i < 24; i++) sum = (sum * 31 + u.x[i] * 1e3) % 1e9; this.over = { winner: r, sum }; for (const u of this.units) { u.atk = 0; u.ctrl = null; } this.emit('over', r); }
+    }
+
+    // ---- Craig. Each gadget is a small rule, and together they punish one-trick armies.
+    trick(u, text, kind) { this.emit('trick', u, text, kind); }
+    undo(u) {
+      const g = u.g, X = u.x, [hx, hz] = u.home; g.undone = true; this.emit('poof', [X[3], X[4], X[5]]);
+      const dx = hx - X[6], dz = hz - X[8]; for (const A of [X, u.p, u.o]) for (let i = 0; i < 24; i += 3) { A[i] += dx; A[i + 2] += dz; }
+      u.hp = u.max * .5; u.down = u.stun = u.sleep = u.freeze = u.slow = u.mark = u.bugs = u.fly = 0; u.mus = 1; u.shield = 2; g.patchT = 1.5; g.jetT = 4;
+      this.trick(u, 'pressed Ctrl+Z. The last hits never happened.', 'undo'); this.emit('poof', [hx, 1.6, hz]);
+    }
+    gadgets(u, tg) {
+      const g = u.g, X = u.x; if (u.shield > 0) u.shield -= DT; for (const k of ['patchT', 'wallT', 'jetT', 'waveT']) g[k] -= DT;
+      if (u.fly > 0) {
+        u.fly -= DT; const v = u.flyAt; if (v && v.alive) { const dx = v.x[6] - X[6], dz = v.x[8] - X[8], d = hypot(dx, dz) || 1, k = Math.min(1, d); u.mvx = dx / d * 8 * k; u.mvz = dz / d * 8 * k; u.yaw = atan2(dx, dz); if (d < .8) u.fly = Math.min(u.fly, .1); }
+        if (u.fly <= 0) { u.fly = 0; u.drop = 1; } return;
+      }
+      if (u.drop > 0) { u.drop -= DT; if (X[7] < LEG * u.s * 1.2 || u.drop <= 0) { u.drop = 0; this.quake(u, 3.8, 42, 7.5); } }
+      if (!tg) return;
+      if (g.patchT <= 0) {
+        let best = null, m = 0; for (const k in g.log) if (g.log[k] > m) { m = g.log[k]; best = k; } g.log = {}; g.patchT = 7;
+        if (best && best !== g.patch) { g.patch = best; this.trick(u, 'patched himself against: ' + byId[best].name, 'patch'); }
+      }
+      let near = 0; for (const v of this.units) if (v.alive && v.team !== u.team && this.dist(u, v) < 2.9) near++;
+      let inc = 0; for (const p of this.shots) if (p.team !== u.team && Math.abs(p.x[0] - X[3]) + Math.abs(p.x[2] - X[5]) < 7) inc++;
+      if (g.wallT <= 0 && inc >= 2) { u.shield = 3; g.wallT = 11; this.trick(u, 'raised a firewall. Shots bounce back.', 'wall'); }
+      else if (g.waveT <= 0 && near >= 2) { g.waveT = 5; this.quake(u, 3.3, 20, 8); this.trick(u, 'needs some personal space.', 'wave'); }
+      else if (g.jetT <= 0) { // straight over the front line, onto whoever is worth the most
+        let v = null, m = 0; for (const e of this.units) if (e.alive && e.team !== u.team) { const w = e.T.cost * (e.T.shot ? 1.6 : 1) + this.rnd() * 60; if (w > m) { m = w; v = e; } }
+        g.jetT = 10; if (v) { u.fly = 1.7; u.flyAt = v; u.atk = 0; this.trick(u, 'fired up the desk-fan jets.', 'jets'); }
+      } else if (!g.drones && u.hp < u.max * .75) { g.drones = true; for (let i = 0; i < 3; i++) this.drones.push({ owner: u, a: i * TAU / 3, cd: .5 + i * .35, x: [X[0], X[1], X[2]], o: [X[0], X[1], X[2]] }); this.trick(u, 'deployed three helper drones.', 'drones'); }
+    }
+    // ---- Jason. Spends his way out of trouble, then goes outside.
+    tycoon(u, tg, d) {
+      const j = u.j, X = u.x; for (const k of ['hireT', 'campT', 'canoeT']) j[k] -= DT; if (!tg) return;
+      if (j.canoeT <= 0 && d > 3 && d < 14 && !u.way) { j.canoeT = 9; u.canoe = u.charge = 1.35; u.hitset = new Set(); u.atk = 0; this.trick(u, 'took the canoe.', 'canoe'); }
+      else if (j.hireT <= 0 && j.hired < 5 && d < 15) {
+        const id = ['juniordev', 'compliance', 'caller', 'janitor', 'accountant'][j.hired++], a = u.yaw + (j.hired % 2 ? 1.5 : -1.5), m = this.map, x = clamp(X[6] + sin(a) * 1.4, -m.w / 2 + .6, m.w / 2 - .6), z = clamp(X[8] + cos(a) * 1.4, -m.d / 2 + .6, m.d / 2 - .6);
+        const v = this.add(id, u.team, x, z); v.clone = true; v.yaw = u.yaw; this.pose(v, x, z); j.hireT = 5; this.emit('hired', v); this.trick(u, 'hired a ' + v.T.name.toLowerCase() + ' on the spot.', 'hire');
+      } else if (j.campT <= 0 && this.units.some(v => v.alive && v.team === u.team && v.hp < v.max * .8 && this.dist(u, v) < 6)) { j.campT = 13; this.zones.push({ k: 'camp', x: X[6] - sin(u.yaw) * .9, z: X[8] - cos(u.yaw) * .9, r: 3.2, team: u.team, t: 7, by: u }); this.trick(u, 'set up camp. Everyone nearby recovers.', 'camp'); }
+    }
+    quake(u, r, dmg, knock) {
+      const X = u.x; this.emit('slam', [X[6], 0, X[8]], r);
+      for (const v of this.foes(u)) { const dx = v.x[3] - X[3], dz = v.x[5] - X[5], q = hypot(dx, dz) || 1; if (q < r) { this.push(v, dx / q * knock, knock * .75, dz / q * knock); this.hurt(v, dmg, u); } }
+    }
+    stepDrones() {
+      for (const d of this.drones) {
+        const u = d.owner, X = u.x; d.o = d.x.slice(); d.a += DT * 1.5;
+        if (!u.alive) { d.v = (d.v || 0) + 9 * DT; d.x[1] = Math.max(.15, d.x[1] - d.v * DT); continue; }
+        const tx = X[0] + sin(d.a) * 2.1, ty = X[1] + .9 + sin(d.a * 3) * .2, tz = X[2] + cos(d.a) * 2.1; d.x[0] += (tx - d.x[0]) * .08; d.x[1] += (ty - d.x[1]) * .08; d.x[2] += (tz - d.x[2]) * .08;
+        d.cd -= DT; if (d.cd > 0 || !this.running || this.over) continue; d.cd = 1.2;
+        let t = null, m = 13; for (const v of this.units) if (v.alive && v.team !== u.team) { const q = hypot(v.x[3] - d.x[0], v.x[5] - d.x[2]); if (q < m) { m = q; t = v; } }
+        if (t) { const dx = t.x[3] - d.x[0], dy = t.x[4] - d.x[1], dz = t.x[5] - d.x[2], q = hypot(dx, dy, dz) || 1; this.shots.push({ k: 'laser', S: u.T.shot, T: u.T, src: u, team: u.team, x: d.x.slice(), o: d.x.slice(), v: [dx / q * 26, dy / q * 26, dz / q * 26], g: 0, r: .12, life: 1.5, spin: 0, fuse: 0, hit: null }); this.emit('fire', u, 'laser'); }
+      }
     }
 
     // ---- decision making
     brain(u) {
       const T = u.T, X = u.x;
-      for (const k of ['slow', 'freeze', 'sleep', 'stun', 'mark', 'buff', 'slip', 'charge']) if (u[k] > 0) u[k] = Math.max(0, u[k] - DT);
+      for (const k of ['slow', 'freeze', 'sleep', 'stun', 'mark', 'buff', 'slip', 'charge', 'canoe']) if (u[k] > 0) u[k] = Math.max(0, u[k] - DT);
       if (u.bugs > 0) { u.bugs -= DT; this.hurt(u, 9 * DT, u.bugBy); if (!u.alive) return; }
       if (u.fireT > 0) {
         u.fireT -= DT;
         if (u.fireT <= 0) {
           u.fireT = 0; const by = u.fireBy;
-          if (u.hp < Math.max(130, u.max * .4) && u.T.mass < 3) { const a = this.rnd() * 6.28; this.emit('fired', u); this.ko(u, by); this.push(u, Math.cos(a) * 5, 17, Math.sin(a) * 5, HIP, u.T.mass); return; }
+          if (u.hp < Math.max(130, u.max * .4) && u.T.mass < 3) { const a = this.rnd() * 6.28; this.emit('fired', u); this.ko(u, by); this.push(u, cos(a) * 5, 17, sin(a) * 5, HIP, u.T.mass); return; }
           this.push(u, 0, 5, 0); this.hurt(u, 45, by); if (!u.alive) return;
         }
       }
@@ -153,29 +217,31 @@
       if (u.think <= 0 || !u.tgt || (!u.tgt.alive)) { u.think = .35 + this.rnd() * .25; this.retarget(u); }
       const tg = u.tgt; let mx = 0, mz = 0, want = u.yaw, spd = T.speed;
       let d = 99, dx = 0, dz = 0;
-      if (tg) { dx = tg.x[3] - X[6]; dz = tg.x[5] - X[8]; d = Math.hypot(dx, dz) || .01; }
-      const reach = T.range * (T.shot ? 1 : 1) + (tg && !T.shot ? (tg.s - 1) * .25 : 0);
+      if (tg) { dx = tg.x[3] - X[6]; dz = tg.x[5] - X[8]; d = hypot(dx, dz) || .01; }
+      if (u.g) { this.gadgets(u, tg); if (u.fly > 0) return; }
+      if (u.j) this.tycoon(u, tg, d);
+      const reach = T.range + (tg && !T.shot ? (tg.s - 1) * .25 : 0);
 
       if (u.ctrl) {
-        mx = u.ctrl.mx; mz = u.ctrl.mz; const m = Math.hypot(mx, mz);
-        if (m > .1) want = Math.atan2(mx, mz);
-        if (u.ctrl.atk && tg && d < reach * 1.6) want = Math.atan2(dx, dz);
+        mx = u.ctrl.mx; mz = u.ctrl.mz; const m = hypot(mx, mz);
+        if (m > .1) want = atan2(mx, mz);
+        if (u.ctrl.atk && tg && d < reach * 1.6) want = atan2(dx, dz);
         spd *= 1.25;
       } else if (tg) {
-        want = Math.atan2(dx, dz);
+        want = atan2(dx, dz);
         const hold = T.shot ? reach * .88 : reach * .72;
         if (d > hold || (T.shot && u.blocked)) {
-          let gx = dx, gz = dz; if (u.way) { gx = u.way[0] - X[6]; gz = u.way[1] - X[8]; if (Math.hypot(gx, gz) < .35) u.way = null; }
-          const m = Math.hypot(gx, gz) || 1; mx = gx / m; mz = gz / m; if (u.way) want = Math.atan2(gx, gz);
+          let gx = dx, gz = dz; if (u.way) { gx = u.way[0] - X[6]; gz = u.way[1] - X[8]; if (hypot(gx, gz) < .35) u.way = null; }
+          const m = hypot(gx, gz) || 1; mx = gx / m; mz = gz / m; if (u.way) want = atan2(gx, gz);
         }
       }
-      if (u.charge > 0) { mx = Math.sin(u.yaw); mz = Math.cos(u.yaw); spd *= 2.7; this.chargeHits(u); }
+      if (u.charge > 0) { mx = sin(u.yaw); mz = cos(u.yaw); spd *= 2.7; this.chargeHits(u); }
       if (u.slow > 0) spd *= .35;
       if (u.atk && !T.shot) spd *= .55; if (T.style === 'gun' && u.cd <= .2 && d < reach) spd *= .4;
       u.mvx = mx * spd; u.mvz = mz * spd;
-      let da = want - u.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); u.yaw += clamp(da, -.16, .16);
+      let da = want - u.yaw; da = atan2(sin(da), cos(da)); u.yaw += clamp(da, -.16, .16);
 
-      if (tg && u.perk <= 0 && T.perk) this.perk(u, tg, d);
+      if (tg && u.perk <= 0 && T.perk && !u.g && !u.j) this.perk(u, tg, d);
       const go = u.ctrl ? u.ctrl.atk : (tg && d < reach && Math.abs(da) < .5);
       this.attack(u, tg, d, go);
     }
@@ -195,8 +261,8 @@
         for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
           const cx = b.x + sx * px, cz = b.z + sz * pz; if (Math.abs(cx) > this.map.w / 2 - .3) continue;
           const clear = segBox(ax, az, cx, cz, b, .3) === null, c2 = segBox(cx, cz, bx, bz, b, .3) === null;
-          const L = Math.hypot(cx - ax, cz - az) + Math.hypot(bx - cx, bz - cz) + (clear ? 0 : 20) + (c2 ? 0 : 4);
-          if (L < bw && Math.hypot(cx - ax, cz - az) > .3) { bw = L; u.way = [cx, cz]; }
+          const L = hypot(cx - ax, cz - az) + hypot(bx - cx, bz - cz) + (clear ? 0 : 20) + (c2 ? 0 : 4);
+          if (L < bw && hypot(cx - ax, cz - az) > .3) { bw = L; u.way = [cx, cz]; }
         }
       }
     }
@@ -215,50 +281,50 @@
       if (u.atk === 1) {
         u.atk = 2; u.atkT = T.style === 'side' ? .3 : T.style === 'rope' ? .34 : .22; u.hitset = new Set();
         if (T.shot) { const n = T.volley || 1; for (let i = 0; i < n; i++) this.fire(u, tg, (i - (n - 1) / 2) * .13); }
-        else { const f = 1.4 * DT, fx = Math.sin(u.yaw), fz = Math.cos(u.yaw); for (const i of [HEAD, CHEST]) { u.p[i * 3] -= fx * f; u.p[i * 3 + 2] -= fz * f; } this.emit('swing', u); }
+        else { const f = 1.4 * DT, fx = sin(u.yaw), fz = cos(u.yaw); for (const i of [HEAD, CHEST]) { u.p[i * 3] -= fx * f; u.p[i * 3 + 2] -= fz * f; } this.emit('swing', u); }
       } else u.atk = 0;
     }
     fire(u, tg, fan = 0) {
       const T = u.T, S = T.shot, X = u.x, muzzle = T.style === 'gun' ? TIP : HR; let x = X[muzzle * 3], y = X[muzzle * 3 + 1], z = X[muzzle * 3 + 2];
       if (T.style !== 'gun') y += .15;
-      const fx = Math.sin(u.yaw), fz = Math.cos(u.yaw), heal = T.perk === 'heal' && tg && tg.team === u.team;
-      let tx, ty, tz; const useT = tg && (!u.ctrl || (Math.sin(u.yaw) * (tg.x[3] - x) + Math.cos(u.yaw) * (tg.x[5] - z)) > 0);
+      const fx = sin(u.yaw), fz = cos(u.yaw), heal = T.perk === 'heal' && tg && tg.team === u.team;
+      let tx, ty, tz; const useT = tg && (!u.ctrl || (sin(u.yaw) * (tg.x[3] - x) + cos(u.yaw) * (tg.x[5] - z)) > 0);
       if (useT) {
-        const vt = Math.hypot(tg.x[3] - x, tg.x[5] - z) / S.v / DT * .8;
+        const vt = hypot(tg.x[3] - x, tg.x[5] - z) / S.v / DT * .8;
         tx = tg.x[3] + (tg.x[3] - tg.o[3]) * vt; ty = tg.x[4] - .08; tz = tg.x[5] + (tg.x[5] - tg.o[5]) * vt;
       } else { tx = x + fx * 9; ty = 1.1; tz = z + fz * 9; }
-      let dx = tx - x, dz = tz - z; const h = Math.hypot(dx, dz) || .1, g = 13 * (S.g ?? 1), t = h / S.v;
-      const a = Math.atan2(dx, dz) + fan + (this.rnd() - .5) * 2 * S.spread, vy = (ty - y) / t + .5 * g * t + (this.rnd() - .5) * S.spread * S.v * .5;
-      this.shots.push({ k: S.kind, S, T, src: u, team: u.team, heal, x: [x, y, z], o: [x, y, z], v: [Math.sin(a) * S.v, vy, Math.cos(a) * S.v], g, r: S.r, life: 4, spin: this.rnd() * 6, fuse: S.fuse || 0, hit: null });
+      let dx = tx - x, dz = tz - z; const h = hypot(dx, dz) || .1, g = 13 * (S.g ?? 1), t = h / S.v;
+      const a = atan2(dx, dz) + fan + (this.rnd() - .5) * 2 * S.spread, vy = (ty - y) / t + .5 * g * t + (this.rnd() - .5) * S.spread * S.v * .5;
+      this.shots.push({ k: S.kind, S, T, src: u, team: u.team, heal, x: [x, y, z], o: [x, y, z], v: [sin(a) * S.v, vy, cos(a) * S.v], g, r: S.r, life: 4, spin: this.rnd() * 6, fuse: S.fuse || 0, hit: null });
       this.emit('fire', u, S.kind);
       if (T.style === 'gun') { const k = T.burst ? .35 : 2.4; this.recoil(u, k); }
     }
-    recoil(u, k) { const fx = Math.sin(u.yaw) * k * DT, fz = Math.cos(u.yaw) * k * DT; for (const i of [CHEST, HR, TIP, HEAD]) { u.p[i * 3] += fx; u.p[i * 3 + 2] += fz; } }
+    recoil(u, k) { const fx = sin(u.yaw) * k * DT, fz = cos(u.yaw) * k * DT; for (const i of [CHEST, HR, TIP, HEAD]) { u.p[i * 3] += fx; u.p[i * 3 + 2] += fz; } }
 
     perk(u, tg, d) {
       const T = u.T, X = u.x, done = () => { u.perk = T.perkCd; this.emit('perk', u, T.perk); };
-      const cone = (r, c, f) => { for (const v of this.foes(u)) { const dx = v.x[3] - X[3], dz = v.x[5] - X[5], q = Math.hypot(dx, dz) || .01; if (q < r && (Math.sin(u.yaw) * dx + Math.cos(u.yaw) * dz) / q > c) f(v, dx / q, dz / q, q); } };
+      const cone = (r, c, f) => { for (const v of this.foes(u)) { const dx = v.x[3] - X[3], dz = v.x[5] - X[5], q = hypot(dx, dz) || .01; if (q < r && (sin(u.yaw) * dx + cos(u.yaw) * dz) / q > c) f(v, dx / q, dz / q, q); } };
       switch (T.perk) {
-        case 'puddle': if (d < 3.2) { this.zones.push({ k: 'puddle', x: X[6] + Math.sin(u.yaw) * 1.6, z: X[8] + Math.cos(u.yaw) * 1.6, r: 1.35, team: u.team, t: 6, by: u }); done(); } break;
+        case 'puddle': if (d < 3.2) { this.zones.push({ k: 'puddle', x: X[6] + sin(u.yaw) * 1.6, z: X[8] + cos(u.yaw) * 1.6, r: 1.35, team: u.team, t: 6, by: u }); done(); } break;
         case 'charge': if (d > 2.6 && d < 10 && !u.way) { u.charge = .95; u.hitset = new Set(); done(); } break;
         case 'flash': if (d < 5) { cone(5.4, .35, v => { v.stun = 1.5 * (v.T.mass > 3 ? .4 : 1); v.atk = 0; this.emit('fx', v, 'stun'); }); done(); } break;
         case 'bore': if (d < 5) { cone(5.2, -.2, v => { v.sleep = 2.7 * (v.T.mass > 3 ? .35 : 1); v.atk = 0; this.emit('fx', v, 'zzz'); }); done(); } break;
         case 'fork': if (!u.clone && u.forks < 3 && d < 14) {
-          const a = u.yaw + (u.forks % 2 ? 1.6 : -1.6), v = this.add(T.id, u.team, X[6] + Math.sin(a) * .8, X[8] + Math.cos(a) * .8);
-          v.clone = true; v.max = v.hp = T.hp * .42; v.yaw = u.yaw; this.pose(v, X[6] + Math.sin(a) * .8, X[8] + Math.cos(a) * .8); u.forks++; done(); this.emit('poof', [v.x[3], v.x[4], v.x[5]]);
+          const a = u.yaw + (u.forks % 2 ? 1.6 : -1.6), v = this.add(T.id, u.team, X[6] + sin(a) * .8, X[8] + cos(a) * .8);
+          v.clone = true; v.max = v.hp = T.hp * .42; v.yaw = u.yaw; this.pose(v, X[6] + sin(a) * .8, X[8] + cos(a) * .8); u.forks++; done(); this.emit('poof', [v.x[3], v.x[4], v.x[5]]);
         } break;
         case 'leap': if (d > 3.5 && d < 11 && !u.way) { const dx = (tg.x[3] - X[3]) / d, dz = (tg.x[5] - X[5]) / d, k = Math.min(7, d * .8); for (let i = 0; i < N; i++) { u.p[i * 3] -= dx * k * DT; u.p[i * 3 + 1] -= 4.6 * DT; u.p[i * 3 + 2] -= dz * k * DT; } u.air = .55; u.cd = .25; done(); } break;
         case 'allhands': if (d < 4.6) {
           done(); this.emit('slam', [X[6], 0, X[8]], 4.4);
-          for (const v of this.foes(u)) { const dx = v.x[3] - X[3], dz = v.x[5] - X[5], q = Math.hypot(dx, dz) || 1; if (q < 4.4) { this.push(v, dx / q * 6, 6.5, dz / q * 6); this.hurt(v, 34, u); } }
+          for (const v of this.foes(u)) { const dx = v.x[3] - X[3], dz = v.x[5] - X[5], q = hypot(dx, dz) || 1; if (q < 4.4) { this.push(v, dx / q * 6, 6.5, dz / q * 6); this.hurt(v, 34, u); } }
           for (const v of this.units) if (v.alive && v.team === u.team && v !== u && this.dist(u, v) < 9) { v.buff = 5; this.emit('fx', v, 'buff'); }
         } break;
       }
     }
     chargeHits(u) {
       const X = u.x;
-      for (const v of this.foes(u)) if (!u.hitset.has(v) && Math.hypot(v.x[3] - X[3], v.x[5] - X[5]) < .95 * Math.max(u.s, v.s)) {
-        u.hitset.add(v); const a = u.yaw + (this.rnd() - .5) * .8; this.push(v, Math.sin(a) * 8.5, 4.5, Math.cos(a) * 8.5, HIP); this.hurt(v, 34, u); this.emit('hit', [v.x[3], v.x[4], v.x[5]], 34, u); if (v.T.mass > 3) u.charge = 0;
+      for (const v of this.foes(u)) if (!u.hitset.has(v) && hypot(v.x[3] - X[3], v.x[5] - X[5]) < .95 * Math.max(u.s, v.s)) {
+        u.hitset.add(v); const a = u.yaw + (this.rnd() - .5) * .8; this.push(v, sin(a) * 8.5, 4.5, cos(a) * 8.5, HIP); this.hurt(v, 34, u); this.emit('hit', [v.x[3], v.x[4], v.x[5]], 34, u); if (v.T.mass > 3) u.charge = 0;
       }
     }
     strikeContact(u) {
@@ -269,7 +335,7 @@
         for (const i of [CHEST, HEAD, HIP]) {
           const k = i * 3, q = segPt(X, a, b, v.x[k], v.x[k + 1], v.x[k + 2]);
           if (q < (RAD[i] + .17) * v.s + (u.s - 1) * .2) {
-            u.hitset.add(v); const f = [Math.sin(u.yaw), Math.cos(u.yaw)], dm = T.dmg * (.8 + this.rnd() * .4) * (i === HEAD ? 1.25 : 1), kn = T.knock;
+            u.hitset.add(v); const f = [sin(u.yaw), cos(u.yaw)], dm = T.dmg * (.8 + this.rnd() * .4) * (i === HEAD ? 1.25 : 1), kn = T.knock;
             let sx = f[0], sz = f[1]; if (T.style === 'side') { sx += f[1] * .45; sz -= f[0] * .45; }
             this.push(v, sx * kn, kn * (T.w === 'club' ? .75 : .32), sz * kn, i); if (T.hitFx) this.applyFx(T.hitFx, v, u); this.hurt(v, dm, u);
             this.emit('hit', [v.x[k], v.x[k + 1], v.x[k + 2]], dm, u); break;
@@ -281,7 +347,7 @@
 
     // ---- muscles
     drive(u) {
-      const X = u.x, P = u.p, s = u.s, T = u.T, m = u.mus, fx = Math.sin(u.yaw), fz = Math.cos(u.yaw), rx = -fz, rz = fx, tm = this.t + u.seedf;
+      const X = u.x, P = u.p, s = u.s, T = u.T, m = u.mus, fx = sin(u.yaw), fz = cos(u.yaw), rx = -fz, rz = fx, tm = this.t + u.seedf;
       const mvx = u.mvx || 0, mvz = u.mvz || 0;
       if (u.air > 0) u.air -= DT;
       const pull = (i, tx, ty, tz, k, d) => {
@@ -289,27 +355,27 @@
         const vx = (X[j] - P[j]) * (1 - d) + (tx - X[j]) * k, vy = (X[j + 1] - P[j + 1]) * (1 - d) + (ty - X[j + 1]) * k, vz = (X[j + 2] - P[j + 2]) * (1 - d) + (tz - X[j + 2]) * k;
         P[j] = X[j] - vx; P[j + 1] = X[j + 1] - vy; P[j + 2] = X[j + 2] - vz;
       };
-      const hx = X[6], hy = X[7], hz = X[8], g = this.groundAt(hx, hy, hz), sup = hy - g < LEG * s * 1.3 && !(u.air > 0), sp = Math.hypot(mvx, mvz);
+      const hx = X[6], hy = X[7], hz = X[8], g = this.groundAt(hx, hy, hz), fly = u.fly > 0 ? 2.3 : 0, sup = (hy - g < LEG * s * 1.3 || fly > 0) && !(u.air > 0), sp = hypot(mvx, mvz);
       u.speedNow += (sp - u.speedNow) * .1; const run = Math.min(1, u.speedNow / 3);
       if (sup) {
         u.phase += (.05 + u.speedNow * .062 / s) * (u.freeze > 0 ? 0 : 1);
-        const bob = Math.abs(Math.sin(u.phase)) * .07 * run * s;
+        const bob = Math.abs(sin(u.phase)) * .07 * run * s;
         const j = 6, vx = X[6] - P[6], vz = X[8] - P[8], c = .14 * m; P[6] = X[6] - (vx + (mvx * DT - vx) * c); P[8] = X[8] - (vz + (mvz * DT - vz) * c);
-        const vy = (X[7] - P[7]) * (1 - .2 * m) + (g + LEG * .96 * s + bob - X[7]) * .1 * m; P[7] = X[7] - vy;
+        const vy = (X[7] - P[7]) * (1 - .2 * m) + (g + LEG * .96 * s + bob + fly - X[7]) * .1 * m; P[7] = X[7] - vy;
       }
-      const k = sup ? 1 : .15, sw = Math.sin(u.phase), wob = .09 * s, lean = run * .16 * s;
-      const w1 = Math.sin(tm * 2.3) * wob + sw * .07 * s * run, w2 = Math.cos(tm * 1.7) * wob * .7;
+      const k = sup ? 1 : .15, sw = sin(u.phase), wob = .09 * s, lean = run * .16 * s;
+      const w1 = sin(tm * 2.3) * wob + sw * .07 * s * run, w2 = cos(tm * 1.7) * wob * .7;
       const cx = hx + fx * (lean + w2) + rx * w1, cz = hz + fz * (lean + w2) + rz * w1;
       pull(CHEST, cx, hy + TORSO * s, cz, .13 * k, .16 * k);
       pull(HEAD, cx + fx * (lean * .5 + .03) + rx * w1 * .9, X[4] + NECK * s, cz + fz * (lean * .5 + .03) + rz * w1 * .9, .12 * k, .14 * k);
       if (sup) for (let q = 0; q < 2; q++) {
-        const i = q ? FR : FL, sd = (q ? .14 : -.14) * s, ph = u.phase + (q ? Math.PI : 0), st = Math.cos(ph) * .42 * run * s, mv = sp > .1 ? 1 / sp : 0;
+        const i = q ? FR : FL, sd = (q ? .14 : -.14) * s, ph = u.phase + (q ? Math.PI : 0), st = cos(ph) * .42 * run * s, mv = sp > .1 ? 1 / sp : 0;
         const lx = sp > .1 ? mvx * mv : fx, lz = sp > .1 ? mvz * mv : fz;
-        pull(i, hx + rx * sd + lx * st, g + .06 * s + Math.max(0, -Math.sin(ph)) * .34 * run * s, hz + rz * sd + lz * st, .3, .35);
+        pull(i, hx + rx * sd + lx * st, fly ? hy - .78 * s : g + .06 * s + Math.max(0, -sin(ph)) * .34 * run * s, hz + rz * sd + lz * st, .3, .35);
       }
       // hands and weapon, in body space: right, up, forward
       const C = 3, L = T.L, tg = u.tgt; let hr, hl, tp, ka = .16, kt = .14;
-      const wave = Math.sin(u.phase * 1.0 + 1) * .16;
+      const wave = sin(u.phase * 1.0 + 1) * .16;
       switch (u.atk ? T.style + u.atk : 'idle') {
         case 'over1': case 'throw1': hr = [.2, .45, -.18]; tp = [.1, .9, -.75]; ka = .3; kt = .25; break;
         case 'over2': hr = [.05, -.05, .68]; tp = [0, -.25, 1]; ka = .42; kt = .5; break;
@@ -320,7 +386,7 @@
         case 'poke2': hr = [.05, .02, .74]; tp = [0, -.03, 1]; ka = .5; kt = .5; break;
         case 'punch1': hr = [.35, .05, -.15]; tp = [.1, .4, .6]; ka = .32; break;
         case 'punch2': hr = [0, .06, .76]; tp = [0, .1, 1]; ka = .5; kt = .5; break;
-        case 'rope1': { const a = u.atkT * 24; hr = [.25, .6, 0]; tp = [Math.sin(a), .3, Math.cos(a)]; ka = .3; kt = .22; break; }
+        case 'rope1': { const a = u.atkT * 24; hr = [.25, .6, 0]; tp = [sin(a), .3, cos(a)]; ka = .3; kt = .22; break; }
         case 'rope2': hr = [0, .05, .7]; tp = [0, -.1, 1]; ka = .45; kt = .42; break;
         default:
           if (T.style === 'gun') { hr = [.12, -.12, .42]; tp = [0, .06, 1]; ka = .25; kt = .3; }
@@ -332,13 +398,13 @@
       }
       if (T.two || T.style === 'gun') hl = null; else hl = u.atk === 2 ? [-.45, -.05, -.1] : [-.34, -.05 - wave * run + run * .25, .34 + run * .15];
       if (u.freeze > 0) { hr = [.6, .35, .1]; hl = [-.6, .35, .1]; }
-      if (this.over && this.over.winner === u.team) { const j = Math.sin(tm * 9 + u.seedf) * .12; hr = [.3, .62 + j, .1]; hl = [-.3, .62 - j, .1]; tp = [.1, 1, .1]; if (sup && Math.sin(tm * 6 + u.seedf * 7) > .96) P[7] -= .035; }
+      if (this.over && this.over.winner === u.team) { const j = sin(tm * 9 + u.seedf) * .12; hr = [.3, .62 + j, .1]; hl = [-.3, .62 - j, .1]; tp = [.1, 1, .1]; if (sup && sin(tm * 6 + u.seedf * 7) > .96) P[7] -= .035; }
       const B = (v, q) => [X[C] + (rx * v[0] + fx * v[2]) * q, X[C + 1] + v[1] * q, X[C + 2] + (rz * v[0] + fz * v[2]) * q];
       let t = B(hr, s); pull(HR, t[0], t[1], t[2], ka, .3);
       if (tp) {
-        const n = Math.hypot(tp[0], tp[1], tp[2]), h = HR * 3; let dx = (rx * tp[0] + fx * tp[2]) / n, dy = tp[1] / n, dz = (rz * tp[0] + fz * tp[2]) / n;
+        const n = hypot(tp[0], tp[1], tp[2]), h = HR * 3; let dx = (rx * tp[0] + fx * tp[2]) / n, dy = tp[1] / n, dz = (rz * tp[0] + fz * tp[2]) / n;
         if (tg && ((u.atk === 2 && T.style !== 'side') || T.style === 'gun') && !T.shot || (tg && T.style === 'gun')) {
-          const ax = tg.x[3] - X[h], ay = tg.x[4] - X[h + 1], az = tg.x[5] - X[h + 2], q = Math.hypot(ax, ay, az) || 1; if (ax * fx + az * fz > 0) { dx = ax / q; dy = ay / q; dz = az / q; }
+          const ax = tg.x[3] - X[h], ay = tg.x[4] - X[h + 1], az = tg.x[5] - X[h + 2], q = hypot(ax, ay, az) || 1; if (ax * fx + az * fz > 0) { dx = ax / q; dy = ay / q; dz = az / q; }
         }
         pull(TIP, X[h] + dx * L, X[h + 1] + dy * L, X[h + 2] + dz * L, kt, .25);
         if (T.two || T.style === 'gun') { const q = T.two ? .32 : .5; pull(HL, X[h] + dx * L * q - rx * .04, X[h + 1] + dy * L * q, X[h + 2] + dz * L * q - rz * .04, .35, .35); }
@@ -409,9 +475,9 @@
     after(u) {
       const X = u.x, f = u.f;
       // carry the facing vector along with the torso, so ragdolls keep a sensible front
-      let ax = X[3] - X[6], ay = X[4] - X[7], az = X[5] - X[8]; const n = Math.hypot(ax, ay, az) || 1; ax /= n; ay /= n; az /= n;
-      if (u.alive && u.mus > .2) { const k = .25 * u.mus; f[0] += (Math.sin(u.yaw) - f[0]) * k; f[1] += (0 - f[1]) * k; f[2] += (Math.cos(u.yaw) - f[2]) * k; }
-      const d = f[0] * ax + f[1] * ay + f[2] * az; f[0] -= ax * d; f[1] -= ay * d; f[2] -= az * d; const l = Math.hypot(f[0], f[1], f[2]);
+      let ax = X[3] - X[6], ay = X[4] - X[7], az = X[5] - X[8]; const n = hypot(ax, ay, az) || 1; ax /= n; ay /= n; az /= n;
+      if (u.alive && u.mus > .2) { const k = .25 * u.mus; f[0] += (sin(u.yaw) - f[0]) * k; f[1] += (0 - f[1]) * k; f[2] += (cos(u.yaw) - f[2]) * k; }
+      const d = f[0] * ax + f[1] * ay + f[2] * az; f[0] -= ax * d; f[1] -= ay * d; f[2] -= az * d; const l = hypot(f[0], f[1], f[2]);
       if (l < .05) { f[0] = -az; f[1] = 0; f[2] = ax; } else { f[0] /= l; f[1] /= l; f[2] /= l; }
       if (X[7] < -9) { if (u.alive) { const by = u.alive ? u.lastHit : null; this.ko(u, by, 'fall'); } if (X[7] < -30) u.asleep = true; return; }
       if (!u.alive) { const O = u.o; let mv = 0; for (let i = 0; i < 24; i++) mv = Math.max(mv, Math.abs(X[i] - O[i])); if (mv < .004) { if (++u.still > 40) { u.asleep = true; u.o.set(X); u.p.set(X); } } else u.still = 0; }
@@ -436,10 +502,11 @@
         for (const i of [CHEST, HEAD, HIP]) {
           const k = i * 3, R = (RAD[i] + .08) * v.s + p.r, dx = X[k] - x[0], dy = X[k + 1] - x[1], dz = X[k + 2] - x[2];
           if (dx * dx + dy * dy + dz * dz > R * R) continue;
+          if (v.shield > 0 && !p.heal) { p.v[0] *= -1; p.v[2] *= -1; p.v[1] = Math.abs(p.v[1]) * .4 + 1.5; p.team = v.team; p.src = v; p.hit = null; p.life = 3; this.emit('block', x.slice(), v); return false; }
           if (p.heal) { v.hp = Math.min(v.max, v.hp + T.heal); v.bugs = 0; this.emit('fx', v, 'heal'); p.src.dealt += T.heal * .5; return true; }
-          const h = Math.hypot(p.v[0], p.v[2]) || 1, vx = p.v[0] / h, vz = p.v[2] / h;
+          const h = hypot(p.v[0], p.v[2]) || 1, vx = p.v[0] / h, vz = p.v[2] / h;
           if (p.S.boom) { this.boom(x[0], x[1], x[2], p.S.boom, T.dmg, T.knock, p.team, p.src); return true; }
-          if (v.T.perk === 'shield' && !v.down && !v.stun && !v.freeze && !v.sleep && Math.sin(v.yaw) * vx + Math.cos(v.yaw) * vz < -.3 && this.rnd() < .72) { this.emit('block', x.slice(), v); this.push(v, vx * T.knock * .4, 0, vz * T.knock * .4); if (p.S.fx === 'bugs') this.splat(p); return true; }
+          if (v.T.perk === 'shield' && !v.down && !v.stun && !v.freeze && !v.sleep && sin(v.yaw) * vx + cos(v.yaw) * vz < -.3 && this.rnd() < .72) { this.emit('block', x.slice(), v); this.push(v, vx * T.knock * .4, 0, vz * T.knock * .4); if (p.S.fx === 'bugs') this.splat(p); return true; }
           this.push(v, vx * T.knock, T.knock * .3, vz * T.knock, i);
           if (p.S.fx === 'bugs') { this.splat(p); }
           else if (p.S.fx) this.applyFx(p.S.fx, v, p.src);
@@ -467,9 +534,10 @@
       for (const z of this.zones) {
         z.t -= DT;
         for (const v of this.units) {
-          if (!v.alive || v.team === z.team || Math.hypot(v.x[6] - z.x, v.x[8] - z.z) > z.r || v.x[7] > 1.6 * v.s) continue;
+          if (z.k === 'camp') { if (v.alive && v.team === z.team && v.hp < v.max && hypot(v.x[6] - z.x, v.x[8] - z.z) < z.r) v.hp = Math.min(v.max, v.hp + 26 * DT); continue; }
+          if (!v.alive || v.team === z.team || hypot(v.x[6] - z.x, v.x[8] - z.z) > z.r || v.x[7] > 1.6 * v.s) continue;
           if (z.k === 'bugs') { v.bugs = Math.max(v.bugs, 1.6); v.bugBy = z.by; }
-          else if (v.slip <= 0 && !v.down) { v.slip = 3; if (this.rnd() < (v.T.mass > 3 ? .15 : .7)) { const X = v.x, P = v.p, a = v.yaw; for (const i of [FL, FR]) { P[i * 3] -= Math.sin(a) * 6 * DT; P[i * 3 + 1] -= 4 * DT; P[i * 3 + 2] -= Math.cos(a) * 6 * DT; } v.down = 1.3; this.emit('fx', v, 'slipup'); this.hurt(v, 14, z.by); } }
+          else if (v.slip <= 0 && !v.down) { v.slip = 3; if (this.rnd() < (v.T.mass > 3 ? .15 : .7)) { const X = v.x, P = v.p, a = v.yaw; for (const i of [FL, FR]) { P[i * 3] -= sin(a) * 6 * DT; P[i * 3 + 1] -= 4 * DT; P[i * 3 + 2] -= cos(a) * 6 * DT; } v.down = 1.3; this.emit('fx', v, 'slipup'); this.hurt(v, 14, z.by); } }
         }
       }
       this.zones = this.zones.filter(z => z.t > 0);
@@ -481,7 +549,7 @@
       for (const p of this.props) {
         const x = p.x, P = p.p; p.o = x.slice(); if (x[1] < -30) continue;
         for (let c = 0; c < 3; c++) { const v = (x[c] - P[c]) * .985; P[c] = x[c]; x[c] += v; } x[1] -= G;
-        for (const u of this.units) if (u.alive || !u.asleep) { const X = u.x; if (Math.abs(X[6] - x[0]) > 1.4 || Math.abs(X[8] - x[2]) > 1.4) continue; for (const i of [6, 15, 18]) { const dx = x[0] - X[i], dy = x[1] - X[i + 1], dz = x[2] - X[i + 2], R = p.r + .16 * u.s, d = Math.hypot(dx, dy, dz) || 1; if (d < R) { const k = (R - d) / d * .5; x[0] += dx * k; x[2] += dz * k; p.w[0] += dz * k * 6; p.w[2] -= dx * k * 6; } } }
+        for (const u of this.units) if (u.alive || !u.asleep) { const X = u.x; if (Math.abs(X[6] - x[0]) > 1.4 || Math.abs(X[8] - x[2]) > 1.4) continue; for (const i of [6, 15, 18]) { const dx = x[0] - X[i], dy = x[1] - X[i + 1], dz = x[2] - X[i + 2], R = p.r + .16 * u.s, d = hypot(dx, dy, dz) || 1; if (d < R) { const k = (R - d) / d * .5; x[0] += dx * k; x[2] += dz * k; p.w[0] += dz * k * 6; p.w[2] -= dx * k * 6; } } }
         const fl = this.floorAt(x[0], x[2]);
         if (fl === 0 && x[1] < p.r && x[1] > -1) { x[1] = p.r; const vy = P[1] - x[1]; P[1] = x[1] - Math.max(0, vy) * .35; P[0] += (x[0] - P[0]) * .1; P[2] += (x[2] - P[2]) * .1; p.w[0] *= .86; p.w[1] *= .92; p.w[2] *= .86; p.up = (p.up || 0) + 1; } else p.up = 0;
         if (m.walls) { x[0] = clamp(x[0], -m.w / 2 + p.r, m.w / 2 - p.r); x[2] = clamp(x[2], -m.d / 2 + p.r, m.d / 2 - p.r); }
@@ -493,12 +561,12 @@
 
   function spin(q, w) {
     const h = DT / 2, [x, y, z, s] = q; q[0] += h * (w[0] * s + w[1] * z - w[2] * y); q[1] += h * (w[1] * s + w[2] * x - w[0] * z); q[2] += h * (w[2] * s + w[0] * y - w[1] * x); q[3] -= h * (w[0] * x + w[1] * y + w[2] * z);
-    const n = Math.hypot(q[0], q[1], q[2], q[3]); for (let i = 0; i < 4; i++) q[i] /= n;
+    const n = hypot(q[0], q[1], q[2], q[3]); for (let i = 0; i < 4; i++) q[i] /= n;
   }
   function segPt(X, a, b, x, y, z) {
     const dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2], l = dx * dx + dy * dy + dz * dz || 1e-6;
     const t = clamp(((x - X[a]) * dx + (y - X[a + 1]) * dy + (z - X[a + 2]) * dz) / l, 0, 1);
-    return Math.hypot(x - X[a] - dx * t, y - X[a + 1] - dy * t, z - X[a + 2] - dz * t);
+    return hypot(x - X[a] - dx * t, y - X[a + 1] - dy * t, z - X[a + 2] - dz * t);
   }
   function segBox(ax, az, bx, bz, b, pad) {
     const x0 = b.x - b.w / 2 - pad, x1 = b.x + b.w / 2 + pad, z0 = b.z - b.d / 2 - pad, z1 = b.z + b.d / 2 + pad, dx = bx - ax, dz = bz - az; let t0 = 0, t1 = 1;
