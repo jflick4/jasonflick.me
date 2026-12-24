@@ -1,7 +1,7 @@
 // Hostile Takeover: drawing. Reads the simulation, never changes it.
 (function () {
   const T = THREE, M = MODELS, { HEAD, CHEST, HIP, HL, HR, FL, FR, TIP } = PART;
-  const TEAM = [0x2f6bff, 0xff4a36], SKIN = [0xf6cfa8, 0xe8b088, 0xc68658, 0x9a6038, 0x6e4227, 0xf9dcc0];
+  const TEAM = [0x2f6bff, 0xff4a36, 0x00a37a, 0x7a2fb0, 0x2a2c33, 0x2a2c33, 0x2a2c33, 0x2a2c33], SKIN = [0xf6cfa8, 0xe8b088, 0xc68658, 0x9a6038, 0x6e4227, 0xf9dcc0];
   const V = () => new T.Vector3(), _m = new T.Matrix4(), _c = new T.Color(), _s = V(), _q = new T.Quaternion();
   const mat = new T.MeshLambertMaterial({ vertexColors: true }), geos = {};
   const geo = (set, k) => geos[set + k] || (geos[set + k] = M.merge(M[set][k]));
@@ -75,6 +75,11 @@
     inst(g, m, n) { const q = new T.InstancedMesh(g, m, n); q.frustumCulled = false; q.count = 0; q.setColorAt(0, _c.setHex(0xffffff)); this.scene.add(q); return q; }
     resize() { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w / h < .8 ? 52 : 42; this.cam.updateProjectionMatrix(); }
 
+    // Colour the floor by who hires where.
+    split(n = 2, round = 0) {
+      const m = DATA.MAPS[this.mapId], G = this.half; if (G.key === n + ':' + round) return; G.key = n + ':' + round; for (const c of G.children) { c.geometry.dispose(); c.material.dispose(); } G.clear();
+      for (let t = 0; t < n; t++) { const q = DATA.zone(n, t, round), w = q.sx ? m.w / 2 - 1 : m.w, h = new T.Mesh(new T.PlaneGeometry(w, m.d / 2 - 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: TEAM[t], transparent: true, opacity: .2, depthWrite: false })); h.position.set(q.sx * (m.w / 4 + .5), .012, q.sz * (m.d / 4 + .5)); G.add(h); }
+    }
     setMap(id) {
       if (this.room) { this.scene.remove(this.room); this.room.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); if (o.material !== mat) o.material.dispose(); } }); }
       const m = DATA.MAPS[id], R = this.room = new T.Group(); this.mapId = id; this.scene.add(R);
@@ -85,7 +90,7 @@
       const lm = (o) => new T.MeshLambertMaterial(o), fl = new T.Mesh(new T.PlaneGeometry(m.w, m.d).rotateX(-Math.PI / 2), lm({ map: ft })); fl.receiveShadow = true; R.add(fl);
       // team halves and the line between them, shown while hiring
       this.half = new T.Group(); R.add(this.half);
-      for (const t of [0, 1]) { const h = new T.Mesh(new T.PlaneGeometry(m.w, m.d / 2 - 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: TEAM[t], transparent: true, opacity: .2, depthWrite: false })); h.position.set(0, .012, (t ? -1 : 1) * (m.d / 4 + .5)); this.half.add(h); }
+      this.split();
       if (m.walls) this.walls(R, m, id); else this.roof(R, m, lm);
       for (const b of m.boxes) { const q = new T.Mesh(M.merge(M.BOXES[b.k](b)), mat); q.position.set(b.x, 0, b.z); q.castShadow = true; q.receiveShadow = true; R.add(q); }
       this.bits.length = this.puffs.length = 0;
@@ -134,6 +139,7 @@
       }
       this.dome.count = 0;
       for (const u of sim.units) {
+        if (u.r && u.alive && u.atk !== 2 && !(u.down > 0)) { const s = Math.sin(u.yaw), c = Math.cos(u.yaw); p.set(u.x[6] + (s * .62 - c * .12) * u.s, .24 + Math.abs(Math.sin(u.phase)) * .05, u.x[8] + (c * .62 + s * .12) * u.s); q.setFromEuler(new T.Euler(u.phase * .8, u.yaw, 0, 'YXZ')); this.extra('football', 6).put(_m.compose(p, q, one.set(1.2, 1.2, 1.2))); } // dribbling
         if (u.canoe > 0 && u.alive) { p.set(u.x[6], .3, u.x[8]); q.setFromEuler(new T.Euler(0, u.yaw, Math.sin(sim.t * 14) * .1, 'YXZ')); this.extra('canoe', 4).put(_m.compose(p, q, one.set(1.15, 1.15, 1.15))); }
         if (u.shield > 0 && u.alive && this.dome.count < 4) { p.set(u.x[6], u.x[7] + .3 * u.s, u.x[8]); const k = 1.55 * u.s * (1 + Math.sin(sim.t * 9) * .02); this.dome.setMatrixAt(this.dome.count++, _m.compose(p, q.identity(), one.set(k, k, k))); this.dome.instanceMatrix.needsUpdate = true; }
         if (u.fly > 0) this.puff([u.x[6] + (Math.random() - .5), u.x[7], u.x[8] + (Math.random() - .5)], 1, 0xdfeef2, .4, 1.5);

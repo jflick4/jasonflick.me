@@ -37,7 +37,7 @@
     { id: 'compliance', dept: 'hr', name: 'Compliance officer', cost: 240, hp: 490, speed: 2.1, mass: 1.7, w: 'binder', L: .55, style: 'punch', range: 1.4, cd: 1.3, dmg: 19.7, knock: 6, perk: 'shield', hitFx: 'slow',
       look: { hair: 3, hc: 0x6e6e74, hat: 'glasses' }, desc: 'Blocks shots with a policy binder. Hits wrap you in red tape.',
       say: ['Section 4, paragraph 9!', 'That\'s a violation!', 'Read the handbook!'], ko: 'wrapped up in red tape' },
-    { id: 'mediator', dept: 'hr', name: 'Mediator', cost: 140, hp: 300, speed: 2.7, mass: 1, w: 'tissues', L: .3, style: 'throw', range: 9, cd: 1.3, dmg: 10.6, knock: 1.5, perk: 'heal', heal: 85,
+    { id: 'mediator', dept: 'hr', name: 'Mediator', cost: 170, hp: 300, speed: 2.7, mass: 1, w: 'tissues', L: .3, style: 'throw', range: 9, cd: 1.3, dmg: 10.6, knock: 1.5, perk: 'heal', heal: 50,
       shot: { kind: 'tissue', v: 11, r: .25, spread: .02 }, look: { hair: 2, hc: 0xe8d9b0, lite: .3 }, desc: 'Heals teammates with thrown tissue boxes. Barely fights.',
       say: ['I hear you.', 'Use your I-statements!', 'This is a safe space!'], ko: 'talked it out with' },
     { id: 'hrdirector', dept: 'hr', name: 'HR director', cost: 900, hp: 740, speed: 2.2, mass: 1.5, scale: 1.12, w: 'stamp', L: .5, style: 'throw', range: 10, cd: 1.25, dmg: 28, knock: 1,
@@ -118,7 +118,11 @@
     // The other legend: an answer to Craig. Tricks in sim.js under tycoon().
     { id: 'jason', dept: 'legend', name: 'Jason', secret: true, cost: 2400, hp: 1500, speed: 2.7, mass: 2.6, scale: 1.3, w: 'moneybag', L: .3, style: 'throw', range: 10.5, cd: 1.35, dmg: 50, knock: 8, perk: 'tycoon',
       shot: { kind: 'moneybag', v: 13, r: .28, spread: .03, boom: 2.2 }, look: { hair: 1, hc: 0x7a5a3a, hat: 'jason', beard: 1, plaid: 1, pants: 0x6b5a3c, gear: 'jason' }, desc: 'Throws money at everything. Hires help mid-fight, sets up camp, and arrives by canoe.',
-      say: ['Put it on my card!', 'I\'ll buy two!', 'Fresh air fixes this!', 'Canoe coming through!', 'What does it cost? Fine.', 'I brought snacks!'], ko: 'bought and re-wilded' });
+      say: ['Put it on my card!', 'I\'ll buy two!', 'Fresh air fixes this!', 'Canoe coming through!', 'What does it cost? Fine.', 'I brought snacks!'], ko: 'bought and re-wilded' },
+    // Plays for money, then plays with it. Tricks in sim.js under gambler().
+    { id: 'reed', dept: 'legend', name: 'Reed', secret: true, cost: 2400, hp: 1700, speed: 3.6, mass: 2.4, scale: 1.24, w: 'cards', L: .3, style: 'kick', range: 11, cd: 1.05, dmg: 60, knock: 7.5, perk: 'gambler',
+      shot: { kind: 'football', v: 17, r: .24, g: .55, spread: .025, chain: 4 }, look: { hair: 1, hc: 0x2f2018, hat: 'reed', lite: .04, pants: 0xf4f4ee, gear: 'reed' }, desc: 'Professional soccer player, enthusiastic gambler. His ball bounces from person to person, and he bets on everything.',
+      say: ['Top corner!', 'I like these odds!', 'Double or nothing!', 'Ref! REF!', 'Fifty bucks says I score.', 'Never bet against me.'], ko: 'nutmegged' });
 
   // kind decides how a box is drawn; w,d,h are its solid size.
   const MAPS = {
@@ -155,16 +159,22 @@
     { name: 'Cut the head off', map: 'boardroom', budget: 2300, brief: 'Take out the CFO. Nobody else on the org chart matters.', win: { target: 'cfo' }, foe: [['cfo', 0, -13, 1, 1], ['auditor', 0, -7, 2, 4], ['accountant', 0, -8.5, 4, 1.6], ['lawyer', 0, -11, 1, 6]] },
     { name: 'Hackathon', map: 'party', budget: 3000, brief: 'They have a 10x engineer. Shortly they will have four.', foe: [['tenx', 0, -8, 1, 5], ['senior', 0, -12, 2, 5], ['juniordev', 0, -6, 4, 2], ['qa', 0, -13, 2, 9]] },
     { name: 'Hostile takeover', map: 'rooftop', budget: 4600, brief: 'The CEO, the board and everyone they trust. Bring everybody.', foe: [['ceo', 0, -8, 1, 1], ['chairman', 0, -13, 1, 1], ['assistant', 0, -6, 2, 7], ['consultant', 0, -10, 1, 6], ['compliance', 0, -5.5, 2, 3]] },
-    { name: 'Super boss: Craig', map: 'serverroom', budget: 5000, boss: 'craig', win: { target: 'craig' }, brief: 'He adapts to whatever hits him most, so mix your team. Jason is yours to hire, under Legend.', hero: 'jason', foe: [['craig', 0, -8, 1, 1]] },
+    { name: 'Super boss: Craig', map: 'serverroom', budget: 5000, boss: 'craig', win: { target: 'craig' }, brief: 'He adapts to whatever hits him most, so mix your team. Jason and Reed are yours to hire, under Legend.', hero: ['jason', 'reed'], foe: [['craig', 0, -8, 1, 1]] },
   ];
 
   // Versus: first to three rounds. The server checks armies against this same file.
-  const VERSUS = { v: 2, wins: 3, max: 60, rounds: [['openplan', 1000], ['boardroom', 1500], ['rooftop', 2200], ['party', 3200], ['serverroom', 4500]] };
+  const VERSUS = { v: 3, seats: 4, wins: [0, 0, 3, 2, 2], max: [0, 0, 60, 40, 30], rounds: [['openplan', 1000], ['boardroom', 1500], ['rooftop', 2200], ['party', 3200], ['serverroom', 4500]] };
 
   const FEED = {
     fall: ['left the company, vertically', 'explored opportunities outside the building', 'took the fast elevator'],
   };
 
   const byId = {}; UNITS.forEach((u, i) => { u.i = i; u.scale = u.scale || 1; u.d = DEPTS.find(d => d.id === u.dept); byId[u.id] = u; });
-  root.DATA = { VERSUS, DEPTS, UNITS, MAPS, LEVELS, FEED, byId };
+  // Where each player hires. Two players get half the room each, three or four get a corner each: sz and sx are the signs
+  // of z and x there, sx 0 meaning the whole width. With three, one of them sits between the others, so that seat moves every round.
+  const zone = (n, seat, round) => { if (n < 3) return { sx: 0, sz: seat ? -1 : 1 }; const q = n === 3 ? (seat + round) % 3 : seat; return { sx: q === 1 || q === 2 ? 1 : -1, sz: q < 2 ? 1 : -1 }; };
+  const inZone = (q, x, z, gap) => z * q.sz >= gap && (!q.sx || x * q.sx >= gap);
+  // A draw is reported as winner 9, so that seats can be 0 to 3. A merger fights as team 4 + the seat that signed it.
+  const DRAW = 9, BOSS = 4, MERGERS = ['craig', 'jason', 'reed']; // who can come through the ceiling
+  root.DATA = { VERSUS, DEPTS, UNITS, MAPS, LEVELS, FEED, byId, zone, inZone, DRAW, BOSS, MERGERS };
 })(typeof window !== 'undefined' ? window : globalThis);

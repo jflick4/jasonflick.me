@@ -19,7 +19,8 @@
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
   class Sim {
-    constructor(mapId, seed = 1) {
+    constructor(mapId, seed = 1, sides = 2) {
+      this.sides = sides; this.deals = []; this.n = 0; // deals: corporate mergers, {t: step it lands on, by: seat, who: unit id}
       this.mapId = mapId; this.map = MAPS[mapId]; this.units = []; this.shots = []; this.zones = []; this.drones = []; this.props = [];
       this.t = 0; this.seed = seed; this.uid = 1; this.running = false; this.over = null; this.win = null; this.events = [];
       for (const [k, x, z] of this.map.props) this.addProp(k, x, z);
@@ -35,12 +36,13 @@
 
     add(id, team, x, z) {
       const T = byId[id], s = T.scale, u = {
-        id: this.uid++, T, team, s, hp: T.hp, max: T.hp, alive: true, mus: 1, down: 0, yaw: team ? 0 : Math.PI, f: [0, 0, team ? 1 : -1],
+        id: this.uid++, T, team, s, hp: T.hp, max: T.hp, alive: true, mus: 1, down: 0, yaw: this.sides < 3 && team < 2 ? (team ? 0 : Math.PI) : z > 0 ? Math.PI : 0, f: [0, 0, team ? 1 : -1],
         x: new Float64Array(24), p: new Float64Array(24), o: new Float64Array(24), W: [1.2, .6, .5, 2.2, 2.2, 1.4, 1.4, 2.4],
         phase: this.rnd() * 6.28, seedf: this.rnd() * 100, tgt: null, think: this.rnd() * .3, cd: this.rnd() * .5, perk: (T.perkCd || 0) * (.25 + this.rnd() * .3),
         atk: 0, atkT: 0, hitset: null, burst: T.burst || 0, slow: 0, freeze: 0, sleep: 0, stun: 0, mark: 0, buff: 0, bugs: 0, slip: 0, charge: 0, fireT: 0, still: 0, asleep: false,
         kills: 0, dealt: 0, forks: 0, way: null, ctrl: null, skin: Math.floor(this.rnd() * 6), born: this.t, home: [x, z], speedNow: 0,
       };
+      if (T.perk === 'gambler') u.r = { tackleT: 2.5, betT: 3.5, hot: 0 };
       if (T.perk === 'tycoon') u.j = { hireT: 3, campT: 5, canoeT: 2, hired: 0 };
       this.pose(u, x, z); this.units.push(u);
       if (T.perk === 'gadgets') u.g = { log: {}, patch: null, patchT: 5, wallT: 4, jetT: 6, waveT: 2, drones: false, undone: false, shots: 0 };
@@ -119,9 +121,9 @@
     }
 
     // ---- main step
-    start() { this.running = true; this.t = 0; for (const u of this.units) u.born = 0; }
+    start() { this.running = true; this.t = 0; this.n = 0; for (const u of this.units) u.born = 0; }
     step() {
-      const { units } = this; if (this.running) this.t += DT;
+      const { units } = this; if (this.running) { this.t += DT; if (!this.over) for (const d of this.deals) if (d.t === this.n) this.merger(d); this.n++; }
       for (const u of units) { u.o.set(u.x); if (u.asleep) continue; if (u.alive) { if (this.running) this.brain(u); this.drive(u); } }
       for (const u of units) if (!u.asleep) this.integrate(u);
       this.collideUnits();
@@ -132,15 +134,28 @@
       if (this.running && !this.over) this.judge();
     }
     judge() {
-      const live = [0, 0], hp = [0, 0]; let tgt = false;
+      const live = [0, 0, 0, 0, 0, 0, 0, 0], hp = live.slice(); let tgt = false, left = 0, top = 0;
       for (const u of this.units) if (u.alive) { live[u.team]++; hp[u.team] += u.hp; if (this.win && this.win.target === u.T.id && u.team) tgt = true; }
-      const w = this.win; let r = null;
-      if (!live[0] && !live[1]) r = 'draw'; else if (!live[1]) r = 0; else if (!live[0]) r = 1;
-      else if (w && w.survive && this.t >= w.survive) r = 0;
+      const w = this.win; let r = null; for (let t = 0; t < this.sides; t++) { if (live[t]) { left++; r = t; } if (hp[t] > hp[top]) top = t; }
+      if (!left) r = 'draw'; else if (left > 1) r = null; // the last company standing wins, whatever the merger is still up to
+      if (r !== null || !left) { } else if (w && w.survive && this.t >= w.survive) r = 0;
       else if (w && w.target && !tgt) r = 0;
-      else if (this.t > 150) { r = hp[0] >= hp[1] ? 0 : 1; this.timeout = true; }
+      else if (this.t > 150) { r = top; this.timeout = true; }
       // over.sum is a fingerprint of the final pose: two phones that disagree on it have drifted apart
       if (r !== null) { let sum = 0; for (const u of this.units) for (let i = 0; i < 24; i++) sum = (sum * 31 + u.x[i] * 1e3) % 1e9; this.over = { winner: r, sum }; for (const u of this.units) { u.atk = 0; u.ctrl = null; } this.emit('over', r); }
+    }
+
+    // ---- corporate merger: a legend drops through the ceiling and fights every company, sized to how much was hired
+    merger(d) {
+      const T = byId[d.who], m = this.map; let paid = 0; for (const u of this.units) if (u.team < this.sides && !u.clone) paid += u.T.cost;
+      const k = d.who === 'craig' ? clamp(paid / 9000, .3, 1.1) : d.who === 'reed' ? clamp(paid / 6400, .4, 1.3) : clamp(paid / 5000, .5, 1.6); let best = [0, 0], bq = -1;
+      for (const [x, z] of [[0, 0], [3.4, 0], [-3.4, 0], [0, 3.6], [0, -3.6], [3, 5.5], [-3, -5.5]]) {
+        if (m.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + .9 && Math.abs(z - b.z) < b.d / 2 + .9)) continue;
+        let q = 9; for (const v of this.units) if (v.alive && v.team > 3) q = Math.min(q, hypot(v.x[6] - x, v.x[8] - z)); if (q > bq) { bq = q; best = [x, z]; }
+      }
+      const u = this.add(d.who, 4 + d.by, best[0], best[1]); u.T = { ...T, dmg: T.dmg * k }; u.hp = u.max = Math.round(T.hp * k); u.arrive = 2.5; u.yaw = this.rnd() * TAU; this.pose(u, best[0], best[1]);
+      for (const A of [u.x, u.p, u.o]) for (let i = 1; i < 24; i += 3) A[i] += 9;
+      this.emit('merger', u, d.by);
     }
 
     // ---- Craig. Each gadget is a small rule, and together they punish one-trick armies.
@@ -181,6 +196,18 @@
         const v = this.add(id, u.team, x, z); v.clone = true; v.yaw = u.yaw; this.pose(v, x, z); j.hireT = 5; this.emit('hired', v); this.trick(u, 'hired a ' + v.T.name.toLowerCase() + ' on the spot.', 'hire');
       } else if (j.campT <= 0 && this.units.some(v => v.alive && v.team === u.team && v.hp < v.max * .8 && this.dist(u, v) < 6)) { j.campT = 13; this.zones.push({ k: 'camp', x: X[6] - sin(u.yaw) * .9, z: X[8] - cos(u.yaw) * .9, r: 3.2, team: u.team, t: 7, by: u }); this.trick(u, 'set up camp. Everyone nearby recovers.', 'camp'); }
     }
+    // ---- Reed. Slides in, kicks a ball that bounces between people, and bets on himself every few seconds. The odds are real.
+    gambler(u, tg, d) {
+      const r = u.r; r.tackleT -= DT; r.betT -= DT; if (!tg) return;
+      if (r.tackleT <= 0 && d > 2 && d < 7 && !u.way) { r.tackleT = 8; u.charge = .7; u.hitset = new Set(); u.atk = 0; this.trick(u, 'went in with a slide tackle. No card.', 'tackle'); }
+      else if (r.betT <= 0 && d < 14 && !u.atk) {
+        r.betT = 6.5; const x = this.rnd();
+        if (x < .3) { u.hp = Math.min(u.max, u.hp + u.max * .22); u.buff = 5; this.trick(u, 'put it all on black. Jackpot.', 'jackpot'); }
+        else if (x < .6) { r.hot = 2; this.trick(u, 'called double or nothing. Double.', 'double'); }
+        else if (x < .82) { r.hot = 0; for (const f of [-.28, 0, .28]) this.fire(u, tg, f); this.trick(u, 'bet on a hat-trick, and is taking all three at once.', 'double'); }
+        else { u.down = 1.7; this.push(u, 0, 4.5, 0, CHEST, 1.6); this.trick(u, 'lost the bet, and is on the floor holding his shin.', 'bust'); }
+      }
+    }
     quake(u, r, dmg, knock) {
       const X = u.x; this.emit('slam', [X[6], 0, X[8]], r);
       for (const v of this.foes(u)) { const dx = v.x[3] - X[3], dz = v.x[5] - X[5], q = hypot(dx, dz) || 1; if (q < r) { this.push(v, dx / q * knock, knock * .75, dz / q * knock); this.hurt(v, dmg, u); } }
@@ -199,6 +226,7 @@
     // ---- decision making
     brain(u) {
       const T = u.T, X = u.x;
+      if (u.arrive > 0) { u.arrive -= DT; u.mvx = u.mvz = 0; u.atk = 0; if (X[7] < LEG * u.s * 1.25 || u.arrive <= 0) { u.arrive = 0; this.quake(u, 3.6, 24, 7); } return; }
       for (const k of ['slow', 'freeze', 'sleep', 'stun', 'mark', 'buff', 'slip', 'charge', 'canoe']) if (u[k] > 0) u[k] = Math.max(0, u[k] - DT);
       if (u.bugs > 0) { u.bugs -= DT; this.hurt(u, 9 * DT, u.bugBy); if (!u.alive) return; }
       if (u.fireT > 0) {
@@ -222,6 +250,7 @@
       if (tg) { dx = tg.x[3] - X[6]; dz = tg.x[5] - X[8]; d = hypot(dx, dz) || .01; }
       if (u.g) { this.gadgets(u, tg); if (u.fly > 0) return; }
       if (u.j) this.tycoon(u, tg, d);
+      if (u.r) this.gambler(u, tg, d);
       const reach = T.range + (tg && !T.shot ? (tg.s - 1) * .25 : 0);
 
       if (u.ctrl) {
@@ -287,7 +316,7 @@
       } else u.atk = 0;
     }
     fire(u, tg, fan = 0) {
-      const T = u.T, S = T.shot, X = u.x, muzzle = T.style === 'gun' ? TIP : HR; let x = X[muzzle * 3], y = X[muzzle * 3 + 1], z = X[muzzle * 3 + 2];
+      let T = u.T; const S = T.shot, X = u.x, muzzle = T.style === 'gun' ? TIP : T.style === 'kick' ? FR : HR; let x = X[muzzle * 3], y = X[muzzle * 3 + 1], z = X[muzzle * 3 + 2];
       if (T.style !== 'gun') y += .15;
       const fx = sin(u.yaw), fz = cos(u.yaw), heal = T.perk === 'heal' && tg && tg.team === u.team;
       let tx, ty, tz; const useT = tg && (!u.ctrl || (sin(u.yaw) * (tg.x[3] - x) + cos(u.yaw) * (tg.x[5] - z)) > 0);
@@ -297,6 +326,7 @@
       } else { tx = x + fx * 9; ty = 1.1; tz = z + fz * 9; }
       let dx = tx - x, dz = tz - z; const h = hypot(dx, dz) || .1, g = 13 * (S.g ?? 1), t = h / S.v;
       const a = atan2(dx, dz) + fan + (this.rnd() - .5) * 2 * S.spread, vy = (ty - y) / t + .5 * g * t + (this.rnd() - .5) * S.spread * S.v * .5;
+      if (u.r && u.r.hot > 0) { u.r.hot--; T = { ...T, dmg: T.dmg * 2, knock: T.knock * 1.35 }; }
       this.shots.push({ k: S.kind, S, T, src: u, team: u.team, heal, x: [x, y, z], o: [x, y, z], v: [sin(a) * S.v, vy, cos(a) * S.v], g, r: S.r, life: 4, spin: this.rnd() * 6, fuse: S.fuse || 0, hit: null });
       this.emit('fire', u, S.kind);
       if (T.style === 'gun') { const k = T.burst ? .35 : 2.4; this.recoil(u, k); }
@@ -373,6 +403,7 @@
       if (sup) for (let q = 0; q < 2; q++) {
         const i = q ? FR : FL, sd = (q ? .14 : -.14) * s, ph = u.phase + (q ? Math.PI : 0), st = cos(ph) * .42 * run * s, mv = sp > .1 ? 1 / sp : 0;
         const lx = sp > .1 ? mvx * mv : fx, lz = sp > .1 ? mvz * mv : fz;
+        if (T.style === 'kick' && q && u.atk) { const f = u.atk === 1 ? -.55 : .85; pull(i, hx + rx * sd + fx * f * s, g + (u.atk === 1 ? .3 : .55) * s, hz + rz * sd + fz * f * s, .4, .4); continue; }
         pull(i, hx + rx * sd + lx * st, fly ? hy - .78 * s : g + .06 * s + Math.max(0, -sin(ph)) * .34 * run * s, hz + rz * sd + lz * st, .3, .35);
       }
       // hands and weapon, in body space: right, up, forward
@@ -514,6 +545,10 @@
           else if (p.S.fx) this.applyFx(p.S.fx, v, p.src);
           this.emit('hit', x.slice(), T.dmg, p.src, p.k); v.lastHit = p.src;
           this.hurt(v, T.dmg * (.85 + this.rnd() * .3) * (i === HEAD ? 1.3 : 1), p.src);
+          if (p.S.chain && (p.n = (p.n || 0) + 1) < p.S.chain) { // off one person and on to the next
+            (p.hit = p.hit || new Set()).add(v); let nt = null, m = 7; for (const e of this.units) if (e.alive && e.team !== p.team && !p.hit.has(e)) { const q = hypot(e.x[3] - x[0], e.x[5] - x[2]); if (q < m) { m = q; nt = e; } }
+            if (!nt) return true; const sp = 13, t = Math.max(.12, m / sp); p.v = [(nt.x[3] - x[0]) / t, (nt.x[4] - x[1]) / t + .5 * p.g * t, (nt.x[5] - x[2]) / t]; p.life = 2; this.emit('squeak', x.slice()); return false;
+          }
           if (p.S.pierce) { (p.hit = p.hit || new Set()).add(v); p.v[0] *= .82; p.v[2] *= .82; return false; }
           return true;
         }

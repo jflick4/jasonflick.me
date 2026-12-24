@@ -36,18 +36,20 @@
 <section id="versus">
   <header><button class="back" id="v-back">Back</button><h2>Play a friend</h2></header>
   <div id="v-start">
-    <p>Each of you hires in secret on the same budget, then you both watch the same fight. First to three rounds wins.</p>
+    <p>Everyone hires in secret on the same budget, then you all watch the same fight.</p>
     <label for="v-name">Your name</label><input id="v-name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false">
+    <div id="v-size" role="group" aria-label="How many players"><button data-n="2" aria-pressed="true">2 players</button><button data-n="3" aria-pressed="false">3</button><button data-n="4" aria-pressed="false">4</button></div>
     <button id="v-host" class="main">Start a match</button>
     <button id="v-last">Read your last review</button>
     <label for="v-code">Or join with a code</label><div class="row"><input id="v-code" maxlength="5" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcde"><button id="v-join" class="main alt">Join</button></div>
   </div>
   <div id="v-wait">
-    <p>Send this to your opponent. The match starts when they open it.</p>
+    <p>Send this to your friends. The match starts when everyone has joined.</p>
     <b id="v-big"></b>
     <button id="v-share" class="main">Send invite link</button>
     <span id="v-link"></span>
     <p id="v-status">Waiting for them to join…</p>
+    <button id="v-begin" style="display:none"></button>
   </div>
   <p id="v-error" role="alert"></p>
 </section>
@@ -79,12 +81,14 @@
     <div id="mid"></div>
     <div class="side red"><span id="team1">Disrupt LLC</span><b id="n1"></b></div>
     <div id="bar"><i></i></div>
+    <div id="many"></div>
   </header>
   <div id="trick" role="status"></div>
   <ul id="feed"></ul>
   <div id="who"><div><b id="wname"></b><span id="wtext"></span><div id="whp"><i></i></div></div><button id="b-control" class="main">Take control</button><button id="b-unpick" aria-label="Deselect">Close</button></div>
   <div id="bctl">
     <button id="b-edit">Back to hiring</button>
+    <button id="b-merge" class="main">Corporate merger</button>
     <button id="b-pause" aria-pressed="false">Pause</button>
     <button id="b-slow" aria-pressed="false">Slow-mo</button>
     <button id="b-sound" aria-pressed="true">Sound</button>
