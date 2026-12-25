@@ -21,7 +21,7 @@ It owes a lot to Totally Accurate Battle Simulator. This is an office version of
 
 ## Ways to play
 
-**Campaign.** Eleven levels, from a small team dispute to a final boss called Craig, who learns what you hired and patches himself against it.
+**Campaign.** Thirty-two levels, from a parking space dispute to a final boss called Craig. You start with interns, and each level you win unlocks somebody new to hire, introduced one at a time so you learn what they all do. Craig learns what you hired and patches himself against it.
 
 **Play a friend.** Two to four players, joined by a link. Everyone hires in secret on the same budget, then you all watch the same fight. Once a match, each of you can sign a corporate merger, which drops a legend into the room to fight everybody, including you.
 

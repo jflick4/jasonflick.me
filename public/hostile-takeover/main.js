@@ -6,9 +6,15 @@
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ht-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('ht-' + k, JSON.stringify(v)); } catch (e) { } } };
   let view; try { view = new View($('view')); } catch (e) { $('loading').textContent = 'This game needs WebGL, and this browser did not provide it.'; throw e; }
 
-  const S = { size: 2, stake: 0, room: null, drove: false, turn: null, turned: null, asked: false, doubled: '', hold: false, filed: false, ff: null, screen: 'title', mode: 'demo', side: 0, clash: null, vs: null, seed: 0, level: 0, map: 'openplan', army: [], undo: [], pick: 'intern', dept: 'bullpen', erase: false, squad: false, speed: 1, paused: false, slow: false, sel: null, drive: false, done: store.get('done', []) };
+  const S = { size: 2, stake: 0, room: null, drove: false, turn: null, turned: null, asked: false, doubled: '', hold: false, filed: false, ff: null, screen: 'title', mode: 'demo', side: 0, clash: null, vs: null, seed: 0, level: 0, map: 'openplan', army: [], undo: [], pick: 'intern', dept: 'bullpen', erase: false, squad: false, speed: 1, paused: false, slow: false, sel: null, drive: false, done: [], open: 0, lost: {} };
   const MENU = new Set(['title', 'levels', 'versus', 'records', 'cup']); // the office carries on quietly behind these
   let sim, acc = 0, demoT = 0, overT = 0, endShown = false, pics = {};
+  // ---- campaign progress: the levels won (by id), how far the campaign is open, and which hires have been introduced
+  const lvl = id => LEVELS.findIndex(L => L.id === id), top = () => LEVELS.length - 1;
+  S.done = store.get('won', null) || store.get('done', []).map(i => DATA.OLD_LEVELS[i]).filter(Boolean);
+  const unlock = i => { S.open = Math.min(top(), Math.max(S.open, i)); store.set('open', S.open); };
+  S.open = store.get('open', 0); unlock(Math.max(0, ...S.done.map(id => lvl(id) + 1)));
+  const hired = u => u.id === 'craig' ? S.done.includes('craig') : LEVELS.some((L, i) => i <= S.open && L.hire === u.id);
   const enemyArmy = L => { const out = []; for (const [id, x, z, n, sp] of L.foe) { const per = 8, rows = Math.ceil(n / per); for (let i = 0; i < n; i++) { const r = Math.floor(i / per), c = r === rows - 1 ? n - r * per : per; out.push([id, 1, x + ((i % per) - (c - 1) / 2) * sp, z - r * 1.7]); } } return out; };
 
   const on = (id, f) => $(id).addEventListener('click', () => { SFX.unlock(); SFX.play('tap'); f(); });
@@ -23,12 +29,22 @@
   }
   function home() { Versus.leave(); S.clash = S.vs = null; body.classList.remove('locked'); if (location.hash) history.replaceState(null, '', location.pathname); S.mode = 'demo'; go('title'); demo(); }
   function demo() { S.map = pickOne(['openplan', 'party', 'boardroom']); S.army = randomArmy(3200, 0).concat(randomArmy(3200, 1)); S.clash = null; build(true); demoT = 0; Object.assign(view.look, { x: 0, y: 0, z: 0, dist: innerWidth < innerHeight ? 21 : 19, pitch: .42 }); }
-  function levels() { S.mode = 'demo'; go('levels'); $('levellist').innerHTML = LEVELS.map((L, i) => `<li><button data-l="${i}"${L.boss ? ' class="boss"' : ''}><b>${L.name}</b><i>${money(L.budget)}</i><span>${L.brief}</span>${S.done.includes(i) ? '<em>Won</em>' : ''}</button></li>`).join(''); }
+  function levels() {
+    S.mode = 'demo'; go('levels'); const n = LEVELS.filter((L, i) => L.hire && i <= S.open).length, all = LEVELS.filter(L => L.hire).length; $('levelnote').textContent = n < all ? `${n} of ${all} hires unlocked. Win a level to meet the next one.` : 'Everybody is hired. Now use them.';
+    $('levellist').innerHTML = LEVELS.map((L, i) => { const shut = i > S.open, u = byId[L.hire || 'craig']; return `<li><button data-l="${i}" class="${L.boss ? 'boss' : ''}${shut ? ' shut' : ''}${i === S.open && !S.done.includes(L.id) ? ' now' : ''}"${shut ? ' disabled' : ''}>${pics[u.id] ? `<img alt="" src="${pics[u.id]}">` : '<u></u>'}<b>${i + 1}. ${L.name}</b><i>${shut ? 'Locked' : S.done.includes(L.id) ? 'Won' : money(L.budget)}</i><span>${shut ? (L.hire ? `Somebody new from ${u.d.id === 'legend' ? 'the legends' : u.d.name}.` : 'The final boss.') : L.hire ? `<strong>${u.name}.</strong> ${L.brief}` : L.brief}</span></button></li>`; }).join('');
+    const now = $('levellist').querySelector('.now'); if (now) now.scrollIntoView({ block: 'center' });
+  }
   function setup(mode, i) {
     S.mode = mode; S.side = 0; S.clash = null; S.undo = []; S.erase = false; S.paused = false;
-    if (mode === 'campaign') { S.level = i; S.map = LEVELS[i].map; S.army = store.get('army' + i, []); } else { const s = store.get('sandbox', null); if (s && MAPS[s.map]) { S.map = s.map; S.army = s.army.filter(a => byId[a[0]]); } else { S.map = 'openplan'; S.army = starter(); } }
-    $('setup').className = mode; enterSetup();
+    if (mode === 'campaign') { S.level = i; S.map = LEVELS[i].map; const L = LEVELS[i], old = DATA.OLD_LEVELS.indexOf(L.id); S.army = (store.get('army-' + L.id, null) || (old < 0 ? [] : store.get('army' + old, []))).filter(a => byId[a[0]] && allowed(byId[a[0]])); if (L.hire) { S.pick = L.hire; S.dept = byId[L.hire].dept; } } else { const s = store.get('sandbox', null); if (s && MAPS[s.map]) { S.map = s.map; S.army = s.army.filter(a => byId[a[0]]); } else { S.map = 'openplan'; S.army = starter(); } }
+    $('setup').className = mode; enterSetup(); if (mode === 'campaign') meet(LEVELS[i]);
   }
+  // Introduce a new hire the first time their level is opened.
+  function meet(L) {
+    const u = byId[L.hire], met = store.get('met', []); if (!u || met.includes(u.id)) return; store.set('met', met.concat(u.id));
+    $('meet-pic').src = pics[u.id] || ''; $('meet-dept').textContent = `New hire, ${u.d.name}`; $('meet-name').textContent = u.name; $('meet-desc').textContent = u.desc; $('meet-tip').textContent = L.tip; $('meet').className = 'on'; $('meet-go').focus(); SFX.play('go');
+  }
+  on('meet-go', () => { $('meet').className = ''; });
   const starter = () => [...[-4, -2, 0, 2, 4].flatMap(x => [['juniordev', 0, x, 6.5], ['social', 1, x, -6.5]]), ['senior', 0, -3, 10], ['senior', 0, 3, 10], ['designer', 1, -4, -10], ['designer', 1, 4, -10], ['influencer', 1, 0, -8.5], ['tenx', 0, 0, 8.5]];
   // Who hires where. Alone or against one friend it is half the room each; with three or four players, a corner each.
   const seats = () => S.vs ? S.vs.names.length : 2, zoneOf = t => DATA.zone(seats(), t, S.vs ? S.vs.round : 0);
@@ -61,9 +77,9 @@
 
   // ---- armies
   const budget = () => S.mode === 'versus' ? S.vs.budget : S.mode === 'cup' ? S.room.budget : LEVELS[S.level].budget;
-  const allowed = u => u.helper ? false : !u.secret || S.mode === 'sandbox' || S.mode === 'campaign' && (LEVELS[S.level].hero || []).includes(u.id);
+  const allowed = u => u.helper ? false : S.mode === 'campaign' ? hired(u) : !u.secret || S.mode === 'sandbox';
   const cost = t => S.army.reduce((n, a) => n + (a[1] === t ? byId[a[0]].cost : 0), 0);
-  function save() { if (S.mode === 'campaign') store.set('army' + S.level, S.army); else if (S.mode === 'versus') store.set('vs', S.army); else if (S.mode === 'sandbox') store.set('sandbox', { map: S.map, army: S.army }); }
+  function save() { if (S.mode === 'campaign') store.set('army-' + LEVELS[S.level].id, S.army); else if (S.mode === 'versus') store.set('vs', S.army); else if (S.mode === 'sandbox') store.set('sandbox', { map: S.map, army: S.army }); }
   const canStand = (x, z, s) => { const m = MAPS[S.map]; if (Math.abs(x) > m.w / 2 - .5 * s || Math.abs(z) > m.d / 2 - .5 * s || Math.abs(z) < 1.2 || seats() > 2 && Math.abs(x) < 1.2) return false; return !m.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + .3 * s && Math.abs(z - b.z) < b.d / 2 + .3 * s) && !sim.units.some(u => Math.hypot(u.home[0] - x, u.home[1] - z) < .36 * (u.s + s)); };
   function hire(x, z, quiet) {
     const U = byId[S.pick], t = ownerAt(x, z); if (t < 0 || S.mode !== 'sandbox' && t !== S.side) { if (!quiet) { toast(t < 0 ? 'Nobody rents that corner' : seats() > 2 ? `That is ${S.vs.names[t]}'s corner` : 'That side is theirs'); SFX.play('no'); } return false; }
@@ -77,7 +93,7 @@
   }
   function fireUnit(u) { if (S.mode !== 'sandbox' && u.team !== S.side) return; const i = S.army.indexOf(u.src); if (i < 0) return; S.undo.push(S.army.slice()); S.army.splice(i, 1); sim.units.splice(sim.units.indexOf(u), 1); view.puff([u.x[3], 1, u.x[5]], 8, 0xffffff, .45, 2); SFX.play('erase'); refresh(); }
   function randomArmy(budget, team) {
-    const out = [], m = MAPS[S.map], q = S.mode === 'versus' ? zoneOf(team) : { sx: 0, sz: team ? -1 : 1 }, pool = UNITS.filter(u => !u.secret && u.cost <= budget * .45).sort(() => Math.random() - .5).slice(0, 5); let left = budget, n = 0, guard = 0;
+    const out = [], m = MAPS[S.map], q = S.mode === 'versus' ? zoneOf(team) : { sx: 0, sz: team ? -1 : 1 }, pool = UNITS.filter(u => (S.mode === 'campaign' ? hired(u) : !u.secret) && u.cost <= budget * .45).sort(() => Math.random() - .5).slice(0, 5); let left = budget, n = 0, guard = 0;
     while (guard++ < 300 && n < 26) { const U = pickOne(pool); if (U.cost > left) { if (!pool.some(p => p.cost <= left)) break; continue; } const sh = !!U.shot; for (let k = 0; k < 12; k++) { const x = q.sx ? q.sx * (1.6 + Math.random() * (m.w / 2 - 2.6)) : (Math.random() - .5) * (m.w - 6), z = q.sz * (sh ? 8.5 + Math.random() * 4 : 4.5 + Math.random() * 4); if (out.some(o => Math.hypot(o[2] - x, o[3] - z) < .8 * U.scale + .3) || m.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + .6 && Math.abs(z - b.z) < b.d / 2 + .6)) continue; out.push([U.id, team, +x.toFixed(2), +z.toFixed(2)]); left -= U.cost; n++; break; } }
     return out;
   }
@@ -85,7 +101,7 @@
   // ---- hiring panel
   function cards() {
     if (!allowed(byId[S.pick]) || byId[S.pick].dept !== S.dept) { if (!UNITS.some(u => u.dept === S.dept && allowed(u))) S.dept = 'bullpen'; S.pick = UNITS.find(u => u.dept === S.dept && allowed(u)).id; }
-    $('tabs').innerHTML = DEPTS.filter(d => UNITS.some(u => u.dept === d.id && allowed(u))).map(d => `<button data-d="${d.id}" aria-pressed="${d.id === S.dept}">${d.name}</button>`).join('');
+    $('tabs').innerHTML = DEPTS.filter(d => UNITS.some(u => u.dept === d.id && allowed(u))).map(d => `<button data-d="${d.id}" aria-pressed="${d.id === S.dept}">${d.name}</button>`).join(''); { const t = $('tabs').querySelector('[aria-pressed=true]'); if (t) $('tabs').scrollLeft = t.offsetLeft - $('tabs').offsetLeft - 40; }
     $('cards').innerHTML = UNITS.filter(u => u.dept === S.dept && allowed(u)).map(u => `<button data-u="${u.id}" aria-pressed="${u.id === S.pick}">${pics[u.id] ? `<img alt="" src="${pics[u.id]}">` : '<i class="ph"></i>'}<span>${u.name}</span><b>${money(u.cost)}</b></button>`).join(''); info();
   }
   function info() { const u = byId[S.pick]; $('unitinfo').innerHTML = `<span><b>${u.name}.</b> ${u.desc}</span>`; }
@@ -120,7 +136,7 @@
       else if (k === 'splat') { view.burst(a, 16, [0x2c3b16, 0x4d8a2a, 0x7a3a1a, 0xbfe8d4], 4, .09, 4); p('poof'); } else if (k === 'poof') { view.puff(a, 12, 0x9fefff, .6, 2.5); p('poof'); }
       else if (k === 'perk') { say(a, b === 'allhands'); if (b === 'flash') { const q = [a.x[21], a.x[22], a.x[23]]; view.puff(q, 14, 0xfffbe0, .8, 5); view.ring(at(a), 5.4, 0xfff6c0); p('flash'); } if (b === 'bore') { view.ring(at(a), 5.2, 0xc9b6ff); p('zzz'); } if (b === 'puddle') p('slip'); }
       else if (k === 'fx') { const q = at(a); q[1] += .5; if (b === 'heal') { view.burst(q, 7, [0x7fe0a0, 0xffffff], 2, .14, 4); p('heal'); } if (b === 'tape') view.burst(q, 6, [0xe02f1c], 2, .2); if (b === 'freeze') { view.puff(q, 5, 0xbfeaff, .4); p('stamp'); } if (b === 'slip') { view.burst(q, 4, [0xff7eb6], 2, .2); p('stamp'); } if (b === 'slipup') p('slip'); if (b === 'zzz') view.puff(q, 3, 0xc9b6ff, .3, .6); if (b === 'buff') view.burst(q, 5, [0xffd84d], 2, .14, 4); if (b === 'mark') view.burst(q, 5, [0xff4a36], 2, .12); }
-      else if (k === 'trick') { if (!quiet) { $('trick').textContent = a.T.name + ' ' + b; $('trick').className = 'on t' + (a.T.id === 'craig' ? 1 : 0); clearTimeout(trickT); trickT = setTimeout(() => $('trick').className = '', 2300); } say(a, true); if (c === 'wall') p('flash'); if (c === 'undo') { view.ring(at(a), 6, 0xc6f135); p('fired'); } if (c === 'patch') p('stamp'); if (c === 'jets' || c === 'canoe' || c === 'tractor') p('slip'); if (c === 'bots' || c === 'update') { p('squeak'); view.burst(at(a), 14, [0xb4c0c9, 0xffd84d, 0x3fbf6a], 5, .16, 6); } if (c === 'hire') { p('cash'); view.burst(at(a), 16, [0x6fcf7c, 0xffd84d], 5, .2, 6); } if (c === 'drones' || c === 'bust') p('squeak'); if (c === 'tackle') p('slip'); if (c === 'jackpot' || c === 'double') { p('cash'); view.burst(at(a), 22, [0xffd84d, 0xffc400, 0xfff2b0], 6, .16, 6); } }
+      else if (k === 'trick') { if (!quiet) { $('trick').textContent = a.T.name + ' ' + b.replace(/ a (?=[aeiou])/, ' an '); $('trick').className = 'on t' + (a.T.id === 'craig' ? 1 : 0); clearTimeout(trickT); trickT = setTimeout(() => $('trick').className = '', 2300); } say(a, true); if (c === 'wall') p('flash'); if (c === 'undo') { view.ring(at(a), 6, 0xc6f135); p('fired'); } if (c === 'patch') p('stamp'); if (c === 'jets' || c === 'canoe' || c === 'tractor') p('slip'); if (c === 'bots' || c === 'update') { p('squeak'); view.burst(at(a), 14, [0xb4c0c9, 0xffd84d, 0x3fbf6a], 5, .16, 6); } if (c === 'hire') { p('cash'); view.burst(at(a), 16, [0x6fcf7c, 0xffd84d], 5, .2, 6); } if (c === 'drones' || c === 'bust') p('squeak'); if (c === 'tackle') p('slip'); if (c === 'jackpot' || c === 'double') { p('cash'); view.burst(at(a), 22, [0xffd84d, 0xffc400, 0xfff2b0], 6, .16, 6); } }
       else if (k === 'merger') { view.puff(at(a), 20, 0xe9dcc3, 1, 6); if (!quiet) { const nm = S.vs ? S.vs.names[b] : 'Somebody'; $('trick').textContent = `${nm} signed a corporate merger. ${a.T.name} fights everyone now.`; $('trick').className = 'on tm'; clearTimeout(trickT); trickT = setTimeout(() => $('trick').className = '', 3200); say(a, true); p('win'); if (!calm) view.kick(.3); } }
       else if (k === 'hired') view.puff(at(a), 8, 0xffffff, .5, 2);
       else if (k === 'over') { overT = .001; if (S.clash && !S.filed && !filing) file(); for (let i = 0; i < 6; i++) view.burst([(Math.random() - .5) * 14, 6 + Math.random() * 2, (Math.random() - .5) * 14], 22, [0xffd84d, 0x2f6bff, 0xff4a36, 0xffffff, 0x37c26b], 5, .2, 3); if (!quiet) p(a === S.side || S.mode === 'sandbox' ? 'win' : 'lose'); }
@@ -142,9 +158,11 @@
     $('rhead').textContent = r === 'draw' ? 'Everyone lost' : c ? (r === 0 ? 'Deal closed' : 'You\'re fired') : (r === 0 ? 'Synergy wins' : 'Disrupt wins');
     $('rtext').textContent = r === 'draw' ? 'The building is available to rent.' : sim.timeout ? 'The meeting ran over, so the healthier company takes it.' : c ? (r === 0 ? (sim.win && sim.win.survive ? 'It is 5 o\'clock. Everybody go home.' : 'The office is yours, including the parking space.') : 'Rethink the org chart and try again.') : 'The other company has been absorbed.';
     $('rstats').innerHTML = `<dt>Employee of the month</dt><dd>${best.T.name}, ${best.kills} let go</dd><dt>Severance owed</dt><dd>${money(sev)}</dd><dt>Meeting length</dt><dd>${Math.round(sim.t)} seconds</dd>`;
-    if (c && r === 0 && !S.done.includes(S.level)) { S.done.push(S.level); store.set('done', S.done); }
+    let gain = null, was = S.open; if (c && r === 0) { S.lost[L.id] = 0; if (!S.done.includes(L.id)) { S.done.push(L.id); store.set('won', S.done); if (L.boss) gain = byId.craig; } unlock(S.level + 1); if (S.open > was) gain = byId[LEVELS[S.open].hire]; } else if (c) S.lost[L.id] = (S.lost[L.id] || 0) + 1;
+    $('rhire').style.display = gain ? '' : 'none'; if (gain) $('rhire').innerHTML = `<img alt="" src="${pics[gain.id] || ''}"><span><b>${gain.name}</b> joins your team</span>`;
+    $('r-skip').style.display = c && r !== 0 && S.lost[L.id] >= 3 && S.open === S.level && S.level < top() ? '' : 'none';
     if (c && L.boss) $('rtext').textContent = r === 0 ? 'Craig has agreed to a code review. He would like it noted that he let you win.' : 'Craig says the logs are very interesting. Try a wider mix of people.';
-    if (S.mode !== 'replay') Trophies.check('battle', { sim, side: S.side, win: r === S.side, mode: S.mode, level: S.level, done: S.done, drove: S.drove });
+    if (S.mode !== 'replay') Trophies.check('battle', { sim, side: S.side, win: r === S.side, mode: S.mode, level: S.level, done: S.done, open: S.open, drove: S.drove });
     if (S.mode === 'replay') { const v = S.vs; S.review = { v: 3, key: 'replay', rounds: [Report.summarise(S.rec, { round: v.round, map: S.map, budget: v.budget, names: v.names, armies: S.clash.armies, seed: S.clash.seed, deals: [] })], me: S.side, wins: null, over: false }; S.after = null; return Cup.finished(sim); }
     if (S.clash) return vsFinish(r);
     const last = S.level === LEVELS.length - 1; $('r-next').textContent = c ? (r === 0 ? (last ? 'All levels' : 'Next level') : 'Try again') : 'New random battle';
@@ -312,7 +330,7 @@
   const shuffle = () => { if (S.mode === 'versus' || S.mode === 'cup') { S.army = randomArmy(budget(), S.side); return; } const b = 1500 + Math.floor(Math.random() * 6) * 700; S.army = randomArmy(b, 0).concat(randomArmy(b, 1)); };
   on('b-edit', () => S.mode === 'replay' ? Cup.back() : enterSetup()); on('b-pause', () => { S.paused = !S.paused; press('b-pause', S.paused); }); on('b-slow', () => { S.slow = !S.slow; press('b-slow', S.slow); }); on('b-sound', () => { SFX.on = !SFX.on; press('b-sound', SFX.on); });
   on('b-control', () => { if (S.sel && S.sel.alive) possess(S.sel); }); on('b-unpick', () => { S.sel = null; }); on('b-leave', release);
-  on('r-again', fight); on('r-edit', enterSetup); on('r-next', () => { if (S.mode === 'replay') return Cup.after(); if (S.mode === 'versus') return vsNext(); if (S.mode === 'sandbox') { S.undo.push(S.army); shuffle(); fight(); } else if (sim.over.winner !== 0) enterSetup(); else if (S.level === LEVELS.length - 1) { levels(); demo(); } else setup('campaign', S.level + 1); });
+  on('r-skip', () => { unlock(S.level + 1); setup('campaign', S.level + 1); }); on('r-again', fight); on('r-edit', enterSetup); on('r-next', () => { if (S.mode === 'replay') return Cup.after(); if (S.mode === 'versus') return vsNext(); if (S.mode === 'sandbox') { S.undo.push(S.army); shuffle(); fight(); } else if (sim.over.winner !== 0) enterSetup(); else if (S.level === LEVELS.length - 1) { levels(); demo(); } else setup('campaign', S.level + 1); });
 
   // ---- loop
   let last = performance.now(), slowN = 0, frames = 0, tick = 0;

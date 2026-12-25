@@ -156,19 +156,75 @@
 
   // Enemy rows: [unit, x, z, count, spacing]. Rows are centred on x. z < 0 is the far side.
   // win: 'all' (default) | {survive: seconds} | {target: unitId}
+  // Levels open one at a time. Each one brings a new hire, who stays for the rest of the campaign: the fight is picked to
+  // show what they are good at, and tip says so when they are introduced. id is what progress is saved under.
   const LEVELS = [
-    { name: 'First day', map: 'openplan', budget: 450, brief: 'Five interns want your parking space. Tap your side of the office to hire people.', foe: [['intern', 0, -7, 5, 1.6]] },
-    { name: 'Inbox zero', map: 'openplan', budget: 700, brief: 'The mailroom has range. Close the gap fast or out-throw them.', foe: [['mailroom', 0, -11, 3, 2.4], ['reception', 0, -7, 2, 3]] },
-    { name: 'Merge conflict', map: 'boardroom', budget: 1000, brief: 'Engineering booked this room. So did you.', foe: [['juniordev', 0, -7, 4, 2], ['qa', 0, -11, 2, 4]] },
-    { name: 'Networking event', map: 'party', budget: 1300, brief: 'Marketing is working the room. Do not look into the ring light.', foe: [['social', 0, -7, 4, 1.7], ['influencer', 0, -9, 1, 3], ['designer', 0, -12, 2, 5]] },
-    { name: 'Hold the line', map: 'openplan', budget: 1300, brief: 'You are outnumbered. You only have to last 25 seconds until 5 o\'clock.', win: { survive: 25 }, foe: [['intern', 0, -8, 8, 1.7], ['caller', 0, -12, 3, 3], ['roadwarrior', 0, -14, 1, 6], ['janitor', 0, -15.5, 1, 3]] },
-    { name: 'Exit interview', map: 'boardroom', budget: 2000, brief: 'HR would like a word. Pink slips finish anyone who is already hurt.', foe: [['compliance', 0, -6, 2, 3], ['mediator', 0, -12, 1, 4], ['hrdirector', 0, -10, 1, 1]] },
-    { name: 'Raise the roof', map: 'rooftop', budget: 2300, brief: 'No railings up here. Big hits send people over the edge, yours included.', foe: [['closer', 0, -6, 2, 5], ['roadwarrior', 0, -8, 2, 3], ['caller', 0, -12, 4, 2.4]] },
-    { name: 'Cut the head off', map: 'boardroom', budget: 2300, brief: 'Take out the CFO. Nobody else on the org chart matters.', win: { target: 'cfo' }, foe: [['cfo', 0, -13, 1, 1], ['auditor', 0, -7, 2, 4], ['accountant', 0, -8.5, 4, 1.6], ['lawyer', 0, -11, 1, 6]] },
-    { name: 'Hackathon', map: 'party', budget: 3000, brief: 'They have a 10x engineer. Shortly they will have four.', foe: [['tenx', 0, -8, 1, 5], ['senior', 0, -12, 2, 5], ['juniordev', 0, -6, 4, 2], ['qa', 0, -13, 2, 9]] },
-    { name: 'Hostile takeover', map: 'rooftop', budget: 4600, brief: 'The CEO, the board and everyone they trust. Bring everybody.', foe: [['ceo', 0, -8, 1, 1], ['chairman', 0, -13, 1, 1], ['assistant', 0, -6, 2, 7], ['consultant', 0, -10, 1, 6], ['compliance', 0, -5.5, 2, 3]] },
-    { name: 'Super boss: Craig', map: 'serverroom', budget: 5000, boss: 'craig', win: { target: 'craig' }, brief: 'He adapts to whatever hits him most, so mix your team. Jason, Reid and Kyler are yours to hire, under Legend.', hero: ['jason', 'reed', 'kyler'], foe: [['craig', 0, -8, 1, 1]] },
+    { id: 'first', name: 'First day', map: 'openplan', budget: 420, hire: 'intern', brief: 'Six interns want your parking space. Tap your side of the office to hire people.',
+      tip: 'Cheap, fast and fragile. Hire more of them than the other side has.', foe: [['intern', 0, -7, 6, 1.6]] },
+    { id: 'hold', name: 'Please hold', map: 'openplan', budget: 550, hire: 'reception', brief: 'Reception is double-booked. Settle it.',
+      tip: 'Her phone cord reaches further than a coffee cup, so she hits first.', foe: [['intern', 0, -7, 4, 1.8], ['reception', 0, -9, 2, 3]] },
+    { id: 'inbox', name: 'Inbox zero', map: 'openplan', budget: 700, hire: 'mailroom', brief: 'The mailroom has range. Close the gap fast or out-throw them.',
+      tip: 'Throws from across the room. Keep somebody in front so nobody reaches him.', foe: [['mailroom', 0, -11, 3, 2.4], ['reception', 0, -7, 3, 3]] },
+    { id: 'cold', name: 'Cold open', map: 'party', budget: 800, hire: 'caller', brief: 'Sales crashed the holiday party and brought receptionists.',
+      tip: 'The longest throw for the money. Weak hits, but plenty of them.', foe: [['reception', 0, -7, 3, 2], ['caller', 0, -11, 3, 2.4]] },
+    { id: 'tape', name: 'Red tape', map: 'openplan', budget: 900, hire: 'compliance', brief: 'A wall of phones and parcels. Walk through it.',
+      tip: 'Blocks most of what is thrown at them. Put them in front.', foe: [['caller', 0, -12, 5, 2], ['mailroom', 0, -14, 3, 3.5], ['intern', 0, -7, 3, 3]] },
+    { id: 'wet', name: 'Wet floor', map: 'boardroom', budget: 950, hire: 'janitor', brief: 'Seventeen interns and no adult supervision.',
+      tip: 'Wide sweeps and slippery puddles. Made for crowds.', foe: [['intern', 0, -7, 17, 1.5]] },
+    { id: 'merge', name: 'Merge conflict', map: 'boardroom', budget: 1000, hire: 'juniordev', brief: 'Engineering booked this room. So did you.',
+      tip: 'The best all-round brawler for the price. Good in any team.', foe: [['juniordev', 0, -7, 5, 1.9], ['mailroom', 0, -11, 2, 4]] },
+    { id: 'content', name: 'Content day', map: 'party', budget: 1100, hire: 'social', brief: 'They are filming in here. Get out of shot, or into it.',
+      tip: 'A selfie stick outranges almost every other brawler. Use them as a second row.', foe: [['social', 0, -7, 6, 1.7], ['caller', 0, -11, 3, 3]] },
+    { id: 'wellness', name: 'Wellness week', map: 'boardroom', budget: 1200, hire: 'mediator', brief: 'They will not stay down. Somebody keeps healing them.',
+      tip: 'Heals the people in front. Two or three behind tough hires go a long way.', foe: [['compliance', 0, -6, 2, 3], ['mediator', 0, -11, 2, 3], ['juniordev', 0, -7.5, 2, 5]] },
+    { id: 'expense', name: 'Expense reports', map: 'openplan', budget: 1200, hire: 'accountant', brief: 'Finance has questions about lunch.',
+      tip: 'Stabs faster than anybody. Get him in close and leave him there.', foe: [['accountant', 0, -7, 5, 1.8], ['reception', 0, -9, 3, 2.4]] },
+    { id: 'line', name: 'Hold the line', map: 'openplan', budget: 1300, win: { survive: 25 }, hire: 'roadwarrior', brief: 'You are outnumbered. You only have to last 25 seconds until 5 o\'clock.',
+      tip: 'Charges in and bowls people over. Breaks up a crowd before it reaches you.', foe: [['intern', 0, -8, 8, 1.7], ['caller', 0, -12, 3, 3], ['roadwarrior', 0, -14, 1, 6], ['janitor', 0, -15.5, 1, 3]] },
+    { id: 'pipeline', name: 'Talent pipeline', map: 'rooftop', budget: 1400, hire: 'recruiter', brief: 'Their throwers are hiding at the back. Go and get them.',
+      tip: 'Lassoes people out of the back row and into your front one.', foe: [['compliance', 0, -6, 1, 3], ['caller', 0, -13, 5, 2], ['mailroom', 0, -14.5, 3, 3]] },
+    { id: 'bugs', name: 'Bug bash', map: 'boardroom', budget: 1500, hire: 'qa', brief: 'They found a bug. They brought it with them.',
+      tip: 'Bug clouds keep biting whoever stands in them. Best against slow, tough people.', foe: [['compliance', 0, -6, 3, 2.4], ['qa', 0, -11, 4, 3]] },
+    { id: 'network', name: 'Networking event', map: 'party', budget: 1600, hire: 'designer', brief: 'Marketing is working the room.',
+      tip: 'Three swatches at a time. Devastating up close to a crowd.', foe: [['social', 0, -7, 6, 1.7], ['designer', 0, -12, 4, 3.4]] },
+    { id: 'audit', name: 'Audit season', map: 'boardroom', budget: 1700, hire: 'auditor', brief: 'Finance found an irregularity. It is you.',
+      tip: 'Anyone he hits takes 60% more damage from everybody. Send him in with friends.', foe: [['auditor', 0, -7, 3, 4], ['compliance', 0, -6, 2, 2], ['accountant', 0, -8.5, 5, 2]] },
+    { id: 'ring', name: 'Golden hour', map: 'party', budget: 1800, hire: 'influencer', brief: 'Do not look into the ring light.',
+      tip: 'The flash stuns everybody in front of it. Follow it up quickly.', foe: [['influencer', 0, -8, 2, 4], ['social', 0, -7, 6, 1.7], ['designer', 0, -12, 2, 5]] },
+    { id: 'roof', name: 'Raise the roof', map: 'rooftop', budget: 2000, hire: 'closer', brief: 'No railings up here. Big hits send people over the edge, yours included.',
+      tip: 'One swing sends people flying. On a roof, that is the whole plan.', foe: [['closer', 0, -6, 2, 5], ['roadwarrior', 0, -8, 2, 3], ['caller', 0, -12, 3, 2.4]] },
+    { id: 'cease', name: 'Cease and desist', map: 'boardroom', budget: 2100, hire: 'lawyer', brief: 'A lot of angry people are walking at you. Ask them to stop, in writing.',
+      tip: 'Letters freeze people on the spot. Freeze the biggest threat first.', foe: [['roadwarrior', 0, -7, 4, 2.6], ['juniordev', 0, -9, 5, 1.8], ['lawyer', 0, -12, 1, 1]] },
+    { id: 'slides', name: 'Death by slides', map: 'boardroom', budget: 2300, hire: 'consultant', brief: 'Ninety-four slides. No breaks.',
+      tip: 'Puts everyone nearby to sleep. Needs a bodyguard to get close.', foe: [['consultant', 0, -8, 2, 5], ['juniordev', 0, -6.5, 7, 1.7], ['mediator', 0, -12, 3, 4]] },
+    { id: 'duck', name: 'Rubber duck', map: 'openplan', budget: 2300, hire: 'senior', brief: 'They are standing very close together. That was a mistake.',
+      tip: 'Lobs an exploding duck. The tighter the crowd, the better.', foe: [['intern', 0, -7, 16, 1.2], ['compliance', 0, -6, 3, 3], ['qa', 0, -12, 3, 4]] },
+    { id: 'calendar', name: 'Not on the calendar', map: 'openplan', budget: 2550, hire: 'assistant', brief: 'The good stuff is at the back, behind a very long queue.',
+      tip: 'Leaps over the front line and empties a stapler into whoever is behind it.', foe: [['compliance', 0, -6, 3, 2.4], ['senior', 0, -12, 2, 4], ['caller', 0, -13, 4, 2]] },
+    { id: 'exit', name: 'Exit interview', map: 'boardroom', budget: 2500, hire: 'hrdirector', brief: 'HR would like a word. Pink slips finish anyone who is already hurt.',
+      tip: 'Pink slips throw out anybody who is badly hurt. Pair with people who hit many at once.', foe: [['compliance', 0, -6, 2, 3], ['mediator', 0, -12, 2, 4], ['hrdirector', 0, -10, 1, 1]] },
+    { id: 'rain', name: 'Make it rain', map: 'party', budget: 2700, hire: 'rainmaker', brief: 'Sales had a good quarter and would like you to know about it.',
+      tip: 'Automatic cash cannon. Give a clear line of fire and a wall to stand behind.', foe: [['rainmaker', 0, -11, 1, 1], ['closer', 0, -6.5, 2, 4], ['roadwarrior', 0, -8, 3, 4]] },
+    { id: 'hack', name: 'Hackathon', map: 'party', budget: 2850, hire: 'tenx', brief: 'They have a 10x engineer. Shortly they will have four.',
+      tip: 'Copies himself mid-fight. Send him in early so there is time for more of him.', foe: [['tenx', 0, -8, 1, 5], ['senior', 0, -12, 2, 5], ['juniordev', 0, -6, 4, 2], ['qa', 0, -13, 2, 9]] },
+    { id: 'viral', name: 'Going viral', map: 'rooftop', budget: 3000, hire: 'cmo', brief: 'Everybody wants a free T-shirt.',
+      tip: 'A T-shirt cannon with a blast. Longest reach in the building.', foe: [['social', 0, -6.5, 8, 1.6], ['influencer', 0, -8.5, 2, 5], ['cmo', 0, -13, 1, 1], ['rainmaker', 0, -11, 1, 1]] },
+    { id: 'motion', name: 'Motion carried', map: 'boardroom', budget: 3200, hire: 'chairman', brief: 'The board is in session, and it is throwing furniture.',
+      tip: 'His chairs go through people and hit the ones behind too. Line them up.', foe: [['chairman', 0, -12, 1, 1], ['compliance', 0, -6, 4, 2.6], ['consultant', 0, -9, 1, 1], ['assistant', 0, -8, 1, 6]] },
+    { id: 'head', name: 'Cut the head off', map: 'boardroom', budget: 3400, win: { target: 'cfo' }, hire: 'cfo', brief: 'Take out the CFO. Nobody else on the org chart matters.',
+      tip: 'Budget cuts, with an axe. Slow, so freeze or stun people for him.', foe: [['cfo', 0, -13, 1, 1], ['auditor', 0, -7, 2, 4], ['accountant', 0, -8.5, 6, 1.6], ['lawyer', 0, -11, 2, 6]] },
+    { id: 'takeover', name: 'Hostile takeover', map: 'rooftop', budget: 5000, hire: 'ceo', brief: 'The CEO, the board and everyone they trust. Bring everybody.',
+      tip: 'Twice your size, with a desk to match. Heal the CEO and nothing gets past.', foe: [['ceo', 0, -8, 1, 1], ['chairman', 0, -13, 1, 1], ['assistant', 0, -6, 2, 7], ['consultant', 0, -10, 1, 6], ['compliance', 0, -5.5, 2, 3]] },
+    { id: 'weekend', name: 'The long weekend', map: 'openplan', budget: 5000, hire: 'jason', brief: 'Reid is on their side and he likes his odds.',
+      tip: 'Hires help mid-fight and sets up camp to heal it. Keep him alive and he keeps spending.', foe: [['reed', 0, -9, 1, 1], ['closer', 0, -6.5, 2, 4], ['mediator', 0, -12, 2, 4], ['accountant', 0, -7.5, 4, 1.8]] },
+    { id: 'away', name: 'Away game', map: 'rooftop', budget: 5000, hire: 'reed', brief: 'Kyler brought the robots. They switch off when he goes down.',
+      tip: 'His ball bounces from one person to the next, so crowds are perfect.', foe: [['kyler', 0, -10, 1, 1], ['closer', 0, -6.5, 3, 3.4], ['janitor', 0, -7.5, 2, 7], ['designer', 0, -12.5, 4, 3]] },
+    { id: 'chores', name: 'Chore day', map: 'party', budget: 5000, hire: 'kyler', brief: 'Jason is paying for everything. Win before he hires the whole street.',
+      tip: 'Builds up to ten robots. Protect him, because they stop when he does.', foe: [['jason', 0, -9, 1, 1], ['rainmaker', 0, -12, 1, 1], ['compliance', 0, -6, 4, 2.6], ['roadwarrior', 0, -7.5, 2, 6]] },
+    { id: 'craig', name: 'Super boss: Craig', map: 'serverroom', budget: 6000, boss: 'craig', win: { target: 'craig' }, brief: 'He adapts to whatever hits him most, so mix your team. Everybody you have met is yours to hire.', foe: [['craig', 0, -8, 1, 1]] },
   ];
+  // Where the eleven levels of the first campaign went, so nobody loses a win.
+  const OLD_LEVELS = ['first', 'inbox', 'merge', 'network', 'line', 'exit', 'roof', 'head', 'hack', 'takeover', 'craig'];
 
   // Versus: first to three rounds. The server checks armies against this same file.
   const VERSUS = { v: 5, seats: 4, wins: [0, 0, 3, 2, 2], max: [0, 0, 60, 40, 30], rounds: [['openplan', 1000], ['boardroom', 1500], ['rooftop', 2200], ['party', 3200], ['serverroom', 4500]] };
@@ -191,5 +247,5 @@
   const CUP = { sizes: [4, 8], rooms: 3, need: 2, hours: [0, 1, 24] };
   // A draw is reported as winner 9, so that seats can be 0 to 3. A merger fights as team 4 + the seat that signed it.
   const DRAW = 9, BOSS = 4, MERGERS = ['craig', 'jason', 'reed', 'kyler']; // who can come through the ceiling
-  root.DATA = { VERSUS, DEPTS, UNITS, MAPS, LEVELS, FEED, byId, zone, inZone, DRAW, BOSS, MERGERS, flip, OPTIONS, bonus, CUP };
+  root.DATA = { VERSUS, DEPTS, UNITS, MAPS, LEVELS, OLD_LEVELS, FEED, byId, zone, inZone, DRAW, BOSS, MERGERS, flip, OPTIONS, bonus, CUP };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,6 +8,7 @@
   const ALL = [
     ['first', 'First day survived', 'Win a campaign level.', 'battle', e => e.mode === 'campaign' && e.win],
     ['half', 'Middle management', 'Win five campaign levels.', 'battle', e => e.done.length >= 5],
+    ['staff', 'Fully staffed', 'Unlock every hire in the campaign.', 'battle', e => e.mode === 'campaign' && LEVELS.every((L, i) => !L.hire || i <= e.open)],
     ['all', 'Corner office', 'Win every campaign level.', 'battle', e => e.done.length >= LEVELS.length],
     ['craig', 'Works on my machine', 'Beat Craig.', 'battle', e => e.mode === 'campaign' && e.win && LEVELS[e.level].boss],
     ['thrift', 'Under budget', 'Win a campaign level with half the budget unspent.', 'battle', e => e.mode === 'campaign' && e.win && spent(e) <= LEVELS[e.level].budget / 2],
