@@ -6,6 +6,9 @@
 //   names     JSON [name0, name1]
 //   state     the game's full state as JSON, written by whoever just moved
 //   v         state version, bumped on every move (moves carry the version they were based on, so a stale phone can't overwrite)
+//   p0 / p1   Clash only: each seat's locked-in move for the round on the board (JSON plan). Kept out of the shared state so
+//             both players can move at the same time; the other seat only learns that it's in, until both are.
+//   pv0 / pv1 the state version each plan was made for (a plan for an older version is over and ignored)
 //   h0 / h1   last time each seat's page checked in (ms): "here now" dots
 //   r         last reaction JSON {s: seat, e: emoji, n: counter}
 //   next      id of the rematch, once someone starts one
@@ -91,8 +94,35 @@ local s = -1
 if seats[1] == ARGV[3] then s = 0 elseif seats[2] == ARGV[3] then s = 1 end
 if s < 0 then return {-2, v} end
 redis.call('HSET', KEYS[1], 'state', ARGV[2], 'v', v + 1, 'at', ARGV[4], 'h' .. s, ARGV[4])
+if ARGV[6] == '1' and redis.call('HGET', KEYS[1], 'pv1') == tostring(v) then
+  redis.call('HSET', KEYS[1], 'pv1', v + 1)
+end
 redis.call('EXPIRE', KEYS[1], ARGV[5])
 return {1, v + 1}`;
+
+// Lock in one seat's Clash move for the board at version ARGV[1]. The first one a seat sends stands, so a phone that
+// retries after losing its connection can't change it. Atomic, so two moves at the same instant both count.
+const PLAN_LUA = `
+if redis.call('EXISTS', KEYS[1]) == 0 then return {-1, 0} end
+local v = tonumber(redis.call('HGET', KEYS[1], 'v') or '0')
+if v ~= tonumber(ARGV[1]) or v == 0 then return {0, v} end
+local seats = cjson.decode(redis.call('HGET', KEYS[1], 'seats'))
+local s = -1
+if seats[1] == ARGV[3] then s = 0 elseif seats[2] == ARGV[3] then s = 1 end
+if s < 0 then return {-2, v} end
+if redis.call('HGET', KEYS[1], 'pv' .. s) ~= tostring(v) then
+  redis.call('HSET', KEYS[1], 'p' .. s, ARGV[2], 'pv' .. s, v, 'at', ARGV[4])
+end
+redis.call('HSET', KEYS[1], 'h' .. s, ARGV[4])
+redis.call('EXPIRE', KEYS[1], ARGV[5])
+return {1, v}`;
+
+// Hand seat 0's locked-in move to a page from before both-at-once play (see forOldPage).
+const HANDOVER_LUA = `
+if redis.call('HGET', KEYS[1], 'v') ~= ARGV[1] then return 0 end
+if redis.call('HGET', KEYS[1], 'pv0') ~= ARGV[1] or redis.call('HGET', KEYS[1], 'pv1') == ARGV[1] then return 0 end
+redis.call('HSET', KEYS[1], 'state', ARGV[2], 'v', tonumber(ARGV[1]) + 1)
+return 1`;
 
 const isObj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
 function parse(s: Json | undefined): Json {
@@ -108,7 +138,7 @@ const cleanName = (s: unknown) => String(s == null ? "" : s).replace(/[\u0000-\u
 const newId = () => Array.from({ length: 8 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[randomInt(31)]).join("");
 const reply = (code: number, body: Obj) => Response.json(body, { status: code, headers: { "Cache-Control": "no-store" } });
 
-type Game = { seats: (string | null)[]; names: string[]; mode: string; v: number; at: number; h: number[]; r: Json; next: string | null; state: string | null };
+type Game = { seats: (string | null)[]; names: string[]; mode: string; v: number; at: number; h: number[]; r: Json; next: string | null; state: string | null; plans: (Obj | null)[] };
 function gameOf(h: Record<string, string>): Game | null {
   if (!h.seats) return null;
   const seats = parse(h.seats), names = parse(h.names);
@@ -122,25 +152,111 @@ function gameOf(h: Record<string, string>): Game | null {
     r: parse(h.r),
     next: h.next || null,
     state: h.state ?? null,
+    plans: [0, 1].map((i) => {
+      const p = h["pv" + i] !== undefined && h["pv" + i] === (h.v || "0") ? parse(h["p" + i]) : null;
+      return isObj(p) ? p : null;
+    }),
   };
+}
+const phaseOf = (g: Game): string => { const s = parse(g.state ?? undefined); return isObj(s) && typeof s.phase === "string" ? s.phase : ""; };
+/** Clash: which seats have locked in this round. Seat 0 also counts when an older page saved its move in the state itself. */
+function readyOf(g: Game, phase: string): [boolean, boolean] {
+  return [!!g.plans[0] || phase === "clash_pass" || phase === "clash_p2", !!g.plans[1]];
+}
+
+/** A locked-in Clash move: letters played, letters swapped or a pass, plus coins spent on hints. Null if it isn't one. */
+function cleanPlan(x: unknown): Obj | null {
+  if (!isObj(x)) return null;
+  const letter = (l: unknown): l is string => typeof l === "string" && /^[A-Z]$/.test(l);
+  const c = Math.max(0, Math.min(999, Math.floor(Number(x.c) || 0)));
+  if (x.k === "skip") return { k: "skip", c };
+  if (x.k === "swap") {
+    const t = Array.isArray(x.t) ? x.t : [];
+    return t.length > 0 && t.length <= 7 && t.every(letter) ? { k: "swap", t, c } : null;
+  }
+  if (x.k === "play") {
+    const m = Array.isArray(x.m) ? x.m : [];
+    const ok = m.length > 0 && m.length <= 7 && m.every((p) => isObj(p) && letter(p.letter) &&
+      [p.row, p.col].every((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 9));
+    return ok ? { k: "play", m: m.map((p) => { const q = p as Obj; return { row: q.row, col: q.col, letter: q.letter }; }), c } : null;
+  }
+  return null;
+}
+
+/**
+ * Pages opened before both-at-once play still take Clash rounds one after the other: seat 1 waits for a state that says
+ * seat 0 has gone. When such a page asks and seat 0 has locked in, write that state, so a game that is open on
+ * someone's screen when a new version goes live carries on without a refresh. Safe to drop once no such pages are left.
+ */
+function forOldPage(g: Game): string | null {
+  const s = parse(g.state ?? undefined), plan = g.plans[0];
+  if (!isObj(s) || !plan || g.plans[1] || (s.phase !== "clash_p1" && s.phase !== "clash_reveal")) return null;
+  const pl = Array.isArray(s.players) ? s.players : [];
+  const me = pl[0];
+  if (!isObj(me) || !Array.isArray(me.hand) || !Array.isArray(s.tileBag)) return null;
+  const hand = [...me.hand], bag = [...s.tileBag];
+  const take = (l: Json) => { const i = hand.indexOf(l); if (i < 0) return false; hand.splice(i, 1); return true; };
+  let moves: Json[] = [];
+  if (plan.k === "play") {
+    moves = plan.m as Json[];
+    if (!moves.every((p) => take((p as Obj).letter))) return null;
+  } else if (plan.k === "swap") {
+    const t = plan.t as Json[];
+    if (t.length > bag.length || !t.every(take)) return null;
+    for (let i = 0; i < t.length; i++) hand.push(...bag.splice(randomInt(bag.length), 1));
+    bag.push(...t);
+  }
+  const fresh = s.phase === "clash_reveal";
+  const old = s.clashResult;
+  return JSON.stringify({
+    ...s,
+    players: [{ ...me, hand, coins: Math.max(0, (Number(me.coins) || 0) - (Number(plan.c) || 0)) }, pl[1]],
+    tileBag: bag,
+    phase: "clash_pass",
+    currentPlayer: 1,
+    boardBeforeClash: fresh ? s.board : s.boardBeforeClash,
+    hotCells: fresh ? (isObj(old) && Array.isArray(old.conflictCells) ? old.conflictCells : []) : s.hotCells,
+    clashResult: null,
+    placedThisTurn: [],
+    selectedHandIndex: null,
+    p1ClashMoves: moves,
+    swappedThisRound: plan.k === "swap",
+    message: "",
+  });
 }
 /** What a browser may see: names, which seat is theirs, who's around. Never the other player's id. */
 function view(id: string, g: Game, pid: string, now: number): Obj {
   const seat = g.seats[0] === pid ? 0 : g.seats[1] === pid ? 1 : -1;
-  return {
+  const out: Obj = {
     id, mode: g.mode, v: g.v, at: g.at, names: g.names, seat,
     open: g.seats[1] == null,                                   // seat 2 is still waiting for a friend
     here: g.h.map((t) => now - t < 15000),
     r: g.r, next: g.next,
   };
+  if (g.mode === "clash") {
+    const ready = readyOf(g, phaseOf(g));
+    out.ready = ready;                                          // who has locked in, never what they played...
+    if (seat >= 0) {
+      out.mine = g.plans[seat];
+      out.plans = ready[0] && ready[1] ? g.plans : null;        // ...until both have
+    }
+  }
+  return out;
 }
 /** Lobby chip for "my games": whose move, scores, how it stands. Read from the stored state without trusting its shape. */
 function summary(id: string, g: Game, pid: string, now: number): Obj {
   const out = view(id, g, pid, now);
   const s = parse(g.state);
   if (isObj(s)) {
-    out.turn = typeof s.currentPlayer === "number" ? s.currentPlayer : 0;
     out.phase = typeof s.phase === "string" ? s.phase : "";
+    const cur = s.currentPlayer === 1 ? 1 : 0, seat = Number(out.seat);
+    // Pivot saves "pass_device" with whoever just played still marked current, so it's the other player's move.
+    out.turn = out.phase === "pass_device" ? 1 - cur : cur;
+    // Clash: it's your move until you've locked in, whatever the other player has done.
+    if (g.mode === "clash" && seat >= 0) {
+      const ready = readyOf(g, String(out.phase));
+      out.turn = !ready[seat] || ready[1 - seat] ? seat : 1 - seat;
+    }
     const pl = Array.isArray(s.players) ? s.players : [];
     out.score = [0, 1].map((i) => (isObj(pl[i]) && typeof (pl[i] as Obj).score === "number" ? ((pl[i] as Obj).score as number) : 0));
   }
@@ -189,9 +305,16 @@ async function run(R: Store, b: Obj): Promise<[number, Obj]> {
     }
     case "get": {
       if (!ID_RE.test(id)) return [400, { error: "bad id" }];
-      const g = await load(R, id);
+      let g = await load(R, id);
       if (!g) return [404, { error: "no such game" }];
       const seat = g.seats.indexOf(pid);
+      if (g.mode === "clash" && seat === 1 && Number(b.cv || 1) < 2) {
+        const st = forOldPage(g);
+        if (st) {
+          await pipe(R, [["EVAL", HANDOVER_LUA, 1, K(id), String(g.v), st]]);
+          g = (await load(R, id)) ?? g;
+        }
+      }
       if (seat >= 0) { await pipe(R, [["HSET", K(id), "h" + seat, now]]); g.h[seat] = now; }
       const out = view(id, g, pid, now);
       if (Number(b.v) !== g.v && g.state) out.state = g.state;   // only send the board when it changed
@@ -224,13 +347,33 @@ async function run(R: Store, b: Obj): Promise<[number, Obj]> {
     case "move": {
       if (!ID_RE.test(id)) return [400, { error: "bad id" }];
       const state = b.state;
-      if (typeof state !== "string" || state.length > MAX_STATE || !isObj(parse(state))) return [400, { error: "bad state" }];
-      const out = await pipe(R, [["EVAL", MOVE_LUA, 1, K(id), Number(b.base) || 0, state, pid, now, TTL]]);
+      const st = typeof state === "string" && state.length <= MAX_STATE ? parse(state) : null;
+      if (typeof state !== "string" || !isObj(st)) return [400, { error: "bad state" }];
+      // An older page saving seat 0's half of a round: seat 1 may already be locked in, and that still stands.
+      const keep = st.phase === "clash_pass" ? 1 : 0;
+      const out = await pipe(R, [["EVAL", MOVE_LUA, 1, K(id), Number(b.base) || 0, state, pid, now, TTL, keep]]);
       const r = Array.isArray(out[0]) ? out[0].map(Number) : [-1, 0];
       if (r[0] === -1) return [404, { error: "no such game" }];
       if (r[0] === -2) return [403, { error: "not your game" }];
       if (r[0] === 0) return [409, { error: "stale", v: r[1] }];
       return [200, { v: r[1] }];
+    }
+    case "plan": {
+      // Clash: lock in this seat's move for the round. Answers with both moves once both are in; whichever page sees
+      // that first works out the round and saves it with "move".
+      if (!ID_RE.test(id)) return [400, { error: "bad id" }];
+      const plan = cleanPlan(b.plan);
+      if (!plan) return [400, { error: "bad plan" }];
+      const out = await pipe(R, [
+        ["EVAL", PLAN_LUA, 1, K(id), Number(b.base) || 0, JSON.stringify(plan), pid, now, TTL],
+        ["HGETALL", K(id)],
+      ]);
+      const r = Array.isArray(out[0]) ? out[0].map(Number) : [-1, 0];
+      const g = gameOf(toObj(out[1]));
+      if (r[0] === -1 || !g) return [404, { error: "no such game" }];
+      if (r[0] === -2) return [403, { error: "not your game" }];
+      if (r[0] === 0) return [409, { error: "stale", v: r[1] }];
+      return [200, view(id, g, pid, now)];
     }
     case "name": {
       if (!ID_RE.test(id)) return [400, { error: "bad id" }];
@@ -255,7 +398,7 @@ async function run(R: Store, b: Obj): Promise<[number, Obj]> {
       return [200, { n }];
     }
     case "list": {
-      const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === "string" && ID_RE.test(x)).slice(0, 30) : [];
+      const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === "string" && ID_RE.test(x)).slice(0, 60) : [];
       if (!ids.length) return [200, { games: [] }];
       const out = await pipe(R, ids.map((g) => ["HGETALL", K(g)]));
       const games: Obj[] = [];
