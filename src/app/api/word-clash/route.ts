@@ -9,9 +9,12 @@
 //   p0 / p1   Clash only: each seat's locked-in move for the round on the board (JSON plan). Kept out of the shared state so
 //             both players can move at the same time; the other seat only learns that it's in, until both are.
 //   pv0 / pv1 the state version each plan was made for (a plan for an older version is over and ignored)
+//   no        this game's number among the two players' games ("Mom, game 2"), kept so a rematch or a new phone can reuse it
 //   h0 / h1   last time each seat's page checked in (ms): "here now" dots
 //   r         last reaction JSON {s: seat, e: emoji, n: counter}
 //   next      id of the rematch, once someone starts one
+// And one hash per pair of players, wc:p:<pid>:<pid>: game id -> number, for the games they have going. Both players read
+// their numbers from it, so "game 2" is the same game on both screens.
 // Uses the same Redis as Parking Lot FC (Upstash REST or REDIS_URL).
 import { createClient } from "redis";
 import { randomInt } from "crypto";
@@ -27,6 +30,8 @@ const MODES = ["clash", "classic"];
 const EMOJI = ["👏", "❤️", "🔥", "😅", "😮", "😂", "🤔", "👋"];
 const MAX_STATE = 120 * 1024;
 const K = (id: string) => "wc:g:" + id;
+const pairKey = (seats: (string | null)[]) =>
+  seats[0] && seats[1] && seats[0] !== seats[1] ? "wc:p:" + [...seats].sort().join(":") : null;
 
 function store(): Store | null {
   const env = process.env;
@@ -117,6 +122,22 @@ redis.call('HSET', KEYS[1], 'h' .. s, ARGV[4])
 redis.call('EXPIRE', KEYS[1], ARGV[5])
 return {1, v}`;
 
+// Give a game its number: the one it had if that's free, otherwise the lowest free one. Atomic, so both players asking at
+// once get the same answer.
+const NUMBER_LUA = `
+local mine = redis.call('HGET', KEYS[1], ARGV[1])
+if not mine then
+  local used = {}
+  for _, n in ipairs(redis.call('HVALS', KEYS[1])) do used[tonumber(n)] = true end
+  local n = tonumber(ARGV[2])
+  if n < 1 or used[n] then n = 1 while used[n] do n = n + 1 end end
+  mine = tostring(n)
+  redis.call('HSET', KEYS[1], ARGV[1], mine)
+  redis.call('HSET', KEYS[2], 'no', mine)
+end
+redis.call('EXPIRE', KEYS[1], ARGV[3])
+return tonumber(mine)`;
+
 // Hand seat 0's locked-in move to a page from before both-at-once play (see forOldPage).
 const HANDOVER_LUA = `
 if redis.call('HGET', KEYS[1], 'v') ~= ARGV[1] then return 0 end
@@ -138,7 +159,7 @@ const cleanName = (s: unknown) => String(s == null ? "" : s).replace(/[\u0000-\u
 const newId = () => Array.from({ length: 8 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[randomInt(31)]).join("");
 const reply = (code: number, body: Obj) => Response.json(body, { status: code, headers: { "Cache-Control": "no-store" } });
 
-type Game = { seats: (string | null)[]; names: string[]; mode: string; v: number; at: number; h: number[]; r: Json; next: string | null; state: string | null; plans: (Obj | null)[] };
+type Game = { seats: (string | null)[]; names: string[]; mode: string; v: number; at: number; h: number[]; r: Json; next: string | null; state: string | null; plans: (Obj | null)[]; no: number };
 function gameOf(h: Record<string, string>): Game | null {
   if (!h.seats) return null;
   const seats = parse(h.seats), names = parse(h.names);
@@ -156,6 +177,7 @@ function gameOf(h: Record<string, string>): Game | null {
       const p = h["pv" + i] !== undefined && h["pv" + i] === (h.v || "0") ? parse(h["p" + i]) : null;
       return isObj(p) ? p : null;
     }),
+    no: Number(h.no || 0),
   };
 }
 const phaseOf = (g: Game): string => { const s = parse(g.state ?? undefined); return isObj(s) && typeof s.phase === "string" ? s.phase : ""; };
@@ -263,6 +285,41 @@ function summary(id: string, g: Game, pid: string, now: number): Obj {
   return out;
 }
 
+/**
+ * Numbers for the games `pid` has going, by game id. Only where the same two people have more than one: a single game
+ * needs no number. Games from before numbering get theirs the first time either player looks.
+ */
+async function countUp(R: Store, pid: string, games: [string, Game][], prune: boolean): Promise<Record<string, number>> {
+  const going = games.filter(([, g]) => g.seats.includes(pid) && pairKey(g.seats) && phaseOf(g) !== "game_over");
+  const keys = [...new Set(going.map(([, g]) => pairKey(g.seats)!))];
+  if (!keys.length) return {};
+  const got = await pipe(R, keys.map((k) => ["HGETALL", k]));
+  const pairs = new Map(keys.map((k, i) => [k, toObj(got[i])]));
+  if (prune) {                                                  // forget games that have expired
+    const seen = new Set(games.map(([id]) => id));
+    const check = keys.flatMap((k) => Object.keys(pairs.get(k)!).filter((id) => !seen.has(id)).map((id) => [k, id]));
+    const alive = check.length ? await pipe(R, check.map(([, id]) => ["EXISTS", K(id)])) : [];
+    const dead = check.filter((_, i) => !Number(alive[i]));
+    for (const [k, id] of dead) delete pairs.get(k)![id];
+    if (dead.length) await pipe(R, dead.map(([k, id]) => ["HDEL", k, id]));
+  }
+  for (const [id, g] of [...going].sort((a, b) => a[1].at - b[1].at)) {
+    const k = pairKey(g.seats)!, pair = pairs.get(k)!;
+    if (!pair[id]) pair[id] = String((await pipe(R, [["EVAL", NUMBER_LUA, 2, k, K(id), id, g.no, TTL]]))[0]);
+  }
+  const out: Record<string, number> = {};
+  for (const [id, g] of going) {
+    const pair = pairs.get(pairKey(g.seats)!)!;
+    if (Object.keys(pair).length > 1) out[id] = Number(pair[id]);
+  }
+  return out;
+}
+
+/** The numbers are a nicety: if they can't be had, the game itself still loads. */
+async function numbers(R: Store, pid: string, games: [string, Game][], prune = false): Promise<Record<string, number>> {
+  try { return await countUp(R, pid, games, prune); } catch { return {}; }
+}
+
 async function load(R: Store, id: string): Promise<Game | null> {
   return gameOf(toObj((await pipe(R, [["HGETALL", K(id)]]))[0]));
 }
@@ -293,6 +350,7 @@ async function run(R: Store, b: Obj): Promise<[number, Obj]> {
       const gid = newId();
       const f: (string | number)[] = ["HSET", K(gid), "seats", JSON.stringify(seats), "names", JSON.stringify(names), "mode", mode, "v", state ? 1 : 0, "at", now, "h0", now];
       if (state) f.push("state", state);
+      if (old?.no) f.push("no", old.no);                         // a rematch of game 2 is game 2 again, if that's free
       const cmds: (string | number)[][] = [f, ["EXPIRE", K(gid), TTL]];
       if (old) cmds.push(["HSETNX", K(id), "next", gid]);
       const out = await pipe(R, cmds);
@@ -317,6 +375,7 @@ async function run(R: Store, b: Obj): Promise<[number, Obj]> {
       }
       if (seat >= 0) { await pipe(R, [["HSET", K(id), "h" + seat, now]]); g.h[seat] = now; }
       const out = view(id, g, pid, now);
+      if (seat >= 0) out.no = (await numbers(R, pid, [[id, g]]))[id] ?? null;
       if (Number(b.v) !== g.v && g.state) out.state = g.state;   // only send the board when it changed
       return [200, out];
     }
@@ -340,7 +399,9 @@ async function run(R: Store, b: Obj): Promise<[number, Obj]> {
       if (s !== 0 && s !== 1) return [400, { error: "bad seat" }];
       const g = await load(R, id);
       if (!g) return [404, { error: "no such game" }];
+      const was = pairKey(g.seats);
       g.seats[s] = pid;
+      if (was && was !== pairKey(g.seats)) await pipe(R, [["HDEL", was, id]]);   // numbered again with the new phone's games
       await pipe(R, [["HSET", K(id), "seats", JSON.stringify(g.seats), "h" + s, now]]);
       return [200, { seat: s }];
     }
@@ -356,6 +417,10 @@ async function run(R: Store, b: Obj): Promise<[number, Obj]> {
       if (r[0] === -1) return [404, { error: "no such game" }];
       if (r[0] === -2) return [403, { error: "not your game" }];
       if (r[0] === 0) return [409, { error: "stale", v: r[1] }];
+      if (st.phase === "game_over") {                            // over: its number is free again
+        const g = await load(R, id), k = g && pairKey(g.seats);
+        if (k) await pipe(R, [["HDEL", k, id]]);
+      }
       return [200, { v: r[1] }];
     }
     case "plan": {
@@ -402,9 +467,11 @@ async function run(R: Store, b: Obj): Promise<[number, Obj]> {
       if (!ids.length) return [200, { games: [] }];
       const out = await pipe(R, ids.map((g) => ["HGETALL", K(g)]));
       const games: Obj[] = [];
+      const loaded = ids.map((_, i) => gameOf(toObj(out[i])));
+      const no = await numbers(R, pid, ids.flatMap((gid, i): [string, Game][] => (loaded[i] ? [[gid, loaded[i]!]] : [])), true);
       ids.forEach((gid, i) => {
-        const g = gameOf(toObj(out[i]));
-        if (g) games.push(summary(gid, g, pid, now));
+        const g = loaded[i];
+        if (g) games.push({ ...summary(gid, g, pid, now), no: no[gid] ?? null });
         else games.push({ id: gid, gone: true });
       });
       return [200, { games }];
