@@ -1,11 +1,11 @@
 ---
-title: Pixel Cloud
+title: Pixel Cloud Golf
 summary: A golf hole that is a painting when you stand still and a cloud of dots when you move. Hit a shot and the picture breaks apart, carries you down the fairway, and turns back into a painting where the ball lands.
 status: ongoing
 tags: [Games, AI]
 order: 6.7
 image: /images/projects/pixel-cloud.jpg
-imageAlt: "Pixel Cloud: a golf ball sitting in the grass beside three small stones, with the hole out of focus behind it"
+imageAlt: "Pixel Cloud Golf: a golf ball sitting in the grass beside three small stones, with the hole out of focus behind it"
 video: /pixel-cloud/pixel-cloud.mp4
 links:
   - label: Try the demo

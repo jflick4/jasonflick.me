@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
       { source: "/simulation-clock", destination: "/simulation-clock/index.html" },
       { source: "/midnight-lot", destination: "/midnight-lot/index.html" },
       { source: "/hostile-takeover", destination: "/hostile-takeover/index.html" },
-      // Pixel Cloud: a static WebGL page; its picture and dot files are in public/pixel-cloud/data.
+      // Pixel Cloud Golf: a static WebGL page; its picture and dot files are in public/pixel-cloud/data.
       { source: "/pixel-cloud", destination: "/pixel-cloud/index.html" },
       { source: "/window-watch", destination: "/window-watch/index.html" },
       { source: "/window-watch/glasses", destination: "/window-watch/glasses.html" },

@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><script defer src="/t.js"></script><meta charset="utf-8"><base href="/pixel-cloud/"><title>Pixel Cloud · Jason Flick</title><meta name="description" content="A golf hole that is a painting when you stand still and a cloud of dots when you move."><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="en"><head><script defer src="/t.js"></script><meta charset="utf-8"><base href="/pixel-cloud/"><title>Pixel Cloud Golf · Jason Flick</title><meta name="description" content="A golf hole that is a painting when you stand still and a cloud of dots when you move."><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{margin:0;height:100%;background:#0a1420;overflow:hidden;font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:#fff}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
@@ -11,7 +11,7 @@ label{display:flex;flex-direction:column;font-size:13px;gap:3px}input{width:130p
 #top a{pointer-events:auto;color:#fff;font-size:14px}.touch{display:none}@media(pointer:coarse){.keys{display:none}.touch{display:inline}}@media(max-width:720px){#top{left:14px;top:12px}#top b{font-size:20px}#say{top:auto;bottom:0;right:14px;display:none}#bar{bottom:12px;gap:8px;padding:10px}#bar label{display:none}button{padding:9px 12px;font-size:14px}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="top"><a href="/experiment/pixel-cloud">← About this demo</a><b>Pixel Cloud</b><span id="num">Loading the dots…</span></div><div id="say"><span class="keys">Drag to look, W A S D to fly, Q and E for down and up<br>Hold Shift to go faster, H hides all this</span><span class="touch">Drag to look around</span></div>
+<div id="top"><a href="/experiment/pixel-cloud">← About this demo</a><b>Pixel Cloud Golf</b><span id="num">Loading the dots…</span></div><div id="say"><span class="keys">Drag to look, W A S D to fly, Q and E for down and up<br>Hold Shift to go faster, H hides all this</span><span class="touch">Drag to look around</span></div>
 <div id="bar"><button id="hit">Hit a shot</button><button id="form" class="b">Build it from dots</button><button id="high" class="b">Fly over</button><button id="cmp" class="b">Show the dots alone</button>
 <label>How many dots<input id="many" type="range" min="7" max="10.5" step="0.5" value="9.5"></label><label>Dot size<input id="big" type="range" min="0.12" max="1.6" step="0.02" value="1"></label></div>
 <script>
