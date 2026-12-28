@@ -51,8 +51,23 @@ export function ProjectDetail({ project }: { project: Doc<ProjectMeta> }) {
         <div className="md:col-span-8">
           {meta.image ? (
             <figure className="mb-8">
-              <div className="relative aspect-[16/10] overflow-hidden rounded-md">
-                <Image src={meta.image} alt={meta.imageAlt ?? meta.title} fill priority sizes="(max-width: 768px) 100vw, 66vw" className="object-cover" />
+              <div className={`relative overflow-hidden rounded-md ${meta.video ? "aspect-video" : "aspect-[16/10]"}`}>
+                {meta.video ? (
+                  <video
+                    src={meta.video}
+                    poster={meta.image}
+                    aria-label={meta.imageAlt ?? meta.title}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    controls
+                    preload="metadata"
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                ) : (
+                  <Image src={meta.image} alt={meta.imageAlt ?? meta.title} fill priority sizes="(max-width: 768px) 100vw, 66vw" className="object-cover" />
+                )}
               </div>
               {meta.imageAlt ? <figcaption className="mt-2 text-[13px] text-muted">{meta.imageAlt}</figcaption> : null}
             </figure>

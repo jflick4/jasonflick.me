@@ -19,6 +19,8 @@ export interface ProjectMeta {
   order?: number;
   image?: string;
   imageAlt?: string;
+  /** A short silent video shown in place of the image on the project's own page. */
+  video?: string;
   links?: { label: string; href: string }[];
 }
 
