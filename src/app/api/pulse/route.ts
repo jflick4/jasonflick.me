@@ -2,6 +2,7 @@
 //   pulse:<YYYY-MM-DD>  hash of counters for one Toronto day, kept 400 days ("pulse:preview:" outside production)
 //     visits; new visits by r:<referring site>, c:<country>, d:<device>
 //     v:<page> views, f:<page> visits that reached it, t:<page> active seconds, g:<page> real plays (20+ active seconds and 3+ taps), e:<page>|<message> errors, o:<site> outside links followed
+//     n:<game> first-time players, b:<game> players back on a new day (each browser at most once a day); "all" is every game together, so someone who plays two games counts once
 // Nothing about a person is stored: no address, no id, no cookie.
 import { hasStore, hash, pipe, type Cmd } from "../midnight-lot/store";
 
@@ -40,7 +41,10 @@ export async function POST(request: Request) {
       if (b.d === "phone" || b.d === "tablet" || b.d === "computer") add.push(["d:" + b.d, 1]);
     }
   } else if (b.k === "time" && typeof b.s === "number" && b.s >= 1 && b.s <= 3600) add.push(["t:" + p, Math.round(b.s)]);
-  else if (b.k === "play") add.push(["g:" + p, 1]);
+  else if (b.k === "play") {
+    add.push(["g:" + p, 1]);
+    if (!isSite(p)) for (const [who, name] of [[b.w, p], [b.a, "all"]] as const) if (who === 1 || who === 2) add.push([(who === 1 ? "n:" : "b:") + name, 1]);
+  }
   else if (b.k === "out" && typeof b.h === "string" && /^[a-z0-9.-]{3,80}$/.test(b.h)) add.push(["o:" + b.h, 1]);
   else if (b.k === "err" && typeof b.m === "string") add.push(["e:" + p + "|" + b.m.replace(/[^\w .:,()'\/-]/g, "").slice(0, 120), 1]);
   if (!add.length) return reply(400, { ok: false });
@@ -59,17 +63,19 @@ export async function GET(request: Request) {
   let rows: Record<string, string>[];
   try { rows = (await pipe(dates.map((d) => ["HGETALL", PREFIX + d]))).map(hash); } catch { return reply(502, { ok: false, error: "store unavailable" }); }
 
-  type Page = { views: number; visits: number; plays: number; minutes: number };
+  type Page = { views: number; visits: number; plays: number; minutes: number; firstTime: number; returning: number };
   const pages = new Map<string, Page>(), refs = new Map<string, number>(), countries = new Map<string, number>(), devices = new Map<string, number>(), out = new Map<string, number>(), errors = new Map<string, number>();
   const bump = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) || 0) + n);
   const daily = rows.map((row, i) => {
-    let views = 0, plays = 0, errs = 0;
+    let views = 0, plays = 0, errs = 0, firstTime = 0, returning = 0;
     for (const [f, raw] of Object.entries(row)) {
       const n = Number(raw) || 0, kind = f[0], name = f.slice(2);
       if (f === "visits") continue;
-      if ("vftg".includes(kind)) {
-        const o = pages.get(name) || { views: 0, visits: 0, plays: 0, minutes: 0 };
-        if (kind === "v") { o.views += n; views += n; } else if (kind === "f") o.visits += n; else if (kind === "t") o.minutes += n / 60; else { o.plays += n; if (!isSite(name)) plays += n; }
+      if (name === "all" && kind === "n") firstTime += n;
+      else if (name === "all" && kind === "b") returning += n;
+      else if ("vftgnb".includes(kind)) {
+        const o = pages.get(name) || { views: 0, visits: 0, plays: 0, minutes: 0, firstTime: 0, returning: 0 };
+        if (kind === "v") { o.views += n; views += n; } else if (kind === "f") o.visits += n; else if (kind === "t") o.minutes += n / 60; else if (kind === "n") o.firstTime += n; else if (kind === "b") o.returning += n; else { o.plays += n; if (!isSite(name)) plays += n; }
         pages.set(name, o);
       } else if (kind === "r") bump(refs, name, n);
       else if (kind === "c") bump(countries, name, n);
@@ -77,12 +83,12 @@ export async function GET(request: Request) {
       else if (kind === "o") bump(out, name, n);
       else if (kind === "e") { bump(errors, name, n); errs += n; }
     }
-    return { date: dates[i], visits: Number(row.visits) || 0, views, plays, errors: errs };
+    return { date: dates[i], visits: Number(row.visits) || 0, views, plays, players: firstTime + returning, firstTime, returning, errors: errs };
   });
   const top = (m: Map<string, number>, n: number) => Object.fromEntries([...m].sort((a, b) => b[1] - a[1]).slice(0, n));
   const list = [...pages].map(([page, o]) => ({ page, ...o, minutes: Math.round(o.minutes) }));
   return reply(200, {
-    ok: true, days, timezone: "America/Toronto", note: "The newest day is still running.", daily,
+    ok: true, days, timezone: "America/Toronto", note: "The newest day is still running. Players are browsers that really played, counted once a day; counting them began 2026-12-29.", daily,
     games: list.filter((o) => !isSite(o.page)).sort((a, b) => b.plays - a.plays || b.minutes - a.minutes).slice(0, 40),
     pages: list.filter((o) => isSite(o.page)).map(({ page, views, visits, minutes }) => ({ page, views, visits, minutes })).sort((a, b) => b.views - a.views).slice(0, 40),
     referrers: top(refs, 20), countries: top(countries, 20), devices: top(devices, 5), linksOut: top(out, 20),

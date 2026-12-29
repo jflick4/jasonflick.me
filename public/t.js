@@ -1,10 +1,12 @@
 // Anonymous visit counter for the site and its games. Read by /api/pulse; added to the static games at build time by scripts/add-counter.mjs.
 // Sends only: which page, first view this visit or not, seconds of active use, whether a game was really played, the referring site's name, phone or computer, and errors.
 // No cookies, no ids, no names, and nothing from the address after ? or #.
+// First-time or returning: the browser keeps the day it last played each game (localStorage "pulse.played") and sends only "first time", "back on a new day" or neither.
 (function () {
   if (window.__pulse || navigator.webdriver || navigator.globalPrivacyControl || !/(^|\.)jasonflick\.me$|\.vercel\.app$|^localhost$/.test(location.hostname)) return;
   window.__pulse = 1;
   var page = "", secs = 0, unsent = 0, taps = 0, played = false, errs = 0, lastInput = Date.now();
+  var SITE = /^\/($|(about|press|now|contact|wonder|experiment|all-of-it|simulation-clock)(\/|$))/; // pages of the site itself; the rest are games
   var clean = function () { return location.pathname.replace(/\/index\.html$/, "").replace(/\.html$/, "").replace(/\/+$/, "") || "/"; };
   function send(o) {
     try {
@@ -14,6 +16,18 @@
     } catch { /* counting never gets in the way */ }
   }
   function first(key) { try { if (sessionStorage.getItem(key)) return 0; sessionStorage.setItem(key, "1"); return 1; } catch { return 0; } }
+  // 1 = never played before in this browser, 2 = played on an earlier day, 0 = already counted today or can't tell. `all` is the same for the games as a group.
+  function player() {
+    var o = { w: 0, a: 0 };
+    try {
+      var day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now());
+      var seen = JSON.parse(localStorage.getItem("pulse.played") || "{}") || {}, kind = function (k) { return !seen[k] ? 1 : seen[k] === day ? 0 : 2; };
+      var w = kind(page), a = kind("all");
+      seen[page] = seen.all = day; localStorage.setItem("pulse.played", JSON.stringify(seen));
+      o.w = w; o.a = a;                                                  // only once it is saved, so a browser that keeps nothing isn't "new" every time
+    } catch { /* storage is off */ }
+    return o;
+  }
   function flush() { if (unsent >= 1) { send({ k: "time", s: Math.min(3600, unsent) }); unsent = 0; } }
   function view() {
     if (page) flush();
@@ -30,7 +44,7 @@
     if (clean() !== page) view();
     if (document.hidden || Date.now() - lastInput > 60000) return;
     secs++; unsent++;
-    if (!played && secs >= 20 && taps >= 3) { played = true; send({ k: "play" }); }
+    if (!played && secs >= 20 && taps >= 3) { played = true; var o = { k: "play" }; if (!SITE.test(page)) { var who = player(); o.w = who.w; o.a = who.a; } send(o); }
   }, 1000);
   document.addEventListener("visibilitychange", function () { if (document.hidden) flush(); });
   addEventListener("pagehide", flush);
