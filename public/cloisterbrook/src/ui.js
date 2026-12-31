@@ -652,7 +652,7 @@ function render() {
   const viewRight = state.camX + rect.width / (2 * state.zoom);
   const viewTop = state.camY - rect.height / (2 * state.zoom);
   const viewBottom = state.camY + rect.height / (2 * state.zoom);
-  ctx.strokeStyle = "rgba(255,255,255,0.045)";
+  ctx.strokeStyle = "rgba(111, 77, 46, 0.14)"; // faint ruled grid on the sandstone page
   ctx.lineWidth = 1 / state.zoom;
   for (let gx = Math.floor(viewLeft / TILE_PX); gx <= Math.ceil(viewRight / TILE_PX); gx++) {
     ctx.beginPath();
