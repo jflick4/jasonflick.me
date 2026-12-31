@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
       // Pixel Cloud Golf: a static WebGL page; its picture and dot files are in public/pixel-cloud/data.
       { source: "/pixel-cloud", destination: "/pixel-cloud/index.html" },
       { source: "/window-watch", destination: "/window-watch/index.html" },
+      { source: "/cloisterbrook", destination: "/cloisterbrook/index.html" },
       { source: "/window-watch/glasses", destination: "/window-watch/glasses.html" },
     ];
   },
