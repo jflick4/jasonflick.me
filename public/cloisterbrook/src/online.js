@@ -94,6 +94,7 @@ export class OnlineClient {
     this.myGamesTimer = null;
     this.lastStreamMsg = 0;
     this.serverOffsetMs = 0;
+    this.lastVersion = 0;
 
     this._lastAimSent = 0;
     this._aimTimer = null;
@@ -265,6 +266,10 @@ export class OnlineClient {
     if (res.state && res.state.serverNow) {
       this.serverOffsetMs = res.state.serverNow - Date.now();
     }
+    if (res.state && typeof res.state.v === "number") {
+      if (res.state.code === this.room && res.state.v < this.lastVersion) return;
+      this.lastVersion = res.state.v;
+    }
     if (res.state && this.onState) {
       const evs = (res.state.lastEvents && res.state.lastEvents.length ? res.state.lastEvents : extraEvents) || [];
       this.onState(res.state, res.myGames || null, res.promo || null, evs);
@@ -275,6 +280,7 @@ export class OnlineClient {
     if (this.room === room && this.es) return;
     this.disconnect();
     this.room = room;
+    this.lastVersion = 0;
     this.pid = pid;
     this.name = name;
     this.lastStreamMsg = Date.now();
@@ -291,7 +297,7 @@ export class OnlineClient {
           // Re-sync after reconnect in case we missed a move during stream rollover
           this.syncNow();
         } else if (msg.t === "state") {
-          this.syncNow(msg.lastEvents || []);
+          if (!msg.v || msg.v > this.lastVersion) this.syncNow(msg.lastEvents || []);
         } else if (msg.t === "aim") {
           if (this.onAim) this.onAim(msg.aim || null);
         } else if (msg.t === "presence") {

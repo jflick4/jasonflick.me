@@ -1332,7 +1332,8 @@ const online = new OnlineClient({
     const prevRoom = state.onlineState?.code;
     state.mode = "online";
     state.onlineState = st;
-    state.remoteAim = st.aim || null;
+    if (st.aim) state.remoteAim = st.aim;
+    else if (prevTurn !== st.game?.turnNumber || prevRoom !== st.code) state.remoteAim = null;
     if (myGames) state.myGames = myGames;
     if (promo) state.promo = promo;
 
