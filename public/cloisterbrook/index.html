@@ -236,6 +236,99 @@
       width: min(490px, 100%); max-height: 90vh; overflow-y: auto;
       padding: 20px 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
     }
+    /* Presence dots */
+    .presence-dot {
+      width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+      display: inline-block; border: 1px solid rgba(0,0,0,0.18);
+    }
+    .presence-dot.online { background: #26b857; box-shadow: 0 0 0 2px rgba(38,184,87,0.22); }
+    .presence-dot.away { background: #e0a82e; box-shadow: 0 0 0 2px rgba(224,168,46,0.22); }
+    .presence-dot.offline { background: #9b9589; }
+    .presence-tag { font-size: 11px; color: #7a705f; font-family: system-ui, sans-serif; }
+
+    /* Mode tabs inside setup modal */
+    .mode-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: #e9e0cc; padding: 4px; border-radius: 10px; margin-bottom: 14px;
+      font-family: system-ui, sans-serif;
+    }
+    .mode-tab {
+      border: none; border-radius: 7px; padding: 8px 10px; font-size: 13px; font-weight: 600;
+      cursor: pointer; background: transparent; color: #5b5142;
+    }
+    .mode-tab.active { background: #fffdf8; color: #243828; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+
+    /* Shareable link box */
+    .share-box {
+      display: flex; gap: 6px; align-items: center;
+      background: #fffdf8; border: 1px solid #d4c6a8; border-radius: 8px; padding: 6px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: #2a241b;
+    }
+    .share-box input {
+      border: none; background: transparent; flex: 1; font: inherit; color: inherit; outline: none; min-width: 0;
+    }
+    .lobby-seat {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; border-radius: 8px; background: #fffdf8; border: 1px solid #e1d5bc;
+      font-family: system-ui, sans-serif; font-size: 13px;
+    }
+    .lobby-seat-left { display: flex; align-items: center; gap: 8px; }
+    .badge-host {
+      font-size: 10.5px; padding: 2px 6px; border-radius: 999px;
+      background: #e5f0e7; color: #285633; font-weight: 700; text-transform: uppercase;
+    }
+    .badge-spectator {
+      background: rgba(235, 195, 102, 0.22); border: 1px solid rgba(235, 195, 102, 0.45);
+      color: #f7e4b2; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+
+    /* Your Games list */
+    .my-games-list { display: flex; flex-direction: column; gap: 6px; font-family: system-ui, sans-serif; }
+    .my-game-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 8px; border: 1px solid #ddd2b8;
+      background: #fffdf8; text-decoration: none; color: #2a241b; cursor: pointer;
+      transition: border-color 0.15s, background 0.15s; text-align: left; width: 100%;
+    }
+    .my-game-item:hover { border-color: #93b39a; background: #f7fbf8; }
+    .my-game-item.your-turn {
+      border-color: #36a458; background: #eef9f1; box-shadow: 0 0 0 1px rgba(54,164,88,0.2);
+    }
+    .my-game-item.current-room { border-style: solid; border-width: 1.5px; }
+    .my-game-code { font-weight: 700; font-size: 13px; }
+    .my-game-sub { font-size: 11.5px; color: #6c6150; margin-top: 2px; }
+    .turn-chip {
+      font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 999px; flex-shrink: 0;
+      background: #2db35a; color: #fff;
+    }
+    .turn-chip.waiting { background: #e8dfcb; color: #5c5243; font-weight: 600; }
+
+    /* Subtle dismissible promo card (outside board, never during active turn) */
+    .promo-card {
+      background: #f9f4e7; border: 1px solid #ddd0b3; border-radius: 10px; padding: 10px 12px;
+      font-family: system-ui, sans-serif;
+    }
+    .promo-head {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+    }
+    .promo-head span {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: #6c6150; font-weight: 700;
+    }
+    .promo-close {
+      border: none; background: transparent; color: #7a705f; cursor: pointer;
+      font-size: 16px; line-height: 1; padding: 2px 5px; border-radius: 5px;
+    }
+    .promo-close:hover { background: rgba(0,0,0,0.06); color: #2a241b; }
+    .promo-list { display: flex; flex-direction: column; gap: 6px; }
+    .promo-link {
+      display: block; padding: 7px 9px; border-radius: 8px; background: #fffdf8;
+      border: 1px solid #e3d8be; text-decoration: none; color: #2a241b;
+      transition: border-color 0.15s, transform 0.08s;
+    }
+    .promo-link:hover { border-color: #3d6b47; transform: translateY(-1px); }
+    .promo-title { font-size: 12.5px; font-weight: 700; color: #284c31; }
+    .promo-desc { font-size: 11.5px; color: #655a4a; margin-top: 2px; line-height: 1.3; }
+
     .modal h2 { margin: 0 0 6px 0; font-size: 21px; color: #262016; }
     .modal p.lead { margin: 0 0 14px 0; font-family: system-ui, sans-serif; font-size: 13.5px; color: #5e5344; }
     .field-group { margin-bottom: 12px; font-family: system-ui, sans-serif; }
@@ -307,6 +400,9 @@
           <button id="theme-ottawa" class="active" title="Photorealistic Ottawa tiles">Ottawa Photoreal</button>
           <button id="theme-storybook" title="Hand-drawn Storybook vector tiles">Storybook</button>
         </div>
+        <span class="pill" id="room-pill" style="display:none;">Room: —</span>
+        <button class="header-btn" id="btn-copy-link" style="display:none;" title="Copy invite link">Copy Link</button>
+        <span class="badge-spectator" id="spectator-pill" style="display:none;">Spectator</span>
         <span class="pill" id="tiles-left-pill">Tiles left: 83</span>
         <span class="pill" id="turn-pill">Turn 1</span>
         <button class="header-btn" id="btn-fit">Center</button>
@@ -370,6 +466,19 @@
         <div class="score-list" id="score-list"></div>
       </div>
 
+      <div class="card" id="my-games-card" style="display:none;">
+        <h2>Your Games</h2>
+        <div class="my-games-list" id="my-games-list"></div>
+      </div>
+
+      <div class="promo-card" id="promo-card" style="display:none;">
+        <div class="promo-head">
+          <span>While you wait · Popular on jasonflick.me</span>
+          <button class="promo-close" id="btn-dismiss-promo" title="Dismiss" aria-label="Dismiss">&times;</button>
+        </div>
+        <div class="promo-list" id="promo-list"></div>
+      </div>
+
       <div class="card">
         <h2>Recent Scoring</h2>
         <div class="log-list" id="log-list">
@@ -379,32 +488,106 @@
     </aside>
   </div>
 
-  <!-- Setup Modal -->
+  <!-- Setup Modal (Online + Local Hot-Seat) -->
   <div class="modal-backdrop" id="setup-modal">
     <div class="modal">
-      <h2 id="setup-title">New Cloisterbrook Game</h2>
-      <p class="lead">Hotseat multiplayer (2–5 players). Photorealistic Ottawa tiles + Rideau Canal River Pack.</p>
+      <h2 id="setup-title">Cloisterbrook — Ottawa Edition</h2>
+      <p class="lead">Play live online with a link (2–5 players + spectators) or pass-and-play locally.</p>
+      <div class="mode-tabs" role="tablist">
+        <button class="mode-tab active" id="tab-online" role="tab" aria-selected="true">Play Online</button>
+        <button class="mode-tab" id="tab-local" role="tab" aria-selected="false">Local Hot-Seat</button>
+      </div>
+
+      <!-- Online Pane -->
+      <div id="pane-online">
+        <div class="field-group">
+          <label for="online-name">Your Display Name</label>
+          <input type="text" id="online-name" placeholder="e.g. Jason" maxlength="20" />
+        </div>
+        <div class="field-group">
+          <label class="checkbox-row">
+            <input type="checkbox" id="online-enable-river" checked />
+            <span><strong>Include Rideau Canal (River Pack)</strong> — 12 river tiles first</span>
+          </label>
+        </div>
+        <div class="btn-row" style="margin-bottom:14px;">
+          <button class="btn btn-primary" id="btn-create-online">Create Online Room</button>
+        </div>
+        <div class="field-group" style="border-top:1px solid #dfd4bc;padding-top:12px;">
+          <label for="join-room-code">Have a Room Code?</label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="join-room-code" placeholder="ABCD" maxlength="12" style="text-transform:uppercase;" />
+            <button class="btn btn-secondary" id="btn-join-online" style="flex:0 0 auto;">Join</button>
+          </div>
+        </div>
+        <div class="field-group" id="setup-my-games-wrap" style="display:none;border-top:1px solid #dfd4bc;padding-top:12px;">
+          <label>Your Active Games</label>
+          <div class="my-games-list" id="setup-my-games-list"></div>
+        </div>
+        <div id="online-setup-error" style="color:#b53d34;font-family:system-ui,sans-serif;font-size:12.5px;min-height:18px;"></div>
+      </div>
+
+      <!-- Local Hot-Seat Pane -->
+      <div id="pane-local" style="display:none;">
+        <div class="field-group">
+          <label for="player-count">Number of Players</label>
+          <select id="player-count">
+            <option value="2" selected>2 Players</option>
+            <option value="3">3 Players</option>
+            <option value="4">4 Players</option>
+            <option value="5">5 Players</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="checkbox-row">
+            <input type="checkbox" id="enable-river" checked />
+            <span><strong>Include Rideau Canal (River Pack)</strong> — 12 river tiles first, no U-turns, fields split by water</span>
+          </label>
+        </div>
+        <div class="field-group">
+          <label>Player Names</label>
+          <div class="player-inputs" id="player-inputs"></div>
+        </div>
+        <div class="btn-row" style="margin-top:16px;">
+          <button class="btn btn-primary" id="btn-start-game">Start Local Game</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Online Lobby Modal -->
+  <div class="modal-backdrop hidden" id="lobby-modal">
+    <div class="modal">
+      <h2 id="lobby-title">Game Lobby · Room <span id="lobby-code">—</span></h2>
+      <p class="lead" id="lobby-subtitle">Share this link with friends to join (2–5 players; extras watch as spectators).</p>
       <div class="field-group">
-        <label for="player-count">Number of Players</label>
-        <select id="player-count">
-          <option value="2" selected>2 Players</option>
-          <option value="3">3 Players</option>
-          <option value="4">4 Players</option>
-          <option value="5">5 Players</option>
-        </select>
+        <label>Shareable Invite Link</label>
+        <div class="share-box">
+          <input type="text" id="lobby-share-url" readonly />
+          <button class="btn btn-secondary" id="btn-lobby-copy" style="flex:0 0 auto;padding:6px 10px;font-size:12px;">Copy</button>
+        </div>
+      </div>
+      <div class="field-group" id="lobby-join-row" style="display:none;">
+        <label for="lobby-join-name">Enter Your Name to Join</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="lobby-join-name" placeholder="Your name" maxlength="20" />
+          <button class="btn btn-primary" id="btn-lobby-join" style="flex:0 0 auto;">Join Seat</button>
+        </div>
+      </div>
+      <div class="field-group">
+        <label>Players (<span id="lobby-seat-count">0</span>/5)</label>
+        <div class="player-inputs" id="lobby-seats-list"></div>
       </div>
       <div class="field-group">
         <label class="checkbox-row">
-          <input type="checkbox" id="enable-river" checked />
-          <span><strong>Include Rideau Canal (River Pack)</strong> — 12 river tiles first, no U-turns, fields split by water</span>
+          <input type="checkbox" id="lobby-enable-river" checked />
+          <span><strong>Include Rideau Canal (River Pack)</strong> — 12 river tiles first</span>
         </label>
       </div>
-      <div class="field-group">
-        <label>Player Names</label>
-        <div class="player-inputs" id="player-inputs"></div>
-      </div>
-      <div class="btn-row" style="margin-top:16px;">
-        <button class="btn btn-primary" id="btn-start-game">Start Game</button>
+      <div id="lobby-status-msg" style="font-family:system-ui,sans-serif;font-size:12.5px;color:#5e5344;margin-bottom:10px;"></div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="btn-lobby-back">Back / Local</button>
+        <button class="btn btn-primary" id="btn-lobby-start" disabled>Start Game</button>
       </div>
     </div>
   </div>

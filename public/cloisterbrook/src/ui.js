@@ -2,11 +2,22 @@ import { GAME_NAME, PLAYER_COLORS } from "./constants.js";
 import { GameEngine } from "./engine.js";
 import { TILE_BY_ID } from "./tiles.js";
 import { drawFollower, drawTileThemed, loadOttawaAtlas } from "./ottawa_renderer.js";
+import { getIdentity, setDisplayName, registerAuthProvider } from "./auth.js";
+import { OnlineClient, RemoteEngineView, computePresence } from "./online.js";
 
 const TILE_PX = 104;
 
 const state = {
+  mode: "local", // "local" | "online"
   engine: null,
+  onlineState: null,
+  remoteAim: null,
+  myGames: [],
+  promo: null,
+  hasFinishedTurnInRoom: false,
+  promoDismissed: false,
+  busyMove: false,
+  lastRoomFitted: null,
   theme: "ottawa",
   camX: 0,
   camY: 0,
@@ -149,7 +160,29 @@ function fitBoard() {
   render();
 }
 
+function canActNow() {
+  const g = state.engine;
+  if (!g || g.phase === "game_over") return false;
+  if (state.mode !== "online") return true;
+  if (state.busyMove || !state.onlineState) return false;
+  return state.onlineState.status === "playing" && state.onlineState.mySeat === g.currentPlayer;
+}
+
+function broadcastAim(active, x = 0, y = 0, rot = state.currentRot, legal = false) {
+  if (state.mode !== "online" || !canActNow()) return;
+  online.sendAim({ active, x, y, rot, legal });
+}
+
 function startGame(playerNames, seed = Date.now(), enableRiver = true) {
+  if (state.mode === "online") {
+    online.disconnect();
+    state.mode = "local";
+    state.onlineState = null;
+    state.remoteAim = null;
+    try { history.replaceState(null, "", location.pathname); } catch {}
+  }
+  state.hasFinishedTurnInRoom = false;
+  state.promoDismissed = false;
   state.engine = new GameEngine({ players: playerNames, seed, enableRiver });
   state.currentRot = 0;
   state.selectedSpot = null;
@@ -178,22 +211,51 @@ function autoPickFirstValidRotation() {
 
 function rotateCurrentTile(delta = 1) {
   const g = state.engine;
-  if (!g || g.phase !== "place_tile") return;
+  if (!g || g.phase !== "place_tile" || !canActNow()) return;
   state.currentRot = (state.currentRot + delta + 4) % 4;
-  // Re-validate drag snap cell live if dragging
   if (state.tileDrag.active && state.tileDrag.snapCell) {
     const { x, y } = state.tileDrag.snapCell;
-    state.tileDrag.snapCell.legal = g.canPlaceTile(g.currentTile, x, y, state.currentRot);
+    const legal = g.canPlaceTile(g.currentTile, x, y, state.currentRot);
+    state.tileDrag.snapCell.legal = legal;
+    broadcastAim(true, x, y, state.currentRot, legal);
+  } else if (state.selectedSpot) {
+    const { x, y } = state.selectedSpot;
+    const legal = g.canPlaceTile(g.currentTile, x, y, state.currentRot);
+    broadcastAim(true, x, y, state.currentRot, legal);
   }
   updateUI();
   render();
 }
 
-function confirmSelectedTile() {
+async function confirmSelectedTile() {
   const g = state.engine;
-  if (!g || g.phase !== "place_tile" || !state.selectedSpot) return;
-  if (!g.canPlaceTile(g.currentTile, state.selectedSpot.x, state.selectedSpot.y, state.currentRot)) return;
-  g.placeTile(state.selectedSpot.x, state.selectedSpot.y, state.currentRot);
+  if (!g || g.phase !== "place_tile" || !state.selectedSpot || !canActNow()) return;
+  const { x, y } = state.selectedSpot;
+  const rot = state.currentRot;
+  if (!g.canPlaceTile(g.currentTile, x, y, rot)) return;
+
+  if (state.mode === "online") {
+    state.busyMove = true;
+    updateUI();
+    try {
+      const prevPlayer = g.currentPlayer;
+      const res = await online.sendMove({ k: "tile", x, y, rot });
+      state.selectedSpot = null;
+      if (res?.state?.game && res.state.game.currentPlayer !== prevPlayer) {
+        state.hasFinishedTurnInRoom = true;
+        state.promoDismissed = false;
+      }
+    } catch (e) {
+      showToast(e.message || "Could not place tile");
+    } finally {
+      state.busyMove = false;
+      updateUI();
+      render();
+    }
+    return;
+  }
+
+  g.placeTile(x, y, rot);
   state.selectedSpot = null;
   if (g.getLegalFollowerPlacements().length === 0) {
     const events = g.skipFollower();
@@ -235,9 +297,25 @@ function getAllLegalSpotMap(g) {
   return map;
 }
 
-function doPlaceFollower(kind, localIdx) {
+async function doPlaceFollower(kind, localIdx) {
   const g = state.engine;
-  if (!g || g.phase !== "place_follower") return;
+  if (!g || g.phase !== "place_follower" || !canActNow()) return;
+  if (state.mode === "online") {
+    state.busyMove = true;
+    updateUI();
+    try {
+      await online.sendMove({ k: "follower", kind, localIdx });
+      state.hasFinishedTurnInRoom = true;
+      state.promoDismissed = false;
+    } catch (e) {
+      showToast(e.message || "Could not place meeple");
+    } finally {
+      state.busyMove = false;
+      updateUI();
+      render();
+    }
+    return;
+  }
   const events = g.placeFollower(kind, localIdx);
   announceScoring(events);
   autoPickFirstValidRotation();
@@ -245,9 +323,25 @@ function doPlaceFollower(kind, localIdx) {
   render();
 }
 
-function doSkipFollower() {
+async function doSkipFollower() {
   const g = state.engine;
-  if (!g || g.phase !== "place_follower") return;
+  if (!g || g.phase !== "place_follower" || !canActNow()) return;
+  if (state.mode === "online") {
+    state.busyMove = true;
+    updateUI();
+    try {
+      await online.sendMove({ k: "skip" });
+      state.hasFinishedTurnInRoom = true;
+      state.promoDismissed = false;
+    } catch (e) {
+      showToast(e.message || "Could not skip meeple");
+    } finally {
+      state.busyMove = false;
+      updateUI();
+      render();
+    }
+    return;
+  }
   const events = g.skipFollower();
   announceScoring(events);
   autoPickFirstValidRotation();
@@ -268,7 +362,7 @@ function attachPreviewDragHandlers(el) {
   el.dataset.dragBound = "1";
   el.addEventListener("pointerdown", (e) => {
     const g = state.engine;
-    if (!g || g.phase !== "place_tile") return;
+    if (!g || g.phase !== "place_tile" || !canActNow()) return;
     e.preventDefault();
     try { el.setPointerCapture(e.pointerId); } catch {}
     state.tileDrag = {
@@ -301,6 +395,19 @@ function updateBoardActionBar() {
 
   const p = g.players[g.currentPlayer];
   statusDot.style.background = p.color.fill;
+
+  if (state.mode === "online" && g.phase !== "game_over" && !canActNow()) {
+    bar.classList.add("hidden");
+    const isSpec = state.onlineState?.isSpectator;
+    const pPres = computePresence(p, online.serverOffsetMs);
+    const offlineNote = pPres === "offline" ? " (currently offline)" : pPres === "away" ? " (away)" : "";
+    const stepVerb = g.phase === "place_follower" ? "to place a meeple" : "to place a tile";
+    statusText.textContent = isSpec
+      ? `Spectating · Waiting for ${p.name} ${stepVerb}${offlineNote}`
+      : `Waiting for ${p.name} ${stepVerb}${offlineNote}`;
+    return;
+  }
+
   bar.classList.remove("hidden");
 
   if (g.phase === "place_tile") {
@@ -383,6 +490,20 @@ function updateUI() {
   document.getElementById("tiles-left-pill").textContent = `Tiles left: ${g.deck.length + (g.currentTile ? 1 : 0)}`;
   document.getElementById("turn-pill").textContent = `Turn ${g.turnNumber}`;
 
+  const roomPill = document.getElementById("room-pill");
+  const copyBtn = document.getElementById("btn-copy-link");
+  const specPill = document.getElementById("spectator-pill");
+  if (state.mode === "online" && state.onlineState) {
+    roomPill.style.display = "";
+    roomPill.textContent = `Room: ${state.onlineState.code}`;
+    copyBtn.style.display = "";
+    specPill.style.display = state.onlineState.isSpectator ? "" : "none";
+  } else {
+    roomPill.style.display = "none";
+    copyBtn.style.display = "none";
+    specPill.style.display = "none";
+  }
+
   document.getElementById("turn-dot").style.background = p.color.fill;
   document.getElementById("turn-player").textContent = p.name;
 
@@ -403,7 +524,11 @@ function updateUI() {
     document.getElementById("tile-hint").textContent = legalCount > 0
       ? `${legalCount} legal spot${legalCount === 1 ? "" : "s"} at this rotation. Drag onto board (wheel/R rotates).`
       : "No legal spots at this rotation — tap or press R to rotate.";
-    document.getElementById("btn-confirm-tile").disabled = !legalNow;
+    document.getElementById("btn-confirm-tile").disabled = !legalNow || !canActNow();
+    document.getElementById("btn-rotate").disabled = !canActNow();
+    if (state.mode === "online" && !canActNow()) {
+      document.getElementById("turn-step").textContent = `Waiting for ${p.name}...`;
+    }
     renderPreview();
   } else if (g.phase === "place_follower") {
     document.getElementById("turn-step").textContent = `Step 2: Place a follower (${p.followers} left) or skip`;
@@ -416,13 +541,8 @@ function updateUI() {
       const btn = document.createElement("button");
       btn.className = "follower-opt";
       btn.innerHTML = `<span>${opt.label}</span><span style="color:#6c6150;font-size:12px;">Claim</span>`;
-      btn.addEventListener("click", () => {
-        const events = g.placeFollower(opt.kind, opt.localIdx);
-        announceScoring(events);
-        autoPickFirstValidRotation();
-        updateUI();
-        render();
-      });
+      btn.disabled = !canActNow();
+      btn.addEventListener("click", () => doPlaceFollower(opt.kind, opt.localIdx));
       list.appendChild(btn);
     }
   } else if (g.phase === "game_over") {
@@ -439,10 +559,18 @@ function updateUI() {
   for (const pl of g.players) {
     const row = document.createElement("div");
     row.className = "score-row" + (pl.id === g.currentPlayer && g.phase !== "game_over" ? " active" : "");
+    let presHtml = "";
+    if (state.mode === "online") {
+      const pres = computePresence(pl, online.serverOffsetMs);
+      const label = pres === "online" ? "Online" : pres === "away" ? "Away" : "Offline";
+      presHtml = `<span class="presence-dot ${pres}" title="${label}" data-presence="${pres}"></span>`;
+    }
+    const meTag = state.mode === "online" && pl.isMe ? " (You)" : "";
     row.innerHTML = `
       <div class="score-left">
         <span class="score-swatch" style="background:${pl.color.fill}"></span>
-        <span>${pl.name}</span>
+        ${presHtml}
+        <span>${escapeHtml(pl.name)}${meTag}</span>
       </div>
       <div class="score-right">
         <span class="followers-badge">${pl.followers} left</span>
@@ -451,6 +579,8 @@ function updateUI() {
     `;
     scoreList.appendChild(row);
   }
+  renderMyGames();
+  renderPromoCard();
 
   const logList = document.getElementById("log-list");
   const scoreLogs = g.log.filter((l) => l.type === "score" || l.type === "discard").slice(-10).reverse();
@@ -544,8 +674,8 @@ function render() {
     });
   }
 
-  // Legal placement spots (soft outlines for all legal spots; brighter green for current rotation)
-  if (g.phase === "place_tile" && g.currentTile) {
+  // Legal placement spots (shown when it's your turn to place)
+  if (g.phase === "place_tile" && g.currentTile && canActNow()) {
     const allSpots = getAllLegalSpotMap(g);
     for (const spot of allSpots.values()) {
       const isSelected = state.selectedSpot && state.selectedSpot.x === spot.x && state.selectedSpot.y === spot.y;
@@ -656,6 +786,55 @@ function render() {
     }
   }
 
+  // Live remote aiming ghost (for waiting players and spectators)
+  if (
+    state.mode === "online" &&
+    state.remoteAim &&
+    state.remoteAim.active &&
+    g.phase === "place_tile" &&
+    g.currentTile &&
+    state.remoteAim.seat === g.currentPlayer &&
+    state.remoteAim.seat !== state.onlineState?.mySeat
+  ) {
+    const a = state.remoteAim;
+    const sx = a.x * TILE_PX;
+    const sy = a.y * TILE_PX;
+    const aimColor = g.players[a.seat]?.color?.fill || "#58e67a";
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.fillRect(sx + 4, sy + 5, TILE_PX, TILE_PX);
+    drawTileThemed(ctx, g.currentTile, a.rot, sx, sy, TILE_PX, {
+      theme: state.theme,
+      ghost: true,
+      alpha: a.legal ? 0.86 : 0.55,
+    });
+    ctx.fillStyle = a.legal ? "rgba(42, 214, 96, 0.18)" : "rgba(230, 56, 56, 0.26)";
+    ctx.fillRect(sx + 2, sy + 2, TILE_PX - 4, TILE_PX - 4);
+    ctx.strokeStyle = a.legal ? aimColor : "#ff5252";
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([7, 4]);
+    ctx.strokeRect(sx + 2.5, sy + 2.5, TILE_PX - 5, TILE_PX - 5);
+    ctx.setLineDash([]);
+
+    const tag = `${a.name} aiming…`;
+    ctx.font = "600 12px system-ui, sans-serif";
+    const tw = ctx.measureText(tag).width + 14;
+    const tx = sx + TILE_PX / 2 - tw / 2;
+    const ty = sy - 24;
+    ctx.fillStyle = "rgba(20, 26, 20, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(tx, ty, tw, 20, 10);
+    ctx.fill();
+    ctx.strokeStyle = aimColor;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#f7ebd2";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tag, sx + TILE_PX / 2, ty + 10.5);
+    ctx.restore();
+  }
+
   // Placed followers
   for (const f of g.followersOnBoard) {
     const tile = g.board.get(f.tileKey);
@@ -712,6 +891,7 @@ function updateTileDragPos(clientX, clientY) {
   if (hit.inside && state.engine && state.engine.phase === "place_tile") {
     const legal = state.engine.canPlaceTile(state.engine.currentTile, hit.gx, hit.gy, state.currentRot);
     d.snapCell = { x: hit.gx, y: hit.gy, legal };
+    if (d.moved) broadcastAim(true, hit.gx, hit.gy, state.currentRot, legal);
   } else {
     d.snapCell = null;
   }
@@ -755,7 +935,7 @@ function finishTileDrag(e) {
     const occupied = g.board.has(snap.x + "," + snap.y);
     if (!occupied) {
       state.selectedSpot = { x: snap.x, y: snap.y };
-      // Status bar at top of board updates automatically via updateUI()
+      broadcastAim(true, snap.x, snap.y, state.currentRot, snap.legal);
       updateUI();
       render();
       return;
@@ -782,7 +962,7 @@ boardCanvas.addEventListener("pointerdown", (e) => {
   if (state.tileDrag.active) return;
   const g = state.engine;
   const hit = clientToGrid(e.clientX, e.clientY);
-  if (g && g.phase === "place_tile" && state.selectedSpot && hit.gx === state.selectedSpot.x && hit.gy === state.selectedSpot.y) {
+  if (g && g.phase === "place_tile" && canActNow() && state.selectedSpot && hit.gx === state.selectedSpot.x && hit.gy === state.selectedSpot.y) {
     e.preventDefault();
     try { boardCanvas.setPointerCapture(e.pointerId); } catch {}
     state.tileDrag = {
@@ -857,7 +1037,7 @@ boardCanvas.addEventListener("pointerup", (e) => {
   const hit = clientToGrid(e.clientX, e.clientY);
   const { wx, wy } = screenToWorld(hit.sx, hit.sy);
 
-  if (g.phase === "place_tile") {
+  if (g.phase === "place_tile" && canActNow()) {
     const gx = hit.gx;
     const gy = hit.gy;
     let legalHere = g.canPlaceTile(g.currentTile, gx, gy, state.currentRot);
@@ -883,10 +1063,11 @@ boardCanvas.addEventListener("pointerup", (e) => {
       state.lastTapTime = now;
       state.lastTapKey = key;
       state.selectedSpot = { x: gx, y: gy };
+      broadcastAim(true, gx, gy, state.currentRot, true);
       updateUI();
       render();
     }
-  } else if (g.phase === "place_follower" && g.lastPlaced) {
+  } else if (g.phase === "place_follower" && g.lastPlaced && canActNow()) {
     const tile = g.board.get(g.lastPlaced.key);
     const opts = g.getLegalFollowerPlacements();
     let best = null;
@@ -898,11 +1079,7 @@ boardCanvas.addEventListener("pointerup", (e) => {
       if (d < bestDist) { bestDist = d; best = opt; }
     }
     if (best) {
-      const events = g.placeFollower(best.kind, best.localIdx);
-      announceScoring(events);
-      autoPickFirstValidRotation();
-      updateUI();
-      render();
+      doPlaceFollower(best.kind, best.localIdx);
     }
   }
 });
@@ -925,15 +1102,7 @@ boardCanvas.addEventListener("wheel", (e) => {
 document.getElementById("btn-rotate").addEventListener("click", () => rotateCurrentTile(1));
 document.getElementById("btn-rotate-hud").addEventListener("click", () => rotateCurrentTile(1));
 document.getElementById("btn-confirm-tile").addEventListener("click", confirmSelectedTile);
-document.getElementById("btn-skip-follower").addEventListener("click", () => {
-  const g = state.engine;
-  if (!g || g.phase !== "place_follower") return;
-  const events = g.skipFollower();
-  announceScoring(events);
-  autoPickFirstValidRotation();
-  updateUI();
-  render();
-});
+document.getElementById("btn-skip-follower").addEventListener("click", doSkipFollower);
 document.getElementById("btn-fit").addEventListener("click", fitBoard);
 document.getElementById("btn-zoom-in").addEventListener("click", () => { state.zoom = Math.min(2.4, state.zoom * 1.2); render(); });
 document.getElementById("btn-zoom-out").addEventListener("click", () => { state.zoom = Math.max(0.3, state.zoom / 1.2); render(); });
@@ -980,13 +1149,372 @@ document.getElementById("btn-start-game").addEventListener("click", () => {
   startGame(names, Date.now(), enableRiver);
 });
 
-// Expose debug/test hook for automated full-game & drag-and-drop verification
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function shareUrlFor(code) {
+  return `${location.origin}/cloisterbrook?room=${encodeURIComponent(code)}`;
+}
+
+function copyText(text, okMsg = "Link copied!") {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => showToast(text));
+  } else {
+    showToast(text);
+  }
+}
+
+function renderMyGames() {
+  const sideCard = document.getElementById("my-games-card");
+  const sideList = document.getElementById("my-games-list");
+  const setupWrap = document.getElementById("setup-my-games-wrap");
+  const setupList = document.getElementById("setup-my-games-list");
+  const games = state.myGames || [];
+
+  const renderInto = (el) => {
+    if (!el) return;
+    el.innerHTML = "";
+    for (const gm of games) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isCur = state.mode === "online" && state.onlineState?.code === gm.code;
+      btn.className = "my-game-item" + (gm.isMyTurn ? " your-turn" : "") + (isCur ? " current-room" : "");
+      let chip = "";
+      if (gm.isMyTurn) chip = '<span class="turn-chip">Your turn!</span>';
+      else if (gm.status === "lobby") chip = '<span class="turn-chip waiting">Lobby</span>';
+      else if (gm.status === "finished") chip = '<span class="turn-chip waiting">Finished</span>';
+      else chip = `<span class="turn-chip waiting">${escapeHtml(gm.currentPlayerName)}'s turn</span>`;
+
+      btn.innerHTML = `
+        <div>
+          <div class="my-game-code">Room ${escapeHtml(gm.code)}${isCur ? " · Here" : ""}</div>
+          <div class="my-game-sub">${escapeHtml((gm.playerNames || []).join(", "))}</div>
+        </div>
+        ${chip}
+      `;
+      btn.addEventListener("click", () => {
+        if (!isCur) openOnlineRoom(gm.code);
+      });
+      el.appendChild(btn);
+    }
+  };
+
+  if (games.length > 0 && state.mode === "online") {
+    sideCard.style.display = "block";
+    renderInto(sideList);
+  } else {
+    sideCard.style.display = "none";
+  }
+
+  if (games.length > 0) {
+    setupWrap.style.display = "block";
+    renderInto(setupList);
+  } else {
+    setupWrap.style.display = "none";
+  }
+}
+
+function renderPromoCard() {
+  const card = document.getElementById("promo-card");
+  const list = document.getElementById("promo-list");
+  if (!card || !list) return;
+
+  const isSeatedOnline = state.mode === "online" && state.onlineState && state.onlineState.mySeat !== null;
+  const isMyActiveTurn = canActNow();
+  const anyOtherGameMyTurn = (state.myGames || []).some((g) => g.isMyTurn);
+  const games = state.promo?.games || [];
+
+  const shouldShow =
+    isSeatedOnline &&
+    state.hasFinishedTurnInRoom &&
+    !isMyActiveTurn &&
+    !anyOtherGameMyTurn &&
+    !state.promoDismissed &&
+    games.length > 0;
+
+  if (!shouldShow) {
+    card.style.display = "none";
+    return;
+  }
+
+  card.style.display = "block";
+  list.innerHTML = "";
+  for (const g of games.slice(0, 3)) {
+    const a = document.createElement("a");
+    a.className = "promo-link";
+    a.href = g.page;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.innerHTML = `
+      <div class="promo-title">${escapeHtml(g.title)} ↗</div>
+      <div class="promo-desc">${escapeHtml(g.tagline)}</div>
+    `;
+    list.appendChild(a);
+  }
+}
+
+document.getElementById("btn-dismiss-promo").addEventListener("click", () => {
+  state.promoDismissed = true;
+  renderPromoCard();
+});
+
+function renderLobbyModal() {
+  const st = state.onlineState;
+  const modal = document.getElementById("lobby-modal");
+  if (!st || st.status !== "lobby") {
+    modal.classList.add("hidden");
+    return;
+  }
+  document.getElementById("setup-modal").classList.add("hidden");
+  modal.classList.remove("hidden");
+
+  document.getElementById("lobby-code").textContent = st.code;
+  document.getElementById("lobby-share-url").value = shareUrlFor(st.code);
+  document.getElementById("lobby-seat-count").textContent = String(st.seats.length);
+
+  const list = document.getElementById("lobby-seats-list");
+  list.innerHTML = "";
+  for (const s of st.seats) {
+    const pres = computePresence(s, online.serverOffsetMs);
+    const row = document.createElement("div");
+    row.className = "lobby-seat";
+    row.innerHTML = `
+      <div class="lobby-seat-left">
+        <span class="score-swatch" style="background:${PLAYER_COLORS[s.id]?.fill || '#888'}"></span>
+        <span class="presence-dot ${pres}" data-presence="${pres}"></span>
+        <span>${escapeHtml(s.name)}${s.isMe ? " (You)" : ""}</span>
+      </div>
+      ${s.isHost ? '<span class="badge-host">Host</span>' : ""}
+    `;
+    list.appendChild(row);
+  }
+
+  const joinRow = document.getElementById("lobby-join-row");
+  if (st.mySeat === null && st.seats.length < 5) {
+    joinRow.style.display = "block";
+    const inp = document.getElementById("lobby-join-name");
+    if (!inp.value) inp.value = getIdentity().name || "";
+  } else {
+    joinRow.style.display = "none";
+  }
+
+  const riverCb = document.getElementById("lobby-enable-river");
+  riverCb.checked = st.enableRiver;
+  riverCb.disabled = !st.isHost;
+
+  const startBtn = document.getElementById("btn-lobby-start");
+  const msgEl = document.getElementById("lobby-status-msg");
+  if (st.isHost) {
+    startBtn.style.display = "";
+    startBtn.disabled = st.seats.length < 2;
+    msgEl.textContent = st.seats.length < 2
+      ? "Share the link above — waiting for at least 1 more player to join."
+      : `${st.seats.length} players ready! Click Start Game when everyone is in.`;
+  } else {
+    startBtn.style.display = "none";
+    msgEl.textContent = st.mySeat !== null
+      ? "You're seated! Waiting for the host to start the game…"
+      : st.seats.length >= 5
+        ? "All 5 seats are full — you'll watch live as a spectator once the host starts."
+        : "Enter your name above and click Join Seat, or stay to watch as a spectator.";
+  }
+}
+
+const online = new OnlineClient({
+  onState(st, myGames, promo, events) {
+    const prevTurn = state.engine?.turnNumber;
+    const prevPhase = state.engine?.phase;
+    const prevRoom = state.onlineState?.code;
+    state.mode = "online";
+    state.onlineState = st;
+    state.remoteAim = st.aim || null;
+    if (myGames) state.myGames = myGames;
+    if (promo) state.promo = promo;
+
+    if (st.status === "lobby") {
+      state.engine = null;
+      renderLobbyModal();
+      renderMyGames();
+      return;
+    }
+
+    document.getElementById("setup-modal").classList.add("hidden");
+    document.getElementById("lobby-modal").classList.add("hidden");
+
+    const view = new RemoteEngineView(st.game);
+    state.engine = view;
+
+    if (prevTurn !== view.turnNumber || prevPhase !== view.phase || prevRoom !== st.code) {
+      state.selectedSpot = null;
+      state.hoverSpot = null;
+      if (view.phase === "place_tile") autoPickFirstValidRotation();
+    }
+    if (state.lastRoomFitted !== st.code) {
+      state.lastRoomFitted = st.code;
+      fitBoard();
+    }
+    if (events && events.length) announceScoring(events);
+    updateUI();
+    render();
+  },
+  onAim(aim) {
+    state.remoteAim = aim;
+    render();
+  },
+  onPresence(msg) {
+    if (!state.onlineState) return;
+    const apply = (arr) => {
+      if (!arr) return;
+      for (const p of arr) {
+        if (p.alias === msg.alias || (msg.seat !== null && p.id === msg.seat)) {
+          p.lastSeenAt = msg.at;
+          p.hidden = Boolean(msg.hidden);
+          p.offline = Boolean(msg.offline);
+          p.presence = computePresence(p, online.serverOffsetMs);
+        }
+      }
+    };
+    apply(state.onlineState.seats);
+    apply(state.engine?.players);
+    if (state.onlineState.status === "lobby") renderLobbyModal();
+    else updateUI();
+  },
+  onMyGames(games, promo) {
+    state.myGames = games || [];
+    if (promo) state.promo = promo;
+    renderMyGames();
+    renderPromoCard();
+  },
+  onError(e) {
+    showToast(e.message || "Connection hiccup — retrying…");
+  },
+});
+
+async function openOnlineRoom(code, autoJoin = false) {
+  const cleanCode = String(code || "").trim().toUpperCase();
+  if (!cleanCode) return;
+  const id = getIdentity();
+  const name = id.name || "Player";
+  state.hasFinishedTurnInRoom = false;
+  state.promoDismissed = false;
+  try {
+    history.replaceState(null, "", `/cloisterbrook?room=${encodeURIComponent(cleanCode)}`);
+  } catch {}
+  try {
+    if (autoJoin) {
+      await online.joinRoom(cleanCode, id.pid, name);
+    } else {
+      await online.openRoom(cleanCode, id.pid, name);
+    }
+  } catch (e) {
+    document.getElementById("online-setup-error").textContent = e.message || "Could not open room.";
+    document.getElementById("setup-modal").classList.remove("hidden");
+  }
+}
+
+setInterval(() => {
+  if (state.mode !== "online" || !state.onlineState) return;
+  if (state.onlineState.status === "lobby") renderLobbyModal();
+  else if (state.engine) updateUI();
+}, 2000);
+
+const tabOnline = document.getElementById("tab-online");
+const tabLocal = document.getElementById("tab-local");
+const paneOnline = document.getElementById("pane-online");
+const paneLocal = document.getElementById("pane-local");
+function setSetupTab(which) {
+  const isOn = which === "online";
+  tabOnline.classList.toggle("active", isOn);
+  tabLocal.classList.toggle("active", !isOn);
+  tabOnline.setAttribute("aria-selected", String(isOn));
+  tabLocal.setAttribute("aria-selected", String(!isOn));
+  paneOnline.style.display = isOn ? "block" : "none";
+  paneLocal.style.display = isOn ? "none" : "block";
+}
+tabOnline.addEventListener("click", () => setSetupTab("online"));
+tabLocal.addEventListener("click", () => setSetupTab("local"));
+
+const onlineNameInp = document.getElementById("online-name");
+onlineNameInp.value = getIdentity().name || "";
+
+document.getElementById("btn-create-online").addEventListener("click", async () => {
+  const errEl = document.getElementById("online-setup-error");
+  errEl.textContent = "";
+  const name = onlineNameInp.value.trim() || "Host";
+  const id = setDisplayName(name);
+  const enableRiver = document.getElementById("online-enable-river").checked;
+  try {
+    const res = await online.createRoom(id.pid, id.name || "Host", enableRiver);
+    try { history.replaceState(null, "", `/cloisterbrook?room=${encodeURIComponent(res.state.code)}`); } catch {}
+  } catch (e) {
+    errEl.textContent = e.message || "Could not create room.";
+  }
+});
+
+document.getElementById("btn-join-online").addEventListener("click", async () => {
+  const errEl = document.getElementById("online-setup-error");
+  errEl.textContent = "";
+  const code = document.getElementById("join-room-code").value.trim().toUpperCase();
+  if (!code) { errEl.textContent = "Enter a room code first."; return; }
+  const name = onlineNameInp.value.trim() || "Player";
+  setDisplayName(name);
+  await openOnlineRoom(code, true);
+});
+
+document.getElementById("btn-lobby-copy").addEventListener("click", () => {
+  if (state.onlineState) copyText(shareUrlFor(state.onlineState.code), "Invite link copied!");
+});
+document.getElementById("btn-copy-link").addEventListener("click", () => {
+  if (state.onlineState) copyText(shareUrlFor(state.onlineState.code), "Invite link copied!");
+});
+document.getElementById("btn-lobby-join").addEventListener("click", async () => {
+  if (!state.onlineState) return;
+  const name = document.getElementById("lobby-join-name").value.trim() || "Player";
+  const id = setDisplayName(name);
+  onlineNameInp.value = id.name;
+  try {
+    await online.joinRoom(state.onlineState.code, id.pid, id.name);
+  } catch (e) {
+    showToast(e.message || "Could not join seat");
+  }
+});
+document.getElementById("lobby-enable-river").addEventListener("change", (e) => {
+  online.updateSettings(e.target.checked).catch((err) => showToast(err.message));
+});
+document.getElementById("btn-lobby-start").addEventListener("click", async () => {
+  try {
+    await online.startRoom();
+  } catch (e) {
+    showToast(e.message || "Could not start game");
+  }
+});
+document.getElementById("btn-lobby-back").addEventListener("click", () => {
+  online.disconnect();
+  state.mode = "local";
+  state.onlineState = null;
+  document.getElementById("lobby-modal").classList.add("hidden");
+  document.getElementById("setup-modal").classList.remove("hidden");
+  try { history.replaceState(null, "", "/cloisterbrook"); } catch {}
+});
+
 window.__cloisterbrook = {
   state,
+  online,
+  getIdentity,
+  setDisplayName,
+  registerAuthProvider,
+  openOnlineRoom,
   startGame,
   fitBoard,
   rotateCurrentTile,
   confirmSelectedTile,
+  doPlaceFollower,
+  doSkipFollower,
   worldToScreen,
   TILE_PX,
   setTheme(t) { state.theme = t; syncThemeButtons(); render(); renderPreview(); },
@@ -995,3 +1523,11 @@ window.__cloisterbrook = {
 };
 
 resizeCanvas();
+
+const initialRoom = new URLSearchParams(location.search).get("room");
+const bootId = getIdentity();
+if (initialRoom) {
+  openOnlineRoom(initialRoom, false);
+} else {
+  online.fetchMyGames(bootId.pid);
+}
