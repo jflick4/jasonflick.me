@@ -80,9 +80,57 @@
     #board-canvas.dragging { cursor: grabbing; }
     #board-canvas.tile-dragging { cursor: none; }
 
+    .board-status {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      max-width: calc(100% - 20px);
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(24, 30, 23, 0.92); color: #f7ebd2;
+      border: 1px solid rgba(235, 204, 132, 0.35); border-radius: 999px;
+      padding: 7px 14px; font-family: system-ui, sans-serif; font-size: 13px;
+      font-weight: 500; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+      backdrop-filter: blur(6px); z-index: 6; pointer-events: none;
+      text-align: center; line-height: 1.25;
+    }
+    .board-status-dot {
+      width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.7);
+    }
+    .board-action-bar {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+      max-width: calc(100% - 20px);
+      display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px;
+      background: rgba(24, 30, 23, 0.94); color: #f7ebd2;
+      border: 1px solid rgba(255,255,255,0.2); border-radius: 14px;
+      padding: 8px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      backdrop-filter: blur(8px); z-index: 7; font-family: system-ui, sans-serif;
+    }
+    .board-action-bar.hidden { display: none; }
+    #bar-tile-canvas {
+      width: 44px; height: 44px; border-radius: 7px;
+      border: 2px solid rgba(255,255,255,0.35); background: #2c352a;
+      cursor: grab; touch-action: none; flex-shrink: 0;
+    }
+    .bar-btn {
+      border: none; border-radius: 10px; min-height: 44px; padding: 10px 16px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      font-family: system-ui, sans-serif; display: inline-flex; align-items: center; gap: 6px;
+      transition: transform 0.08s, filter 0.15s; touch-action: manipulation;
+    }
+    .bar-btn:active:not(:disabled) { transform: scale(0.97); }
+    .bar-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .bar-btn-confirm { background: #2db35a; color: #fff; box-shadow: 0 2px 10px rgba(45,179,90,0.4); }
+    .bar-btn-confirm:hover:not(:disabled) { background: #259c4d; }
+    .bar-btn-rotate { background: #f2e8d2; color: #2a241b; border: 1px solid #cbbd9f; }
+    .bar-btn-rotate:hover:not(:disabled) { background: #e7dac0; }
+    .bar-btn-skip { background: #d4962e; color: #fff; }
+    .bar-btn-skip:hover:not(:disabled) { background: #bc8224; }
+    .bar-btn-meeple { background: rgba(255,248,230,0.95); color: #2a241b; border: 1px solid #d7c7a4; padding: 8px 12px; font-size: 13px; }
+    .bar-btn-meeple:hover { background: #fff; }
+    .bar-label { font-size: 12.5px; color: #dfd6c3; padding: 0 4px; }
+
     .board-hud {
-      position: absolute; bottom: 14px; left: 14px;
-      display: flex; gap: 6px; z-index: 5;
+      position: absolute; top: 58px; right: 12px;
+      display: flex; flex-direction: column; gap: 6px; z-index: 5;
     }
     .hud-btn {
       background: rgba(30,36,29,0.86); color: #f4ecda;
@@ -93,7 +141,7 @@
     .hud-btn:hover { background: rgba(46,56,44,0.96); }
 
     .toast {
-      position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+      position: absolute; top: 72px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); text-align: center;
       background: rgba(30,36,29,0.93); color: #f7ebd2;
       border: 1px solid rgba(235,204,132,0.5); border-radius: 10px;
       padding: 7px 14px; font-family: system-ui, sans-serif; font-size: 13px;
@@ -230,10 +278,13 @@
       .brand .subtitle { display: none; }
       .board-wrap {
         width: 100%;
-        height: 54vh;
-        min-height: 320px;
+        height: 68dvh;
+        min-height: 400px;
         flex-shrink: 0;
       }
+      .board-status { font-size: 12px; padding: 6px 11px; top: 8px; }
+      .board-action-bar { bottom: 8px; padding: 7px 9px; gap: 6px; width: calc(100% - 16px); }
+      .bar-btn { min-height: 44px; padding: 9px 12px; font-size: 13.5px; }
       aside {
         border-left: none;
         border-top: 2px solid var(--panel-border);
@@ -265,12 +316,17 @@
 
     <div class="board-wrap" id="board-wrap">
       <canvas id="board-canvas"></canvas>
+      <div class="board-status" id="board-status" aria-live="polite">
+        <span class="board-status-dot" id="board-status-dot"></span>
+        <span id="board-status-text">Start a game to play</span>
+      </div>
       <div class="toast" id="toast"></div>
       <div class="board-hud">
-        <button class="hud-btn" id="btn-zoom-in" title="Zoom in">+</button>
-        <button class="hud-btn" id="btn-zoom-out" title="Zoom out">−</button>
-        <button class="hud-btn" id="btn-rotate-hud" title="Rotate tile (R)">↻ Rotate</button>
+        <button class="hud-btn" id="btn-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+        <button class="hud-btn" id="btn-zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+        <button class="hud-btn" id="btn-rotate-hud" title="Rotate tile (R)" aria-label="Rotate tile">↻</button>
       </div>
+      <div class="board-action-bar hidden" id="board-action-bar"></div>
     </div>
 
     <aside id="side-panel">

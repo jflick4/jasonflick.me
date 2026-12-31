@@ -185,9 +185,6 @@ function rotateCurrentTile(delta = 1) {
     const { x, y } = state.tileDrag.snapCell;
     state.tileDrag.snapCell.legal = g.canPlaceTile(g.currentTile, x, y, state.currentRot);
   }
-  if (state.selectedSpot && !g.canPlaceTile(g.currentTile, state.selectedSpot.x, state.selectedSpot.y, state.currentRot)) {
-    state.selectedSpot = null;
-  }
   updateUI();
   render();
 }
@@ -218,6 +215,166 @@ function announceScoring(events) {
   showToast(parts.join(" · "));
 }
 
+function isSelectedSpotLegal() {
+  const g = state.engine;
+  if (!g || g.phase !== "place_tile" || !state.selectedSpot) return false;
+  return g.canPlaceTile(g.currentTile, state.selectedSpot.x, state.selectedSpot.y, state.currentRot);
+}
+
+function getAllLegalSpotMap(g) {
+  const map = new Map();
+  if (!g || g.phase !== "place_tile" || !g.currentTile) return map;
+  for (let r = 0; r < 4; r++) {
+    const rot = (state.currentRot + r) % 4;
+    for (const s of g.getLegalSpotsForRotation(g.currentTile, rot)) {
+      const k = s.x + "," + s.y;
+      if (!map.has(k)) map.set(k, { x: s.x, y: s.y, firstRot: rot, currentLegal: rot === state.currentRot });
+      else if (rot === state.currentRot) map.get(k).currentLegal = true;
+    }
+  }
+  return map;
+}
+
+function doPlaceFollower(kind, localIdx) {
+  const g = state.engine;
+  if (!g || g.phase !== "place_follower") return;
+  const events = g.placeFollower(kind, localIdx);
+  announceScoring(events);
+  autoPickFirstValidRotation();
+  updateUI();
+  render();
+}
+
+function doSkipFollower() {
+  const g = state.engine;
+  if (!g || g.phase !== "place_follower") return;
+  const events = g.skipFollower();
+  announceScoring(events);
+  autoPickFirstValidRotation();
+  updateUI();
+  render();
+}
+
+function renderBarTilePreview() {
+  const c = document.getElementById("bar-tile-canvas");
+  if (!c || !state.engine || !state.engine.currentTile) return;
+  const bctx = c.getContext("2d");
+  bctx.clearRect(0, 0, c.width, c.height);
+  drawTileThemed(bctx, state.engine.currentTile, state.currentRot, 0, 0, c.width, { theme: state.theme });
+}
+
+function attachPreviewDragHandlers(el) {
+  if (!el || el.dataset.dragBound) return;
+  el.dataset.dragBound = "1";
+  el.addEventListener("pointerdown", (e) => {
+    const g = state.engine;
+    if (!g || g.phase !== "place_tile") return;
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch {}
+    state.tileDrag = {
+      active: true,
+      fromBoard: false,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      moved: false,
+      overBoard: false,
+      snapCell: null,
+    };
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!state.tileDrag.active || state.tileDrag.pointerId !== e.pointerId) return;
+    updateTileDragPos(e.clientX, e.clientY);
+  });
+  el.addEventListener("pointerup", finishTileDrag);
+  el.addEventListener("pointercancel", finishTileDrag);
+}
+
+function updateBoardActionBar() {
+  const g = state.engine;
+  const statusDot = document.getElementById("board-status-dot");
+  const statusText = document.getElementById("board-status-text");
+  const bar = document.getElementById("board-action-bar");
+  if (!g || !bar) return;
+
+  const p = g.players[g.currentPlayer];
+  statusDot.style.background = p.color.fill;
+  bar.classList.remove("hidden");
+
+  if (g.phase === "place_tile") {
+    const legalNow = isSelectedSpotLegal();
+    if (!state.selectedSpot) {
+      statusText.textContent = p.name + "'s turn — Tap any outlined spot or drag the tile onto the board";
+    } else if (legalNow) {
+      statusText.textContent = p.name + " — Drag tile to try other spots, Rotate, or tap Confirm";
+    } else {
+      statusText.textContent = p.name + " — Edges don't match here. Tap Rotate or drag to a green outline";
+    }
+
+    let c = document.getElementById("bar-tile-canvas");
+    if (!c || bar.dataset.phase !== "place_tile") {
+      bar.dataset.phase = "place_tile";
+      bar.innerHTML = "";
+      c = document.createElement("canvas");
+      c.id = "bar-tile-canvas";
+      c.width = 88;
+      c.height = 88;
+      c.title = "Drag onto board, or tap to rotate";
+      attachPreviewDragHandlers(c);
+
+      const rotBtn = document.createElement("button");
+      rotBtn.id = "bar-btn-rotate";
+      rotBtn.className = "bar-btn bar-btn-rotate";
+      rotBtn.textContent = "↻ Rotate";
+      rotBtn.addEventListener("click", () => rotateCurrentTile(1));
+
+      const confirmBtn = document.createElement("button");
+      confirmBtn.id = "bar-btn-confirm";
+      confirmBtn.className = "bar-btn bar-btn-confirm";
+      confirmBtn.textContent = "✓ Confirm Placement";
+      confirmBtn.addEventListener("click", confirmSelectedTile);
+
+      bar.append(c, rotBtn, confirmBtn);
+    }
+    const confirmBtn = document.getElementById("bar-btn-confirm");
+    confirmBtn.disabled = !legalNow;
+    renderBarTilePreview();
+  } else if (g.phase === "place_follower") {
+    const opts = g.getLegalFollowerPlacements();
+    statusText.textContent = p.name + " — Tap a glowing circle to place a meeple (" + p.followers + " left), or tap Skip";
+    bar.dataset.phase = "place_follower";
+    bar.innerHTML = "";
+    const lbl = document.createElement("span");
+    lbl.className = "bar-label";
+    lbl.textContent = "Place a meeple, or Skip:";
+    bar.appendChild(lbl);
+    for (const opt of opts) {
+      const btn = document.createElement("button");
+      btn.className = "bar-btn bar-btn-meeple";
+      btn.textContent = opt.label;
+      btn.addEventListener("click", () => doPlaceFollower(opt.kind, opt.localIdx));
+      bar.appendChild(btn);
+    }
+    const skipBtn = document.createElement("button");
+    skipBtn.id = "bar-btn-skip";
+    skipBtn.className = "bar-btn bar-btn-skip";
+    skipBtn.textContent = "Skip Meeple →";
+    skipBtn.addEventListener("click", doSkipFollower);
+    bar.appendChild(skipBtn);
+  } else if (g.phase === "game_over") {
+    statusText.textContent = "Game over! Check the final scores.";
+    bar.dataset.phase = "game_over";
+    bar.innerHTML = "";
+    const resBtn = document.createElement("button");
+    resBtn.className = "bar-btn bar-btn-confirm";
+    resBtn.textContent = "View Final Scores";
+    resBtn.addEventListener("click", showGameOverModal);
+    bar.appendChild(resBtn);
+  }
+}
+
 function updateUI() {
   const g = state.engine;
   if (!g) return;
@@ -233,9 +390,10 @@ function updateUI() {
   const followerCard = document.getElementById("follower-card");
 
   if (g.phase === "place_tile") {
+    const legalNow = isSelectedSpotLegal();
     document.getElementById("turn-step").textContent = state.selectedSpot
-      ? "Double-tap tile or click Confirm to lock it in"
-      : "Drag tile onto board, or tap a green spot";
+      ? (legalNow ? "Drag tile to move it, Rotate, or tap Confirm" : "Edges don't match — Rotate or drag to a green spot")
+      : "Tap an outlined spot or drag the tile onto the board";
     tileCard.style.display = "block";
     followerCard.style.display = "none";
     const def = TILE_BY_ID[g.currentTile];
@@ -245,7 +403,7 @@ function updateUI() {
     document.getElementById("tile-hint").textContent = legalCount > 0
       ? `${legalCount} legal spot${legalCount === 1 ? "" : "s"} at this rotation. Drag onto board (wheel/R rotates).`
       : "No legal spots at this rotation — tap or press R to rotate.";
-    document.getElementById("btn-confirm-tile").disabled = !state.selectedSpot;
+    document.getElementById("btn-confirm-tile").disabled = !legalNow;
     renderPreview();
   } else if (g.phase === "place_follower") {
     document.getElementById("turn-step").textContent = `Step 2: Place a follower (${p.followers} left) or skip`;
@@ -273,6 +431,8 @@ function updateUI() {
     followerCard.style.display = "none";
     showGameOverModal();
   }
+
+  updateBoardActionBar();
 
   const scoreList = document.getElementById("score-list");
   scoreList.innerHTML = "";
@@ -384,29 +544,73 @@ function render() {
     });
   }
 
-  // Legal placement spots
+  // Legal placement spots (soft outlines for all legal spots; brighter green for current rotation)
   if (g.phase === "place_tile" && g.currentTile) {
-    const spots = g.getLegalSpotsForRotation(g.currentTile, state.currentRot);
-    for (const spot of spots) {
+    const allSpots = getAllLegalSpotMap(g);
+    for (const spot of allSpots.values()) {
       const isSelected = state.selectedSpot && state.selectedSpot.x === spot.x && state.selectedSpot.y === spot.y;
+      if (isSelected) continue;
       const isHovered = state.hoverSpot && state.hoverSpot.x === spot.x && state.hoverSpot.y === spot.y;
       const sx = spot.x * TILE_PX;
       const sy = spot.y * TILE_PX;
 
-      if (isSelected || isHovered) {
+      if (isHovered && spot.currentLegal) {
         drawTileThemed(ctx, g.currentTile, state.currentRot, sx, sy, TILE_PX, {
           theme: state.theme,
           ghost: true,
-          alpha: isSelected ? 0.9 : 0.65,
+          alpha: 0.65,
         });
       }
-      ctx.fillStyle = isSelected ? "rgba(86, 206, 114, 0.22)" : "rgba(116, 214, 134, 0.14)";
+      if (spot.currentLegal) {
+        ctx.fillStyle = "rgba(116, 214, 134, 0.14)";
+        ctx.fillRect(sx + 2, sy + 2, TILE_PX - 4, TILE_PX - 4);
+        ctx.strokeStyle = "rgba(130, 232, 148, 0.78)";
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 5]);
+        ctx.strokeRect(sx + 3, sy + 3, TILE_PX - 6, TILE_PX - 6);
+        ctx.setLineDash([]);
+      } else {
+        ctx.fillStyle = "rgba(235, 224, 190, 0.06)";
+        ctx.fillRect(sx + 3, sy + 3, TILE_PX - 6, TILE_PX - 6);
+        ctx.strokeStyle = "rgba(235, 224, 190, 0.44)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 6]);
+        ctx.strokeRect(sx + 3, sy + 3, TILE_PX - 6, TILE_PX - 6);
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Selected (placed but unconfirmed) tile ghost — stays re-draggable & rotatable!
+    if (state.selectedSpot && !(state.tileDrag.active && state.tileDrag.moved)) {
+      const { x, y } = state.selectedSpot;
+      const legal = g.canPlaceTile(g.currentTile, x, y, state.currentRot);
+      const sx = x * TILE_PX;
+      const sy = y * TILE_PX;
+      drawTileThemed(ctx, g.currentTile, state.currentRot, sx, sy, TILE_PX, {
+        theme: state.theme,
+        ghost: true,
+        alpha: legal ? 0.94 : 0.66,
+      });
+      ctx.fillStyle = legal ? "rgba(42, 214, 96, 0.2)" : "rgba(230, 56, 56, 0.3)";
       ctx.fillRect(sx + 2, sy + 2, TILE_PX - 4, TILE_PX - 4);
-      ctx.strokeStyle = isSelected ? "#58e67a" : "rgba(130, 232, 148, 0.72)";
-      ctx.lineWidth = isSelected ? 3.5 : 2;
-      ctx.setLineDash(isSelected ? [] : [6, 5]);
-      ctx.strokeRect(sx + 3, sy + 3, TILE_PX - 6, TILE_PX - 6);
-      ctx.setLineDash([]);
+      ctx.strokeStyle = legal ? "#45f27f" : "#ff5252";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(sx + 2.5, sy + 2.5, TILE_PX - 5, TILE_PX - 5);
+
+      const bx = sx + TILE_PX - 15;
+      const by = sy + 15;
+      ctx.beginPath();
+      ctx.arc(bx, by, 11, 0, Math.PI * 2);
+      ctx.fillStyle = legal ? "#1b9e4b" : "#c82828";
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(legal ? "✓" : "✕", bx, by + 0.5);
     }
 
     // Live Drag-and-Drop snapped ghost (GREEN for legal, RED for illegal!)
@@ -473,7 +677,7 @@ function render() {
       const mx = tile.x * TILE_PX + opt.anchor[0] * TILE_PX;
       const my = tile.y * TILE_PX + opt.anchor[1] * TILE_PX;
       ctx.beginPath();
-      ctx.arc(mx, my, 12.5, 0, Math.PI * 2);
+      ctx.arc(mx, my, 15, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255, 245, 210, 0.94)";
       ctx.fill();
       ctx.strokeStyle = pColor.fill;
@@ -514,61 +718,54 @@ function updateTileDragPos(clientX, clientY) {
   render();
 }
 
-previewCanvas.addEventListener("pointerdown", (e) => {
-  const g = state.engine;
-  if (!g || g.phase !== "place_tile") return;
-  e.preventDefault();
-  try { previewCanvas.setPointerCapture(e.pointerId); } catch {}
-  state.tileDrag = {
-    active: true,
-    pointerId: e.pointerId,
-    startX: e.clientX,
-    startY: e.clientY,
-    clientX: e.clientX,
-    clientY: e.clientY,
-    moved: false,
-    overBoard: false,
-    snapCell: null,
-  };
-});
-
-previewCanvas.addEventListener("pointermove", (e) => {
-  if (!state.tileDrag.active || state.tileDrag.pointerId !== e.pointerId) return;
-  updateTileDragPos(e.clientX, e.clientY);
-});
-
 function finishTileDrag(e) {
   const d = state.tileDrag;
   if (!d.active || (e.pointerId != null && d.pointerId !== e.pointerId)) return;
   previewCanvas.classList.remove("is-dragging");
   boardCanvas.classList.remove("tile-dragging");
   const wasMoved = d.moved;
+  const fromBoard = d.fromBoard;
   const snap = d.snapCell;
   d.active = false;
+  d.fromBoard = false;
   d.snapCell = null;
   d.moved = false;
 
+  const g = state.engine;
   if (!wasMoved) {
-    // Simple tap on preview -> rotate 90°
-    rotateCurrentTile(1);
+    if (!fromBoard) {
+      rotateCurrentTile(1);
+    } else if (state.selectedSpot && g && g.canPlaceTile(g.currentTile, state.selectedSpot.x, state.selectedSpot.y, state.currentRot)) {
+      const now = Date.now();
+      const key = state.selectedSpot.x + "," + state.selectedSpot.y;
+      if (now - state.lastTapTime < 420 && state.lastTapKey === key) {
+        state.lastTapTime = 0;
+        confirmSelectedTile();
+        return;
+      }
+      state.lastTapTime = now;
+      state.lastTapKey = key;
+      updateUI();
+      render();
+    }
     return;
   }
 
-  if (snap && snap.legal) {
-    state.selectedSpot = { x: snap.x, y: snap.y };
-    showToast("Snapped! Double-tap tile or click Confirm to place.");
-    updateUI();
-    render();
-  } else if (snap && !snap.legal) {
-    showToast("Illegal spot — match edges (wheel or R rotates).");
-    render();
-  } else {
-    render();
+  if (snap && g) {
+    const occupied = g.board.has(snap.x + "," + snap.y);
+    if (!occupied) {
+      state.selectedSpot = { x: snap.x, y: snap.y };
+      // Status bar at top of board updates automatically via updateUI()
+      updateUI();
+      render();
+      return;
+    }
   }
+  updateUI();
+  render();
 }
 
-previewCanvas.addEventListener("pointerup", finishTileDrag);
-previewCanvas.addEventListener("pointercancel", finishTileDrag);
+attachPreviewDragHandlers(previewCanvas);
 
 // Mouse wheel WHILE DRAGGING rotates the dragged tile live!
 window.addEventListener("wheel", (e) => {
@@ -583,6 +780,29 @@ window.addEventListener("wheel", (e) => {
 // =========================================================================
 boardCanvas.addEventListener("pointerdown", (e) => {
   if (state.tileDrag.active) return;
+  const g = state.engine;
+  const hit = clientToGrid(e.clientX, e.clientY);
+  if (g && g.phase === "place_tile" && state.selectedSpot && hit.gx === state.selectedSpot.x && hit.gy === state.selectedSpot.y) {
+    e.preventDefault();
+    try { boardCanvas.setPointerCapture(e.pointerId); } catch {}
+    state.tileDrag = {
+      active: true,
+      fromBoard: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      moved: false,
+      overBoard: true,
+      snapCell: {
+        x: hit.gx,
+        y: hit.gy,
+        legal: g.canPlaceTile(g.currentTile, hit.gx, hit.gy, state.currentRot),
+      },
+    };
+    return;
+  }
   state.isPanning = true;
   state.panMoved = false;
   state.panStartX = e.clientX;
@@ -593,6 +813,10 @@ boardCanvas.addEventListener("pointerdown", (e) => {
 });
 
 boardCanvas.addEventListener("pointermove", (e) => {
+  if (state.tileDrag.active && state.tileDrag.fromBoard && state.tileDrag.pointerId === e.pointerId) {
+    updateTileDragPos(e.clientX, e.clientY);
+    return;
+  }
   const hit = clientToGrid(e.clientX, e.clientY);
   if (state.isPanning) {
     const dx = e.clientX - state.panStartX;
@@ -619,6 +843,10 @@ boardCanvas.addEventListener("pointermove", (e) => {
 });
 
 boardCanvas.addEventListener("pointerup", (e) => {
+  if (state.tileDrag.active && state.tileDrag.fromBoard && state.tileDrag.pointerId === e.pointerId) {
+    finishTileDrag(e);
+    return;
+  }
   const wasPanning = state.panMoved;
   state.isPanning = false;
   boardCanvas.classList.remove("dragging");
@@ -632,11 +860,21 @@ boardCanvas.addEventListener("pointerup", (e) => {
   if (g.phase === "place_tile") {
     const gx = hit.gx;
     const gy = hit.gy;
-    if (g.canPlaceTile(g.currentTile, gx, gy, state.currentRot)) {
+    let legalHere = g.canPlaceTile(g.currentTile, gx, gy, state.currentRot);
+    if (!legalHere) {
+      for (let r = 1; r < 4; r++) {
+        const tryRot = (state.currentRot + r) % 4;
+        if (g.canPlaceTile(g.currentTile, gx, gy, tryRot)) {
+          state.currentRot = tryRot;
+          legalHere = true;
+          break;
+        }
+      }
+    }
+    if (legalHere) {
       const now = Date.now();
       const key = `${gx},${gy}`;
       const isSamePending = state.selectedSpot && state.selectedSpot.x === gx && state.selectedSpot.y === gy;
-      // Double-tap / double-click on a snapped pending tile confirms immediately!
       if (isSamePending && (now - state.lastTapTime < 420 && state.lastTapKey === key)) {
         state.lastTapTime = 0;
         confirmSelectedTile();
@@ -652,7 +890,7 @@ boardCanvas.addEventListener("pointerup", (e) => {
     const tile = g.board.get(g.lastPlaced.key);
     const opts = g.getLegalFollowerPlacements();
     let best = null;
-    let bestDist = 24;
+    let bestDist = 34;
     for (const opt of opts) {
       const mx = tile.x * TILE_PX + opt.anchor[0] * TILE_PX;
       const my = tile.y * TILE_PX + opt.anchor[1] * TILE_PX;
@@ -667,6 +905,12 @@ boardCanvas.addEventListener("pointerup", (e) => {
       render();
     }
   }
+});
+
+boardCanvas.addEventListener("pointercancel", (e) => {
+  if (state.tileDrag.active && state.tileDrag.fromBoard) finishTileDrag(e);
+  state.isPanning = false;
+  boardCanvas.classList.remove("dragging");
 });
 
 boardCanvas.addEventListener("wheel", (e) => {
